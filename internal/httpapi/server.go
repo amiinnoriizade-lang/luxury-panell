@@ -58,6 +58,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/accounts", s.listAccounts)
 	s.mux.HandleFunc("POST /api/v1/accounts", s.createAccount)
 	s.mux.HandleFunc("GET /api/v1/accounts/{id}", s.getAccount)
+	s.mux.HandleFunc("PATCH /api/v1/accounts/{id}", s.updateAccount)
+	s.mux.HandleFunc("POST /api/v1/accounts/{id}/renew", s.renewAccount)
+	s.mux.HandleFunc("DELETE /api/v1/accounts/{id}", s.disableAccount)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
