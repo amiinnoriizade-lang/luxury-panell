@@ -1,6 +1,9 @@
 package httpapi
 
-import "testing"
+import (
+	"net/http/httptest"
+	"testing"
+)
 
 func TestPasswordHashRoundTrip(t *testing.T) {
 	hash, err := hashPassword("a deliberately long password with spaces and symbols !@#$%^&*()")
@@ -30,5 +33,19 @@ func TestRandomTokenIsUnique(t *testing.T) {
 	}
 	if a == b {
 		t.Fatal("random tokens collided")
+	}
+}
+
+func TestLoginThrottleKeyUsesNormalizedUsernameAndRemoteIP(t *testing.T) {
+	a := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	a.RemoteAddr = "192.0.2.10:1234"
+	b := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	b.RemoteAddr = "192.0.2.10:5678"
+	if loginThrottleKey(a, "Admin") != loginThrottleKey(b, " admin ") {
+		t.Fatal("same username and IP should share a throttle bucket")
+	}
+	b.RemoteAddr = "192.0.2.11:5678"
+	if loginThrottleKey(a, "Admin") == loginThrottleKey(b, "Admin") {
+		t.Fatal("different client IPs must have separate throttle buckets")
 	}
 }
