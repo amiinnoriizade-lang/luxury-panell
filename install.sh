@@ -192,7 +192,10 @@ if runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='$D
   die "PostgreSQL database $DB_NAME already exists; refusing to reuse it"
 fi
 DB_PASSWORD="$(openssl rand -hex 32)"
-runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD'"
+# Keep the generated database password out of process arguments and shell history.
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 <<SQL
+CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
+SQL
 runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME"
 useradd --system --user-group --home-dir /var/lib/luxury-panel --create-home --shell /usr/sbin/nologin luxury-panel
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
