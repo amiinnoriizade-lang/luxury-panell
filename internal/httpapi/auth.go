@@ -6,14 +6,11 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -43,7 +40,7 @@ func tokenHash(token string) []byte {
 }
 
 func hashPassword(password string) (string, error) {
-	if len(password) == 0 { return "", errors.New("password cannot be empty") }
+	if len(password) == 0 { return "", fmt.Errorf("password cannot be empty") }
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil { return "", err }
 	const memory = uint32(64 * 1024)
@@ -70,14 +67,9 @@ func verifyPassword(encoded, password string) bool {
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if s.db == nil { writeError(w, http.StatusServiceUnavailable, "database_unavailable"); return }
 	if s.setupToken == "" { writeError(w, http.StatusServiceUnavailable, "initial_setup_disabled"); return }
-	var count int
-	if err := s.db.QueryRow(r.Context(), "SELECT count(*) FROM administrators").Scan(&count); err != nil {
-		s.logger.Error("count administrators", "error", err); writeError(w, 500, "internal_error"); return
-	}
-	if count != 0 { writeError(w, http.StatusConflict, "setup_already_completed"); return }
 	var req struct { SetupToken string `json:"setup_token"`; Username string `json:"username"`; Password string `json:"password"` }
 	if !decodeJSON(w, r, &req) { return }
-	if subtle.ConstantTimeCompare([]byte(req.SetupToken), []byte(s.setupToken)) != 1 || req.SetupToken == "" {
+	if req.SetupToken == "" || subtle.ConstantTimeCompare([]byte(req.SetupToken), []byte(s.setupToken)) != 1 {
 		writeError(w, http.StatusUnauthorized, "invalid_setup_token"); return
 	}
 	req.Username = strings.TrimSpace(req.Username)
@@ -89,6 +81,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	id, err := randomUUID(); if err != nil { writeError(w, 500, "internal_error"); return }
 	tx, err := s.db.Begin(r.Context()); if err != nil { writeError(w, 500, "internal_error"); return }
 	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(731942681)"); err != nil { writeError(w, 500, "internal_error"); return }
 	var current int
 	if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM administrators").Scan(&current); err != nil || current != 0 {
 		writeError(w, http.StatusConflict, "setup_already_completed"); return
@@ -198,6 +191,3 @@ func randomUUID()(string,error){
 	hexed:=hex.EncodeToString(raw)
 	return hexed[:8]+"-"+hexed[8:12]+"-"+hexed[12:16]+"-"+hexed[16:20]+"-"+hexed[20:],nil
 }
-
-var _ = pgx.ErrNoRows
-var _ = json.Valid
