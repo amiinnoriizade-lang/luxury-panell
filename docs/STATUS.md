@@ -53,6 +53,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 ## CI history and current verification
 
+- Run 50028037100 on commit 8c80fb0f7b4815aa77eae4085938220f7ae93ca6: success (final responsive/RTL CSS pass and stable protocol readiness counts; frontend build, installer checks, Go race/PostgreSQL tests, vet and binary build).
 - Run 50027400236 on commit 4a2e4f729323b0703ddef7140afbc910a3f7870c: success (frontend TypeScript/Vite build plus all backend, installer and security checks).
 - Run 50026480252 on commit 3432ae0ff558d5dd4211a5b0399545a60976965c: success (admin/support/read-only role integration tests added).
 - Run 50025791258 on commit aa8cf1e7572c84f1ff1b0ff2cd8e372010609c9b: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including nullable-field clearing, encrypted-secret round-trip and role-downgrade token revocation, go vet and binary build).
