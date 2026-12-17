@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-17
 
+Latest verified CI before this update: run 50002320041 on commit d0f11e501f31126897abeb3233194a59d4405763 — success. Scope enforcement changes are in subsequent commits and require their own green CI.
+
 ## Implemented in the repository
 
 - [x] English and Persian project documentation, architecture and security baseline.
@@ -17,13 +19,14 @@ Last updated: 2026-12-17
 - [x] Audit event writes for session, administrator, password and API-token security actions.
 - [x] React/TypeScript login page and responsive dashboard shell; English/Persian labels and generated Abbas Agha-inspired mascot asset.
 - [x] Embedded frontend build integrated into the Go server; unknown API routes do not fall back to the SPA.
-- [x] Unit tests and PostgreSQL integration tests for migrations, bootstrap, sessions, CSRF, administrator lifecycle, API tokens and password rotation.
+- [x] Unit tests and PostgreSQL integration tests for migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle/scope enforcement, password rotation and login throttling.
 - [x] CI configured for frontend build, Go formatting, race tests, PostgreSQL 16 integration tests, go vet and binary build.
 
 ## Not implemented yet
 
-- [ ] Login throttling and broader security review.
-- [ ] Full resource-scoped RBAC and API-token scope enforcement on resource APIs.
+- [x] Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout; successful login clears the bucket. PostgreSQL integration test covers lockout/reset.
+- [x] API-token scope allowlist rejects unknown and duplicate scopes; Bearer introspection requires the exact `panel:read` scope. Read and write scopes are distinct; resource endpoints must enforce their matching scope when implemented.
+- [ ] Full resource-scoped RBAC and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs.
 - [ ] Real system hardware metrics, country detection and live account counters.
 - [ ] Operational Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard adapters.
 - [ ] Account lifecycle, quotas, usage accounting and reliable online status.
