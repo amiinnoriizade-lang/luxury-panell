@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -14,6 +15,7 @@ type Config struct {
 	SetupToken    string
 	SecureCookies bool
 	WebPath       string
+	MasterKey     []byte
 }
 
 func Load() (Config, error) {
@@ -36,13 +38,27 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("LUXURY_WEB_PATH: %w", err)
 	}
+	masterKeyHex := strings.TrimSpace(os.Getenv("LUXURY_MASTER_KEY"))
+	var masterKey []byte
+	if masterKeyHex != "" {
+		decoded, decodeErr := hex.DecodeString(masterKeyHex)
+		if decodeErr != nil || len(decoded) != 32 {
+			return Config{}, fmt.Errorf("LUXURY_MASTER_KEY must be exactly 64 hexadecimal characters (32 bytes)")
+		}
+		masterKey = decoded
+	}
+	databaseURL := strings.TrimSpace(os.Getenv("LUXURY_DATABASE_URL"))
+	if databaseURL != "" && len(masterKey) != 32 {
+		return Config{}, fmt.Errorf("LUXURY_MASTER_KEY is required when PostgreSQL is configured")
+	}
 	secure := !strings.EqualFold(strings.TrimSpace(os.Getenv("LUXURY_COOKIE_SECURE")), "false")
 	return Config{
 		ListenAddress: net.JoinHostPort(host, strconv.Itoa(port)),
-		DatabaseURL:   strings.TrimSpace(os.Getenv("LUXURY_DATABASE_URL")),
+		DatabaseURL:   databaseURL,
 		SetupToken:    strings.TrimSpace(os.Getenv("LUXURY_SETUP_TOKEN")),
 		SecureCookies: secure,
 		WebPath:       webPath,
+		MasterKey:     masterKey,
 	}, nil
 }
 

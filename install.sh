@@ -201,6 +201,7 @@ useradd --system --user-group --home-dir /var/lib/luxury-panel --create-home --s
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
 install -d -m 0750 -o luxury-panel -g luxury-panel /var/lib/luxury-panel
 SETUP_TOKEN="$(openssl rand -hex 32)"
+MASTER_KEY="$(openssl rand -hex 32)"
 COOKIE_SECURE="true"
 if [[ "$SSL_ENABLED" != "yes" ]]; then COOKIE_SECURE="false"; fi
 cat > "$ENV_FILE" <<EOF
@@ -209,6 +210,7 @@ LUXURY_LISTEN_PORT=$BACKEND_PORT
 LUXURY_WEB_PATH=$WEB_PATH
 LUXURY_DATABASE_URL=postgres://$DB_USER:$DB_PASSWORD@127.0.0.1:5432/$DB_NAME?sslmode=disable
 LUXURY_SETUP_TOKEN=$SETUP_TOKEN
+LUXURY_MASTER_KEY=$MASTER_KEY
 LUXURY_COOKIE_SECURE=$COOKIE_SECURE
 EOF
 chmod 0640 "$ENV_FILE"
@@ -442,4 +444,4 @@ fi
 printf 'Service: systemctl status luxury-panel\n'
 printf 'Logs:    journalctl -u luxury-panel -n 100 --no-pager\n'
 
-unset ADMIN_PASSWORD SETUP_TOKEN DB_PASSWORD API_TOKEN TOKEN_RESPONSE SETUP_RESPONSE SETUP_PAYLOAD CSRF_TOKEN SESSION_COOKIE
+unset ADMIN_PASSWORD SETUP_TOKEN MASTER_KEY DB_PASSWORD API_TOKEN TOKEN_RESPONSE SETUP_RESPONSE SETUP_PAYLOAD CSRF_TOKEN SESSION_COOKIE

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -48,6 +49,39 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	}
 	if err = store.Migrate(ctx, pool); err != nil {
 		t.Fatalf("second migration run must be idempotent: %v", err)
+	}
+
+	// The vault persists only authenticated ciphertext and binds it to its resource identity.
+	vault, err := secure.NewVault([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretRepo, err := store.NewSecretRepository(pool, vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretPlaintext := []byte("private-xray-client-secret")
+	if err = secretRepo.Put(ctx, nil, "protocol_instance", "test-instance-1", "client_secret", secretPlaintext); err != nil {
+		t.Fatal(err)
+	}
+	var storedCiphertext []byte
+	if err = pool.QueryRow(ctx, "SELECT ciphertext FROM encrypted_secrets WHERE resource_type=$1 AND resource_id=$2 AND field_name=$3",
+		"protocol_instance", "test-instance-1", "client_secret").Scan(&storedCiphertext); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(storedCiphertext, secretPlaintext) {
+		t.Fatal("database contains protocol secret in plaintext")
+	}
+	secretRead, err := secretRepo.Get(ctx, "protocol_instance", "test-instance-1", "client_secret")
+	if err != nil || !bytes.Equal(secretRead, secretPlaintext) {
+		t.Fatalf("secret round trip failed: value=%q error=%v", secretRead, err)
+	}
+	if _, err = secretRepo.Get(ctx, "protocol_instance", "another-instance", "client_secret"); err == nil {
+		t.Fatal("secret lookup escaped its resource identity")
+	}
+	deleted, err := secretRepo.Delete(ctx, "protocol_instance", "test-instance-1", "client_secret")
+	if err != nil || !deleted {
+		t.Fatalf("secret delete failed: deleted=%v error=%v", deleted, err)
 	}
 	var hasResellerColumn, hasResellerIndex bool
 	if err = pool.QueryRow(ctx, `SELECT EXISTS (

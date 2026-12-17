@@ -7,6 +7,7 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("LUXURY_LISTEN_PORT", "")
 	t.Setenv("LUXURY_DATABASE_URL", "")
 	t.Setenv("LUXURY_SETUP_TOKEN", "")
+	t.Setenv("LUXURY_MASTER_KEY", "")
 	t.Setenv("LUXURY_COOKIE_SECURE", "")
 	t.Setenv("LUXURY_WEB_PATH", "")
 	cfg, err := Load()
@@ -33,6 +34,7 @@ func TestLoadRejectsInvalidPort(t *testing.T) {
 
 func TestLoadDatabaseCookieAndWebPathSettings(t *testing.T) {
 	t.Setenv("LUXURY_DATABASE_URL", "postgres://localhost/luxury")
+	t.Setenv("LUXURY_MASTER_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	t.Setenv("LUXURY_SETUP_TOKEN", "secret")
 	t.Setenv("LUXURY_COOKIE_SECURE", "true")
 	t.Setenv("LUXURY_WEB_PATH", "/admin/panel")
@@ -74,5 +76,25 @@ func TestNormalizeWebPathRootAndTrailingSlash(t *testing.T) {
 		if got != want {
 			t.Errorf("normalizeWebPath(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestLoadRequiresValidMasterKeyWithDatabase(t *testing.T) {
+	t.Setenv("LUXURY_DATABASE_URL", "postgres://localhost/luxury")
+	t.Setenv("LUXURY_MASTER_KEY", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("database configuration without a master key must fail")
+	}
+	t.Setenv("LUXURY_MASTER_KEY", "not-hex")
+	if _, err := Load(); err == nil {
+		t.Fatal("malformed master key must fail")
+	}
+	t.Setenv("LUXURY_MASTER_KEY", "0123456789abcdef")
+	if _, err := Load(); err == nil {
+		t.Fatal("short master key must fail")
+	}
+	t.Setenv("LUXURY_MASTER_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	if _, err := Load(); err != nil {
+		t.Fatalf("valid 32-byte master key rejected: %v", err)
 	}
 }
