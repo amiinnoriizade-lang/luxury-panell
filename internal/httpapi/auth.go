@@ -18,19 +18,21 @@ const sessionCookieName = "luxury_session"
 const sessionLifetime = 12 * time.Hour
 
 type principal struct {
-	ID string `json:"id"`
+	ID       string `json:"id"`
 	Username string `json:"username"`
-	Role string `json:"role"`
+	Role     string `json:"role"`
 }
 
 type authResponse struct {
 	Administrator principal `json:"administrator"`
-	CSRFToken string `json:"csrf_token"`
+	CSRFToken     string    `json:"csrf_token"`
 }
 
 func randomToken(bytes int) (string, error) {
 	raw := make([]byte, bytes)
-	if _, err := rand.Read(raw); err != nil { return "", err }
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
@@ -40,9 +42,13 @@ func tokenHash(token string) []byte {
 }
 
 func hashPassword(password string) (string, error) {
-	if len(password) == 0 { return "", fmt.Errorf("password cannot be empty") }
+	if len(password) == 0 {
+		return "", fmt.Errorf("password cannot be empty")
+	}
 	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil { return "", err }
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
 	const memory = uint32(64 * 1024)
 	const iterations = uint32(3)
 	const parallelism = uint8(2)
@@ -53,141 +59,309 @@ func hashPassword(password string) (string, error) {
 
 func verifyPassword(encoded, password string) bool {
 	parts := strings.Split(encoded, "$")
-	if len(parts) != 5 || parts[0] != "argon2id" || parts[1] != "v=19" { return false }
+	if len(parts) != 5 || parts[0] != "argon2id" || parts[1] != "v=19" {
+		return false
+	}
 	var memory, iterations uint32
 	var parallelism uint8
-	if _, err := fmt.Sscanf(parts[2], "m=%d,t=%d,p=%d", &memory, &iterations, &parallelism); err != nil { return false }
-	if memory < 8*1024 || memory > 256*1024 || iterations < 1 || iterations > 10 || parallelism < 1 || parallelism > 8 { return false }
-	salt, err := base64.RawStdEncoding.DecodeString(parts[3]); if err != nil || len(salt) < 16 { return false }
-	expected, err := base64.RawStdEncoding.DecodeString(parts[4]); if err != nil || len(expected) != 32 { return false }
+	if _, err := fmt.Sscanf(parts[2], "m=%d,t=%d,p=%d", &memory, &iterations, &parallelism); err != nil {
+		return false
+	}
+	if memory < 8*1024 || memory > 256*1024 || iterations < 1 || iterations > 10 || parallelism < 1 || parallelism > 8 {
+		return false
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[3])
+	if err != nil || len(salt) < 16 {
+		return false
+	}
+	expected, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil || len(expected) != 32 {
+		return false
+	}
 	actual := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(expected)))
 	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
-	if s.db == nil { writeError(w, http.StatusServiceUnavailable, "database_unavailable"); return }
-	if s.setupToken == "" { writeError(w, http.StatusServiceUnavailable, "initial_setup_disabled"); return }
-	var req struct { SetupToken string `json:"setup_token"`; Username string `json:"username"`; Password string `json:"password"` }
-	if !decodeJSON(w, r, &req) { return }
+	if s.db == nil {
+		writeError(w, http.StatusServiceUnavailable, "database_unavailable")
+		return
+	}
+	if s.setupToken == "" {
+		writeError(w, http.StatusServiceUnavailable, "initial_setup_disabled")
+		return
+	}
+	var req struct {
+		SetupToken string `json:"setup_token"`
+		Username   string `json:"username"`
+		Password   string `json:"password"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
 	if req.SetupToken == "" || subtle.ConstantTimeCompare([]byte(req.SetupToken), []byte(s.setupToken)) != 1 {
-		writeError(w, http.StatusUnauthorized, "invalid_setup_token"); return
+		writeError(w, http.StatusUnauthorized, "invalid_setup_token")
+		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
 	if len(req.Username) < 1 || len(req.Username) > 128 || strings.ContainsAny(req.Username, "\r\n\x00") {
-		writeError(w, http.StatusBadRequest, "invalid_username"); return
+		writeError(w, http.StatusBadRequest, "invalid_username")
+		return
 	}
-	if req.Password == "" { writeError(w, http.StatusBadRequest, "password_required"); return }
-	hash, err := hashPassword(req.Password); if err != nil { writeError(w, 500, "password_hash_failed"); return }
-	id, err := randomUUID(); if err != nil { writeError(w, 500, "internal_error"); return }
-	tx, err := s.db.Begin(r.Context()); if err != nil { writeError(w, 500, "internal_error"); return }
+	if req.Password == "" {
+		writeError(w, http.StatusBadRequest, "password_required")
+		return
+	}
+	hash, err := hashPassword(req.Password)
+	if err != nil {
+		writeError(w, 500, "password_hash_failed")
+		return
+	}
+	id, err := randomUUID()
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(731942681)"); err != nil { writeError(w, 500, "internal_error"); return }
+	if _, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(731942681)"); err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
 	var current int
 	if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM administrators").Scan(&current); err != nil || current != 0 {
-		writeError(w, http.StatusConflict, "setup_already_completed"); return
+		writeError(w, http.StatusConflict, "setup_already_completed")
+		return
 	}
 	_, err = tx.Exec(r.Context(), "INSERT INTO administrators(id,username,password_hash,role) VALUES($1,$2,$3,'owner')", id, req.Username, hash)
-	if err != nil { writeError(w, http.StatusConflict, "administrator_creation_failed"); return }
-	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "internal_error"); return }
-	s.issueSession(w, r, principal{ID:id, Username:req.Username, Role:"owner"})
+	if err != nil {
+		writeError(w, http.StatusConflict, "administrator_creation_failed")
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	s.issueSession(w, r, principal{ID: id, Username: req.Username, Role: "owner"})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if s.db == nil { writeError(w, 503, "database_unavailable"); return }
-	var req struct { Username string `json:"username"`; Password string `json:"password"` }
-	if !decodeJSON(w, r, &req) { return }
+	if s.db == nil {
+		writeError(w, 503, "database_unavailable")
+		return
+	}
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
 	var p principal
 	var hash string
-	err := s.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM administrators WHERE username=$1 AND enabled=TRUE", strings.TrimSpace(req.Username)).Scan(&p.ID,&p.Username,&p.Role,&hash)
+	err := s.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM administrators WHERE username=$1 AND enabled=TRUE", strings.TrimSpace(req.Username)).Scan(&p.ID, &p.Username, &p.Role, &hash)
 	if err != nil || !verifyPassword(hash, req.Password) {
-		writeError(w, http.StatusUnauthorized, "invalid_credentials"); return
+		writeError(w, http.StatusUnauthorized, "invalid_credentials")
+		return
 	}
 	s.issueSession(w, r, p)
 }
 
 func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principal) {
-	session, err := randomToken(32); if err != nil { writeError(w, 500, "internal_error"); return }
-	csrf, err := randomToken(32); if err != nil { writeError(w, 500, "internal_error"); return }
-	id, err := randomUUID(); if err != nil { writeError(w, 500, "internal_error"); return }
+	session, err := randomToken(32)
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	csrf, err := randomToken(32)
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	id, err := randomUUID()
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
 	expires := time.Now().UTC().Add(sessionLifetime)
-	_, err = s.db.Exec(r.Context(), "INSERT INTO admin_sessions(id,administrator_id,token_hash,csrf_hash,expires_at) VALUES($1,$2,$3,$4,$5)", id,p.ID,tokenHash(session),tokenHash(csrf),expires)
-	if err != nil { s.logger.Error("create admin session", "error", err); writeError(w, 500, "session_creation_failed"); return }
-	http.SetCookie(w, &http.Cookie{Name:sessionCookieName,Value:session,Path:"/",HttpOnly:true,Secure:s.secureCookies,SameSite:http.SameSiteStrictMode,Expires:expires,MaxAge:int(sessionLifetime.Seconds())})
-	writeJSON(w, http.StatusOK, authResponse{Administrator:p,CSRFToken:csrf})
+	_, err = s.db.Exec(r.Context(), "INSERT INTO admin_sessions(id,administrator_id,token_hash,csrf_hash,expires_at) VALUES($1,$2,$3,$4,$5)", id, p.ID, tokenHash(session), tokenHash(csrf), expires)
+	if err != nil {
+		s.logger.Error("create admin session", "error", err)
+		writeError(w, 500, "session_creation_failed")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: session, Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, Expires: expires, MaxAge: int(sessionLifetime.Seconds())})
+	writeJSON(w, http.StatusOK, authResponse{Administrator: p, CSRFToken: csrf})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.authenticate(w,r,true); !ok { return }
+	if _, ok := s.authenticate(w, r, true); !ok {
+		return
+	}
 	cookie, _ := r.Cookie(sessionCookieName)
 	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE token_hash=$1", tokenHash(cookie.Value))
-	http.SetCookie(w,&http.Cookie{Name:sessionCookieName,Value:"",Path:"/",HttpOnly:true,Secure:s.secureCookies,SameSite:http.SameSiteStrictMode,MaxAge:-1})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.authenticate(w,r,false); if !ok { return }
-	writeJSON(w,200,map[string]any{"administrator":p})
+	p, ok := s.authenticate(w, r, false)
+	if !ok {
+		return
+	}
+	writeJSON(w, 200, map[string]any{"administrator": p})
 }
 
-func (s *Server) authenticate(w http.ResponseWriter, r *http.Request, csrfRequired bool) (principal,bool) {
-	if s.db == nil { writeError(w,503,"database_unavailable"); return principal{},false }
-	cookie, err := r.Cookie(sessionCookieName); if err != nil || cookie.Value == "" { writeError(w,401,"authentication_required"); return principal{},false }
+func (s *Server) authenticate(w http.ResponseWriter, r *http.Request, csrfRequired bool) (principal, bool) {
+	if s.db == nil {
+		writeError(w, 503, "database_unavailable")
+		return principal{}, false
+	}
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil || cookie.Value == "" {
+		writeError(w, 401, "authentication_required")
+		return principal{}, false
+	}
 	var p principal
 	var csrfHash []byte
 	err = s.db.QueryRow(r.Context(), `SELECT a.id::text,a.username,a.role,s.csrf_hash
 		FROM admin_sessions s JOIN administrators a ON a.id=s.administrator_id
-		WHERE s.token_hash=$1 AND s.expires_at>now() AND a.enabled=TRUE`,tokenHash(cookie.Value)).Scan(&p.ID,&p.Username,&p.Role,&csrfHash)
-	if err != nil { writeError(w,401,"invalid_session"); return principal{},false }
+		WHERE s.token_hash=$1 AND s.expires_at>now() AND a.enabled=TRUE`, tokenHash(cookie.Value)).Scan(&p.ID, &p.Username, &p.Role, &csrfHash)
+	if err != nil {
+		writeError(w, 401, "invalid_session")
+		return principal{}, false
+	}
 	if csrfRequired {
 		provided := r.Header.Get("X-CSRF-Token")
-		if provided == "" || subtle.ConstantTimeCompare(tokenHash(provided),csrfHash) != 1 { writeError(w,403,"csrf_validation_failed"); return principal{},false }
+		if provided == "" || subtle.ConstantTimeCompare(tokenHash(provided), csrfHash) != 1 {
+			writeError(w, 403, "csrf_validation_failed")
+			return principal{}, false
+		}
 	}
-	_, _ = s.db.Exec(r.Context(),"UPDATE admin_sessions SET last_seen_at=now() WHERE token_hash=$1",tokenHash(cookie.Value))
-	return p,true
+	_, _ = s.db.Exec(r.Context(), "UPDATE admin_sessions SET last_seen_at=now() WHERE token_hash=$1", tokenHash(cookie.Value))
+	return p, true
 }
 
-func (s *Server) createAPIToken(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,true); if !ok{return}
-	if p.Role!="owner" && p.Role!="admin" { writeError(w,403,"permission_denied");return }
-	var req struct { Label string `json:"label"`; ExpiresInDays int `json:"expires_in_days"`; Scopes []string `json:"scopes"` }
-	if !decodeJSON(w,r,&req){return}
-	req.Label=strings.TrimSpace(req.Label)
-	if req.Label=="" || len(req.Label)>120 {writeError(w,400,"invalid_label");return}
-	if req.ExpiresInDays<0 || req.ExpiresInDays>3650 {writeError(w,400,"invalid_expiry");return}
-	raw,err:=randomToken(32);if err!=nil{writeError(w,500,"internal_error");return}
-	id,err:=randomUUID();if err!=nil{writeError(w,500,"internal_error");return}
-	scopes:=req.Scopes
-	if len(scopes)==0 {scopes=[]string{"panel:read"}}
-	for _,scope:=range scopes { if len(scope)>80 || strings.ContainsAny(scope," \r\n\x00") {writeError(w,400,"invalid_scope");return} }
+func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
+		return
+	}
+	if p.Role != "owner" && p.Role != "admin" {
+		writeError(w, 403, "permission_denied")
+		return
+	}
+	var req struct {
+		Label         string   `json:"label"`
+		ExpiresInDays int      `json:"expires_in_days"`
+		Scopes        []string `json:"scopes"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	req.Label = strings.TrimSpace(req.Label)
+	if req.Label == "" || len(req.Label) > 120 {
+		writeError(w, 400, "invalid_label")
+		return
+	}
+	if req.ExpiresInDays < 0 || req.ExpiresInDays > 3650 {
+		writeError(w, 400, "invalid_expiry")
+		return
+	}
+	raw, err := randomToken(32)
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	id, err := randomUUID()
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	scopes := req.Scopes
+	if len(scopes) == 0 {
+		scopes = []string{"panel:read"}
+	}
+	for _, scope := range scopes {
+		if len(scope) > 80 || strings.ContainsAny(scope, " \r\n\x00") {
+			writeError(w, 400, "invalid_scope")
+			return
+		}
+	}
 	var expires any
-	if req.ExpiresInDays>0 {expires=time.Now().UTC().Add(time.Duration(req.ExpiresInDays)*24*time.Hour)}
-	_,err=s.db.Exec(r.Context(),"INSERT INTO api_tokens(id,administrator_id,label,token_hash,scopes,expires_at) VALUES($1,$2,$3,$4,$5,$6)",id,p.ID,req.Label,tokenHash(raw),scopes,expires)
-	if err!=nil{s.logger.Error("create API token","error",err);writeError(w,500,"token_creation_failed");return}
-	writeJSON(w,201,map[string]any{"id":id,"label":req.Label,"token":raw,"scopes":scopes,"expires_at":expires,"warning":"Copy this token now. It will not be shown again."})
+	if req.ExpiresInDays > 0 {
+		expires = time.Now().UTC().Add(time.Duration(req.ExpiresInDays) * 24 * time.Hour)
+	}
+	_, err = s.db.Exec(r.Context(), "INSERT INTO api_tokens(id,administrator_id,label,token_hash,scopes,expires_at) VALUES($1,$2,$3,$4,$5,$6)", id, p.ID, req.Label, tokenHash(raw), scopes, expires)
+	if err != nil {
+		s.logger.Error("create API token", "error", err)
+		writeError(w, 500, "token_creation_failed")
+		return
+	}
+	writeJSON(w, 201, map[string]any{"id": id, "label": req.Label, "token": raw, "scopes": scopes, "expires_at": expires, "warning": "Copy this token now. It will not be shown again."})
 }
 
-func (s *Server) listAPITokens(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,false);if !ok{return}
-	rows,err:=s.db.Query(r.Context(),`SELECT id::text,label,scopes,last_used_at,expires_at,revoked_at,created_at FROM api_tokens WHERE administrator_id=$1 ORDER BY created_at DESC`,p.ID)
-	if err!=nil{writeError(w,500,"token_list_failed");return};defer rows.Close()
-	type item struct{ID string `json:"id"`;Label string `json:"label"`;Scopes []string `json:"scopes"`;LastUsed *time.Time `json:"last_used_at"`;Expires *time.Time `json:"expires_at"`;Revoked *time.Time `json:"revoked_at"`;Created time.Time `json:"created_at"`}
-	items:=[]item{}
-	for rows.Next(){var v item;if err:=rows.Scan(&v.ID,&v.Label,&v.Scopes,&v.LastUsed,&v.Expires,&v.Revoked,&v.Created);err!=nil{writeError(w,500,"token_list_failed");return};items=append(items,v)}
-	writeJSON(w,200,map[string]any{"tokens":items})
+func (s *Server) listAPITokens(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, false)
+	if !ok {
+		return
+	}
+	rows, err := s.db.Query(r.Context(), `SELECT id::text,label,scopes,last_used_at,expires_at,revoked_at,created_at FROM api_tokens WHERE administrator_id=$1 ORDER BY created_at DESC`, p.ID)
+	if err != nil {
+		writeError(w, 500, "token_list_failed")
+		return
+	}
+	defer rows.Close()
+	type item struct {
+		ID       string     `json:"id"`
+		Label    string     `json:"label"`
+		Scopes   []string   `json:"scopes"`
+		LastUsed *time.Time `json:"last_used_at"`
+		Expires  *time.Time `json:"expires_at"`
+		Revoked  *time.Time `json:"revoked_at"`
+		Created  time.Time  `json:"created_at"`
+	}
+	items := []item{}
+	for rows.Next() {
+		var v item
+		if err := rows.Scan(&v.ID, &v.Label, &v.Scopes, &v.LastUsed, &v.Expires, &v.Revoked, &v.Created); err != nil {
+			writeError(w, 500, "token_list_failed")
+			return
+		}
+		items = append(items, v)
+	}
+	writeJSON(w, 200, map[string]any{"tokens": items})
 }
 
-func (s *Server) revokeAPIToken(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,true);if !ok{return}
-	id:=r.PathValue("id")
-	tag,err:=s.db.Exec(r.Context(),"UPDATE api_tokens SET revoked_at=now() WHERE id=$1 AND administrator_id=$2 AND revoked_at IS NULL",id,p.ID)
-	if err!=nil{writeError(w,400,"invalid_token_id");return}
-	if tag.RowsAffected()==0{writeError(w,404,"token_not_found");return}
+func (s *Server) revokeAPIToken(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	tag, err := s.db.Exec(r.Context(), "UPDATE api_tokens SET revoked_at=now() WHERE id=$1 AND administrator_id=$2 AND revoked_at IS NULL", id, p.ID)
+	if err != nil {
+		writeError(w, 400, "invalid_token_id")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, 404, "token_not_found")
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func randomUUID()(string,error){
-	raw:=make([]byte,16);if _,err:=rand.Read(raw);err!=nil{return "",err}
-	raw[6]=(raw[6]&0x0f)|0x40;raw[8]=(raw[8]&0x3f)|0x80
-	hexed:=hex.EncodeToString(raw)
-	return hexed[:8]+"-"+hexed[8:12]+"-"+hexed[12:16]+"-"+hexed[16:20]+"-"+hexed[20:],nil
+func randomUUID() (string, error) {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	raw[6] = (raw[6] & 0x0f) | 0x40
+	raw[8] = (raw[8] & 0x3f) | 0x80
+	hexed := hex.EncodeToString(raw)
+	return hexed[:8] + "-" + hexed[8:12] + "-" + hexed[12:16] + "-" + hexed[16:20] + "-" + hexed[20:], nil
 }

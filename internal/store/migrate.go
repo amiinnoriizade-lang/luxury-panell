@@ -14,7 +14,9 @@ var migrationFiles embed.FS
 
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	conn, err := pool.Acquire(ctx)
-	if err != nil { return fmt.Errorf("acquire database connection: %w", err) }
+	if err != nil {
+		return fmt.Errorf("acquire database connection: %w", err)
+	}
 	defer conn.Release()
 
 	if _, err := conn.Conn().Exec(ctx, "SELECT 1"); err != nil {
@@ -22,10 +24,14 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	var exists bool
 	err = conn.QueryRow(ctx, "SELECT to_regclass('public.schema_migrations') IS NOT NULL").Scan(&exists)
-	if err != nil { return fmt.Errorf("check migration table: %w", err) }
+	if err != nil {
+		return fmt.Errorf("check migration table: %w", err)
+	}
 	if !exists {
 		raw, readErr := migrationFiles.ReadFile("migrations/000001_initial_schema.up.sql")
-		if readErr != nil { return readErr }
+		if readErr != nil {
+			return readErr
+		}
 		if _, execErr := conn.Conn().Exec(ctx, string(raw), pgx.QueryExecModeSimpleProtocol); execErr != nil {
 			return fmt.Errorf("apply migration 1: %w", execErr)
 		}
@@ -36,7 +42,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	if !applied {
 		raw, readErr := migrationFiles.ReadFile("migrations/000002_auth_sessions.up.sql")
-		if readErr != nil { return readErr }
+		if readErr != nil {
+			return readErr
+		}
 		if _, execErr := conn.Conn().Exec(ctx, string(raw), pgx.QueryExecModeSimpleProtocol); execErr != nil {
 			return fmt.Errorf("apply migration 2: %w", execErr)
 		}
