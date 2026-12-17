@@ -4,12 +4,16 @@ Last updated: 2026-12-17
 
 ## Current state
 
-- [x] Empty repository verified; initial documentation committed.
-- [x] Project scope and high-level architecture documented.
-- [x] Initial security principles documented.
-- [ ] Backend/API implementation.
-- [ ] Database schema and migrations.
-- [ ] Authentication and role-based access control.
+- [x] Empty repository verified; initial project files committed.
+- [x] English and Persian project documentation.
+- [x] High-level architecture and security model.
+- [x] Go HTTP API bootstrap with health and capability-status endpoints.
+- [x] Environment configuration with validated listen port and loopback default.
+- [x] Initial PostgreSQL schema migration and rollback migration.
+- [x] Basic API/configuration tests.
+- [x] GitHub Actions workflow for formatting, tests and build (initial runs exposed formatting issues; fixes committed and latest run is being checked).
+- [ ] Authentication, sessions and role-based access control.
+- [ ] Database connection and migration runner.
 - [ ] Web UI and themes.
 - [ ] Xray adapter.
 - [ ] OpenVPN adapter.
@@ -21,6 +25,8 @@ Last updated: 2026-12-17
 - [ ] Subscription service.
 - [ ] Telegram and payment integrations.
 - [ ] Installer, upgrade and rollback.
-- [ ] CI, integration tests and clean-server validation.
+- [ ] Clean-server and protocol integration validation.
 
-No protocol integration or installer is currently claimed to be functional.
+## Important
+
+This is development bootstrap only. No VPN protocol is currently implemented, no administrator login exists yet, and no production installer or release is available.
