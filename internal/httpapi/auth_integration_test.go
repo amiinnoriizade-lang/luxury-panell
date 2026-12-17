@@ -81,14 +81,22 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("me status=%d body=%s", me.Code, me.Body.String())
 	}
 
-	csrfRefresh:=httptest.NewRecorder()
-	req=httptest.NewRequest(http.MethodGet,"/api/v1/auth/csrf",nil)
+	csrfRefresh := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/auth/csrf", nil)
 	req.AddCookie(cookies[0])
-	handler.ServeHTTP(csrfRefresh,req)
-	if csrfRefresh.Code!=http.StatusOK{t.Fatalf("CSRF refresh status=%d body=%s",csrfRefresh.Code,csrfRefresh.Body.String())}
-	var refreshed struct{Token string `json:"csrf_token"`}
-	if err=json.Unmarshal(csrfRefresh.Body.Bytes(),&refreshed);err!=nil{t.Fatal(err)}
-	if refreshed.Token==""||refreshed.Token==refreshed.Token{t.Fatal("CSRF token was not rotated")}
+	handler.ServeHTTP(csrfRefresh, req)
+	if csrfRefresh.Code != http.StatusOK {
+		t.Fatalf("CSRF refresh status=%d body=%s", csrfRefresh.Code, csrfRefresh.Body.String())
+	}
+	var refreshed struct {
+		Token string `json:"csrf_token"`
+	}
+	if err = json.Unmarshal(csrfRefresh.Body.Bytes(), &refreshed); err != nil {
+		t.Fatal(err)
+	}
+	if refreshed.Token == "" || refreshed.Token == refreshed.Token {
+		t.Fatal("CSRF token was not rotated")
+	}
 
 	tokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-test", "expires_in_days": 30, "scopes": []string{"panel:read"}}, cookies[0], refreshed.Token)
 	if tokenResp.Code != http.StatusCreated {

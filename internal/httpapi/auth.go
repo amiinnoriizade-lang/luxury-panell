@@ -603,14 +603,25 @@ func (s *Server) inspectBearerToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, identity)
 }
 
-func (s *Server) refreshCSRFToken(w http.ResponseWriter,r *http.Request) {
-	_,ok:=s.authenticate(w,r,false)
-	if !ok{return}
-	cookie,err:=r.Cookie(sessionCookieName)
-	if err!=nil{writeError(w,http.StatusUnauthorized,"authentication_required");return}
-	csrf,err:=randomToken(32)
-	if err!=nil{writeError(w,500,"internal_error");return}
-	tag,err:=s.db.Exec(r.Context(),"UPDATE admin_sessions SET csrf_hash=$1 WHERE token_hash=$2 AND expires_at>now()",tokenHash(csrf),tokenHash(cookie.Value))
-	if err!=nil||tag.RowsAffected()!=1{writeError(w,401,"invalid_session");return}
-	writeJSON(w,200,map[string]string{"csrf_token":csrf})
+func (s *Server) refreshCSRFToken(w http.ResponseWriter, r *http.Request) {
+	_, ok := s.authenticate(w, r, false)
+	if !ok {
+		return
+	}
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "authentication_required")
+		return
+	}
+	csrf, err := randomToken(32)
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	tag, err := s.db.Exec(r.Context(), "UPDATE admin_sessions SET csrf_hash=$1 WHERE token_hash=$2 AND expires_at>now()", tokenHash(csrf), tokenHash(cookie.Value))
+	if err != nil || tag.RowsAffected() != 1 {
+		writeError(w, 401, "invalid_session")
+		return
+	}
+	writeJSON(w, 200, map[string]string{"csrf_token": csrf})
 }
