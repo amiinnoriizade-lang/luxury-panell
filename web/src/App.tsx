@@ -229,7 +229,8 @@ export default function App() {
   const capabilities = status?.capabilities ?? {};
   const enabledCount = Object.entries(capabilities).filter(([key, enabled]) => key !== "multi_node" && enabled).length;
   const protocolCount = Object.keys(protocolLabels).filter(key => key !== "multi_node").length;
-  const apiHealthy = status !== null;
+  const apiReachable = status !== null;
+  const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
@@ -276,9 +277,9 @@ export default function App() {
       <div className="welcome-strip">
         <div>
           <strong>{isFA ? "خوش آمدی، " + (admin?.username ?? "") : "Welcome, " + (admin?.username ?? "Admin")}</strong>
-          <p>{apiHealthy
-            ? (isFA ? "هسته مدیریتی در دسترس است؛ وضعیت سرویس‌ها از داده واقعی سرور خوانده می‌شود." : "The management core is reachable. Service status below is read from the server.")
-            : (isFA ? "وضعیت هسته مدیریتی نیاز به بررسی دارد؛ تا تأیید سرور، سرویسی فعال فرض نمی‌شود." : "The management core needs attention. No service is assumed active without server confirmation.")}</p>
+          <p>{apiReachable
+            ? (isFA ? "ارتباط با API برقرار است؛ سلامت سرویس‌ها جداگانه و بر اساس پاسخ واقعی سرور نمایش داده می‌شود." : "The API is reachable. Individual service health is shown separately from the live server response.")
+            : (isFA ? "ارتباط با API برقرار نیست؛ تا دریافت پاسخ معتبر، سلامت سرویس‌ها تأیید نمی‌شود." : "The API is unreachable. Service health cannot be confirmed until a valid response is received.")}</p>
         </div>
         <div className="strip-glow" aria-hidden="true">✦</div>
       </div>
@@ -324,7 +325,7 @@ export default function App() {
               return <div className="protocol-row" key={key}>
                 <div className="protocol-symbol">{label.slice(0, 1)}</div>
                 <strong>{label}</strong>
-                <span className="protocol-state"><i className={connected ? "connected" : ""} />{connected ? (isFA ? "فعال" : "Active") : (isFA ? "متصل نیست" : "Not connected")}</span>
+                <span className="protocol-state"><i className={connected ? "implemented" : ""} />{connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
               </div>;
             })}
           </div>
@@ -334,7 +335,7 @@ export default function App() {
         <article className="panel-card system-panel">
           <div className="panel-heading">
             <div><small>{isFA ? "زیرساخت" : "INFRASTRUCTURE"}</small><h2>{isFA ? "سلامت پنل" : "Control Plane Health"}</h2></div>
-            <span className={apiHealthy && databaseHealthy ? "health-dot" : "health-dot warn"} />
+            <span className={apiHealthy && databaseHealthy ? "health-dot" : "health-dot warn"} role="img" aria-label={apiHealthy && databaseHealthy ? (isFA ? "همه سرویس‌های پایه سالم هستند" : "Core services healthy") : (isFA ? "سلامت کامل تأیید نشده است" : "Full health is not confirmed")} />
           </div>
           <div className="health-visual"><div className="health-orbit"><div className="health-core">LP</div></div></div>
           <div className="health-line"><span>{isFA ? "آخرین بررسی" : "Last status check"}</span><time dateTime={status?.timestamp}>{formatTimestamp(status?.timestamp, isFA)}</time></div>

@@ -27,7 +27,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] AES-256-GCM encrypted-secret vault with random nonces, resource-bound associated data, versioned ciphertext rows and PostgreSQL integration coverage. Installer generates a 32-byte master key; PostgreSQL never stores that key.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
-- [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, and avoids marking unimplemented protocols active.
+- [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API reachability from API health, and labels capability flags as implemented adapters rather than live tunnel connectivity.
 - [x] Responsive mobile navigation, keyboard focus indicators, accessible control labels and RTL-aware layout adjustments.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.

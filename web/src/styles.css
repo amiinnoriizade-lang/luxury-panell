@@ -176,3 +176,8 @@ button:disabled{cursor:not-allowed}
 @media(max-width:480px){
   .health-line time{font-size:9px;max-width:58%;overflow-wrap:anywhere}
 }
+
+
+/* Capability flags describe implemented adapters, not live tunnel connectivity. */
+.protocol-state i.implemented{background:#18d9c7;box-shadow:0 0 9px #18d9c788}
+.protocol-state i:not(.implemented){background:#e6ad58;box-shadow:0 0 8px #e6ad5855}
