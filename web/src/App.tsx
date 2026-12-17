@@ -52,6 +52,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const primaryNavigationRef = useRef<HTMLElement>(null);
   const [language, setLanguage] = useState<"en" | "fa">("en");
   const isFA = language === "fa";
 
@@ -73,6 +74,12 @@ export default function App() {
     }
     document.addEventListener("keydown", handleNavigationKeydown);
     return () => document.removeEventListener("keydown", handleNavigationKeydown);
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
+    if (mobileNavOpen) {
+      primaryNavigationRef.current?.querySelector<HTMLButtonElement>(".nav-item:not(:disabled)")?.focus();
+    }
   }, [mobileNavOpen]);
 
   async function refreshStatus() {
@@ -208,7 +215,7 @@ export default function App() {
         <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
       <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
-      <nav id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
+      <nav ref={primaryNavigationRef} id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
         <button className="nav-item active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
