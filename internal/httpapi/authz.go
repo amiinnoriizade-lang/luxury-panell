@@ -13,8 +13,8 @@ var rolePermissions = map[string]map[string]bool{
 		"administrators:list": true,
 		"api_tokens:write":    true,
 	},
-	"reseller": {},
-	"support": {},
+	"reseller":  {},
+	"support":   {},
 	"read_only": {},
 }
 
@@ -38,8 +38,8 @@ func roleAllowsAPIScope(role, scope string) bool {
 		return scope == "accounts:read"
 	case "read_only":
 		return scope == "panel:read"
-	// Reseller tokens remain disabled until every account API enforces
-	// reseller_id ownership in SQL; role labels alone are not isolation.
+		// Reseller tokens remain disabled until every account API enforces
+		// reseller_id ownership in SQL; role labels alone are not isolation.
 	}
 	return false
 }
