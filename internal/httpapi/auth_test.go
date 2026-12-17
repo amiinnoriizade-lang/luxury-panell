@@ -17,11 +17,13 @@ func TestPasswordHashRoundTrip(t *testing.T) {
 		t.Fatal("wrong password accepted")
 	}
 }
+
 func TestPasswordHashRejectsMalformedHash(t *testing.T) {
 	if verifyPassword("not-a-hash", "anything") {
 		t.Fatal("malformed hash accepted")
 	}
 }
+
 func TestRandomTokenIsUnique(t *testing.T) {
 	a, err := randomToken(32)
 	if err != nil {
@@ -68,7 +70,6 @@ func TestAPIScopeValidation(t *testing.T) {
 		t.Fatal("read scope must not grant write permission")
 	}
 }
-
 
 func TestLoginThrottleKeyTrustsXRealIPOnlyFromLoopbackProxy(t *testing.T) {
 	proxyA := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
