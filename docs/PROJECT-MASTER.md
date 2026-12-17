@@ -46,20 +46,21 @@ This is the single source of truth for project requirements, engineering decisio
 - Administrator password change with revocation of other sessions.
 - Owner-controlled administrator create/list/disable with initial role checks and concurrency-safe last-owner protection.
 - API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once; strict scope allowlist and Bearer introspection requiring `panel:read`.
-- Central role permission matrix for current administrator and API-token operations; API-token scopes are checked against the issuing administrator's role. Reseller API-token issuance is intentionally blocked until account APIs enforce reseller ownership in SQL.
+- Central role permission matrix for administrator and API-token operations. API-token scopes are checked against the issuing administrator's role; unknown/duplicate scopes are rejected and read/write scopes are distinct. Reseller Bearer-token issuance remains blocked pending complete resource-level enforcement.
 - Audit events for session, administrator, password and API-token security actions.
 - React/TypeScript login and dashboard shell, responsive CSS, English/Persian labels and generated Abbas Agha-inspired mascot.
 - Embedded UI is built before Go tests/build in CI; unknown API paths do not fall back to the SPA.
-- Unit and PostgreSQL integration tests cover migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle and password rotation.
+- Account API foundation: session-authenticated list/create/get endpoints; reseller-owned accounts are stamped with the authenticated reseller ID, and list/get SQL filters enforce tenant isolation. Support is read-only; reseller writes require a valid session and CSRF. Bearer-token access for reseller accounts remains disabled.
+- Unit and PostgreSQL integration tests cover migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle, password rotation and login throttling. The latest CI run also verifies the account API integration tests and Go formatting.
 
 ## Not implemented yet
 
 
-- Full resource-scoped RBAC, reseller tenant isolation and enforcement of node/account/protocol scopes on their resource APIs.
+- Complete resource-scoped RBAC and API-token enforcement across all resource APIs; node/protocol resource APIs are not implemented. Account update/renew/disable/delete endpoints are still missing. Reseller account list/get/create are session-only; do not enable reseller Bearer tokens until every account and protocol-instance route enforces tenant scope.
 - Live hardware metrics, geo/country detection and real account counters.
 - Full eight-theme design system and complete localization/accessibility review.
 - Operational protocol adapters and service apply/rollback.
-- Account expiry, quota, accounting and online detection.
+- Account update/renew/disable/delete lifecycle, credential secret storage, actual protocol provisioning, expiry enforcement, quota accounting and reliable online detection. Current account API only persists base account metadata; it does not provision VPN credentials or enforce traffic limits.
 - Master/Node agent, enrollment and remote operations.
 - Subscription, store, Telegram, payment providers and reseller portal.
 - Production installer, upgrade/rollback and clean-server validation.
