@@ -28,20 +28,26 @@ type Server struct {
 }
 
 func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
-	if logger == nil { logger = slog.Default() }
+	if logger == nil {
+		logger = slog.Default()
+	}
 	s := &Server{logger: logger, mux: http.NewServeMux(), webPath: "/"}
 	if len(dependencies) > 0 {
 		s.db = dependencies[0].DB
 		s.setupToken = dependencies[0].SetupToken
 		s.secureCookies = dependencies[0].SecureCookies
-		if dependencies[0].WebPath != "" { s.webPath = dependencies[0].WebPath }
+		if dependencies[0].WebPath != "" {
+			s.webPath = dependencies[0].WebPath
+		}
 	}
 	s.routes()
 	return s.securityHeaders(s.mount(s.mux))
 }
 
 func (s *Server) mount(next http.Handler) http.Handler {
-	if s.webPath == "/" { return next }
+	if s.webPath == "/" {
+		return next
+	}
 	prefix := strings.TrimSuffix(s.webPath, "/")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == prefix {
@@ -83,16 +89,26 @@ func (s *Server) routes() {
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	status := "ok"
-	if s.db != nil { if err := s.db.Ping(r.Context()); err != nil { status = "degraded" } }
+	if s.db != nil {
+		if err := s.db.Ping(r.Context()); err != nil {
+			status = "degraded"
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	dbStatus := "not_configured"
-	if s.db != nil { if err := s.db.Ping(r.Context()); err == nil { dbStatus = "connected" } else { dbStatus = "unavailable" } }
+	if s.db != nil {
+		if err := s.db.Ping(r.Context()); err == nil {
+			dbStatus = "connected"
+		} else {
+			dbStatus = "unavailable"
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": "LUXURY PANEL", "status": "development", "database": dbStatus,
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
+		"timestamp":    time.Now().UTC().Format(time.RFC3339),
 		"capabilities": map[string]bool{"xray": false, "openvpn": false, "l2tp_ipsec": false, "ikev2": false, "wireguard": false, "multi_node": false},
 	})
 }
