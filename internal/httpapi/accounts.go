@@ -222,6 +222,7 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 		quota_bytes=COALESCE($4, quota_bytes),
 		updated_at=now()
 		WHERE id=$5 AND ($6 <> 'reseller' OR reseller_admin_id=$7)
+		AND ($4 IS NULL OR $4 >= used_bytes)
 		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
 	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
 		req.DisplayName, req.Enabled, req.ExpiresAt, req.QuotaBytes,
@@ -229,7 +230,18 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 	))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "account_not_found")
+			var exists bool
+			checkErr := s.db.QueryRow(r.Context(),
+				`SELECT EXISTS(SELECT 1 FROM service_accounts WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3))`,
+				r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
+			).Scan(&exists)
+			if checkErr != nil {
+				writeError(w, http.StatusInternalServerError, "account_update_failed")
+			} else if exists && req.QuotaBytes != nil {
+				writeError(w, http.StatusConflict, "quota_below_used_bytes")
+			} else {
+				writeError(w, http.StatusNotFound, "account_not_found")
+			}
 		} else {
 			s.logger.Error("update account", "error", err)
 			writeError(w, http.StatusInternalServerError, "account_update_failed")
