@@ -6,9 +6,9 @@ Owner-approved roadmap: docs/PROJECT-MASTER.md (12 phases; exact order is mandat
 
 ## Current phase
 
-**Stage 1 — in progress**
+**Stage 2 — in progress**
 
-Stage 1 is architecture, database, security and installation. The existing repository has a useful backend/security foundation, but stage 1 is not complete. Do not start phase 2 or any protocol phase until the stage 1 acceptance checks are met.
+Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a60976965c (CI run 50026480252). The installer remains a development draft; real clean-server, failure-injection, upgrade and rollback acceptance stays scheduled for phase 11. Work now follows phase 2 only: login and professional dashboard.
 
 ## Implemented foundation
 
@@ -30,6 +30,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 - [x] HSTS policy for TLS/Secure-cookie deployments.
 - [x] Interactive installer draft covers administrator/domain/SSL/port/WebPath setup, generated master key and one-time API token; preflights port conflicts, avoids replacing existing Certbot assets, and has scoped rollback for app-owned resources and explicitly added UFW rules. Local API token verification is included. It is still untested on a disposable clean server and is not production-ready.
 - [x] CI workflow configured for frontend build, Go formatting, race tests, PostgreSQL integration tests, go vet and binary build.
+- [x] Phase 1 development acceptance gate passed; phase 2 is now active. This does not mark the installer production-ready.
 
 ## Known limitations — do not represent as completed
 
@@ -69,7 +70,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Next work
 
-Continue phase 1 only until the development acceptance gate passes; then proceed to phase 2. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Phase 2 only: complete the login experience and professional responsive dashboard using real status data. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 

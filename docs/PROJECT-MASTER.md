@@ -112,13 +112,15 @@ Before a public/stable installer or release, run clean Ubuntu 24.04 tests coveri
 - HSTS for TLS deployments; installer draft includes port preflight, local API-token smoke verification and scoped rollback of resources it creates.
 - Persistent login throttling: five failed attempts per normalized username and peer IP trigger a 15-minute lockout.
 - Audit events for session, administrator, password and API-token security actions.
-- React/TypeScript login and dashboard shell; responsive CSS, English/Persian labels and mascot asset.
+- React/TypeScript login and dashboard shell; responsive CSS, English/Persian labels and mascot asset. Phase 2 is active; current dashboard remains a development overview, not an operational VPN control panel.
 - Account metadata API supports session-authenticated list/create/get/update/renew/soft-disable. Reseller account queries are SQL-scoped. This is metadata only; it does not provision VPN credentials or enforce live traffic quotas.
 - Initial Xray/VLESS TLS/REALITY config-builder groundwork exists. It is not a running Xray adapter and does not provision users.
 
 ## Current gaps and truthful limitations
 
-- Stage 1 is not complete: resource-level RBAC is incomplete; account metadata does not yet include complete protocol credential handling, actual provisioning, quota accounting, online state or full lifecycle semantics; master-key rotation, installer rollback, upgrade and clean-server acceptance are not complete.
+- Phase 1 development gate passed on CI run 50026480252. The installer remains a development draft: its scoped rollback and firewall logic have not been tested on a disposable real server. Clean install, failure-injection rollback, upgrade, restart and uninstall acceptance remain phase-11 release work.
+- The current account API is metadata only; it does not yet provision protocol credentials or enforce live traffic quotas/connection limits/online state. Future Node/protocol/payment resources must apply the established role/scope and tenant-isolation policy.
+- Master-key rotation/key-ring support and complete protocol/node/payment secret lifecycle integration are not implemented.
 - No VPN protocol is operational.
 - No Master/Node agent or enrollment is implemented.
 - No store, Telegram, payment provider or reseller portal is operational.
