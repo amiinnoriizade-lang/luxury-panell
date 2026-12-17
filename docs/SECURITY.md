@@ -15,7 +15,7 @@ Administrator credentials, API/node credentials, VPN credentials, private keys, 
 - Password changes revoke the administrator's other active sessions.
 - Owner-only administrator creation/disable checks include protection against disabling the last owner.
 - Security-sensitive session, administrator, password and token operations write audit events.
-- Persistent login throttling: five failed attempts per normalized username and peer IP trigger a 15-minute lockout; successful login clears the bucket.
+- Persistent login throttling: five failed attempts per normalized username and peer IP trigger a 15-minute lockout; successful login clears the bucket. X-Real-IP is considered only when the immediate peer is loopback, for the local reverse-proxy deployment.
 - The API binds to loopback by default and sets same-origin security headers.
 - API and database operations use parameterized SQL.
 - No arbitrary shell execution endpoint exists.

@@ -210,6 +210,11 @@ func loginThrottleKey(r *http.Request, username string) string {
 	if host, _, err := net.SplitHostPort(remoteIP); err == nil {
 		remoteIP = host
 	}
+	if proxyIP := net.ParseIP(remoteIP); proxyIP != nil && proxyIP.IsLoopback() {
+		if clientIP := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Real-IP"))); clientIP != nil {
+			remoteIP = clientIP.String()
+		}
+	}
 	identity := strings.ToLower(strings.TrimSpace(username)) + "\x00" + remoteIP
 	sum := sha256.Sum256([]byte(identity))
 	return hex.EncodeToString(sum[:])

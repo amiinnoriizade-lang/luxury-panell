@@ -45,7 +45,7 @@ Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.e
 
 ## Installation
 
-An installation command will be published only after the installer has been implemented and tested on clean supported systems. **There is no production installer yet.**
+A development installer draft now exists with administrator, domain/IP, SSL, port, WebPath, PostgreSQL and API-token setup prompts. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
 
 ## Supported platform target
 

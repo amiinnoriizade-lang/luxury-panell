@@ -68,3 +68,25 @@ func TestAPIScopeValidation(t *testing.T) {
 		t.Fatal("read scope must not grant write permission")
 	}
 }
+
+
+func TestLoginThrottleKeyTrustsXRealIPOnlyFromLoopbackProxy(t *testing.T) {
+	proxyA := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	proxyA.RemoteAddr = "127.0.0.1:10001"
+	proxyA.Header.Set("X-Real-IP", "203.0.113.10")
+
+	proxyB := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	proxyB.RemoteAddr = "127.0.0.1:10002"
+	proxyB.Header.Set("X-Real-IP", "203.0.113.11")
+
+	if loginThrottleKey(proxyA, "admin") == loginThrottleKey(proxyB, "admin") {
+		t.Fatal("different clients behind the local reverse proxy must have separate throttle buckets")
+	}
+
+	direct := httptest.NewRequest("POST", "/api/v1/auth/login", nil)
+	direct.RemoteAddr = "198.51.100.20:1234"
+	direct.Header.Set("X-Real-IP", "203.0.113.10")
+	if loginThrottleKey(proxyA, "admin") == loginThrottleKey(direct, "admin") {
+		t.Fatal("untrusted X-Real-IP header from a non-loopback peer must be ignored")
+	}
+}

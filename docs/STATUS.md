@@ -25,6 +25,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 - [x] Audit events for session, administrator, password and API-token security actions.
 - [x] Account metadata API: list/create/get/update/renew/soft-disable; reseller session queries are SQL-scoped.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
+- [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
+- [x] Initial interactive installer draft added; it is not production-ready and has not passed clean-server, upgrade, rollback or firewall lab tests.
 - [x] CI workflow configured for frontend build, Go formatting, race tests, PostgreSQL integration tests, go vet and binary build.
 
 ## Known limitations — do not represent as completed
@@ -45,6 +47,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## CI history and current verification
 
+- Run 50016125919 on commit 0ff70aa9528c211df7aa88d0915254d119e7bf7f: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
+
 - Run 50015724809 on commit 57d55406418dbe4741a10ef7f924f01c559c57db: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 
 - Run 50014246886 on commit 52b1d7295a258ef7f14a9ecb0ed4cd2fd00f0d1d: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
@@ -57,7 +61,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Next work
 
-Continue phase 1 only: complete the security/RBAC and database foundation, then implement the safe one-command installation system and its non-destructive firewall/rollback behavior. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 1 only: complete security/RBAC, validate the installer draft, implement safe failure recovery/rollback, and test clean installation and firewall behavior on a disposable Ubuntu 24.04 server. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 

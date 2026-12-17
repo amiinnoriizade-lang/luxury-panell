@@ -49,6 +49,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Validate installer syntax and firewall safety
+        run: |
+          bash -n install.sh
+          if grep -Eiq 'nft[[:space:]]+flush|iptables[[:space:]]+-F|ufw[[:space:]]+reset' install.sh; then
+            echo 'Installer must not flush or reset existing firewall policy' >&2
+            exit 1
+          fi
       - name: Format check
         run: |
           files="$(gofmt -l .)"
