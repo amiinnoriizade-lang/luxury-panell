@@ -30,4 +30,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ./cmd ./internal go.mod go.sum
           git commit -m "chore: format Go sources and record module checksums"
-          git push
+          git pull --rebase origin main
+          git push origin HEAD:main
