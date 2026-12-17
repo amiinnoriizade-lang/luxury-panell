@@ -215,7 +215,7 @@ HTTP_LISTENERS="$(ss -H -ltnp 'sport = :80')"
 if [[ -n "$HTTP_LISTENERS" ]] && printf '%s\n' "$HTTP_LISTENERS" | grep -vq nginx; then
   die "Port 80 is occupied by a non-Nginx service; the reverse proxy cannot be installed safely"
 fi
-if ss -H -ltn 'sport = :$BACKEND_PORT' | grep -q .; then
+if ss -H -ltn "sport = :$BACKEND_PORT" | grep -q .; then
   die "Internal API port $BACKEND_PORT is already in use"
 fi
 
