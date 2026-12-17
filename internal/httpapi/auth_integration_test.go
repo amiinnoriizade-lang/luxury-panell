@@ -207,6 +207,35 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if ownAccount.Code != http.StatusCreated {
 		t.Fatalf("reseller account create status=%d body=%s", ownAccount.Code, ownAccount.Body.String())
 	}
+
+	// Explicit JSON null clears nullable account metadata (unlimited quota and no expiry).
+	var ownAccountResult struct {
+		Account struct {
+			ID string `json:"id"`
+		} `json:"account"`
+	}
+	if err = json.Unmarshal(ownAccount.Body.Bytes(), &ownAccountResult); err != nil {
+		t.Fatal(err)
+	}
+	clearReq := httptest.NewRequest(http.MethodPatch, "/api/v1/accounts/"+ownAccountResult.Account.ID,
+		bytes.NewBufferString(`{"quota_bytes":null,"expires_at":null,"display_name":null}`))
+	clearReq.AddCookie(resellerCookies[0])
+	clearReq.Header.Set("Content-Type", "application/json")
+	clearReq.Header.Set("X-CSRF-Token", resellerSession.CSRFToken)
+	clearRec := httptest.NewRecorder()
+	handler.ServeHTTP(clearRec, clearReq)
+	if clearRec.Code != http.StatusOK {
+		t.Fatalf("clear nullable account fields status=%d body=%s", clearRec.Code, clearRec.Body.String())
+	}
+	var cleared struct {
+		Account accountDTO `json:"account"`
+	}
+	if err = json.Unmarshal(clearRec.Body.Bytes(), &cleared); err != nil {
+		t.Fatal(err)
+	}
+	if cleared.Account.QuotaBytes != nil || cleared.Account.ExpiresAt != nil || cleared.Account.DisplayName != nil {
+		t.Fatalf("JSON null must clear nullable account fields: %+v", cleared.Account)
+	}
 	var ownAccountResult struct {
 		Account struct {
 			ID string `json:"id"`

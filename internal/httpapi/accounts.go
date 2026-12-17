@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -187,45 +188,75 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		DisplayName *string    `json:"display_name"`
-		Enabled     *bool      `json:"enabled"`
-		ExpiresAt   *time.Time `json:"expires_at"`
-		QuotaBytes  *int64     `json:"quota_bytes"`
+		DisplayName json.RawMessage `json:"display_name"`
+		Enabled     json.RawMessage `json:"enabled"`
+		ExpiresAt   json.RawMessage `json:"expires_at"`
+		QuotaBytes  json.RawMessage `json:"quota_bytes"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if req.DisplayName == nil && req.Enabled == nil && req.ExpiresAt == nil && req.QuotaBytes == nil {
+	displayPresent := len(req.DisplayName) != 0
+	enabledPresent := len(req.Enabled) != 0
+	expiryPresent := len(req.ExpiresAt) != 0
+	quotaPresent := len(req.QuotaBytes) != 0
+	if !displayPresent && !enabledPresent && !expiryPresent && !quotaPresent {
 		writeError(w, http.StatusBadRequest, "no_account_fields")
 		return
 	}
-	if req.DisplayName != nil {
-		name := strings.TrimSpace(*req.DisplayName)
+
+	var displayName *string
+	if displayPresent && string(req.DisplayName) != "null" {
+		if err := json.Unmarshal(req.DisplayName, &displayName); err != nil || displayName == nil {
+			writeError(w, http.StatusBadRequest, "invalid_display_name")
+			return
+		}
+		name := strings.TrimSpace(*displayName)
 		if len(name) > 255 || strings.ContainsAny(name, "\r\n\x00") {
 			writeError(w, http.StatusBadRequest, "invalid_display_name")
 			return
 		}
-		req.DisplayName = &name
+		displayName = &name
 	}
-	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
-		writeError(w, http.StatusBadRequest, "expiry_must_be_future")
-		return
+
+	var enabled *bool
+	if enabledPresent {
+		if string(req.Enabled) == "null" || json.Unmarshal(req.Enabled, &enabled) != nil || enabled == nil {
+			writeError(w, http.StatusBadRequest, "invalid_enabled")
+			return
+		}
 	}
-	if req.QuotaBytes != nil && *req.QuotaBytes < 0 {
-		writeError(w, http.StatusBadRequest, "invalid_quota")
-		return
+
+	var expiresAt *time.Time
+	if expiryPresent && string(req.ExpiresAt) != "null" {
+		if err := json.Unmarshal(req.ExpiresAt, &expiresAt); err != nil || expiresAt == nil || !expiresAt.After(time.Now()) {
+			writeError(w, http.StatusBadRequest, "expiry_must_be_future")
+			return
+		}
 	}
+
+	var quotaBytes *int64
+	if quotaPresent && string(req.QuotaBytes) != "null" {
+		if err := json.Unmarshal(req.QuotaBytes, &quotaBytes); err != nil || quotaBytes == nil || *quotaBytes < 0 {
+			writeError(w, http.StatusBadRequest, "invalid_quota")
+			return
+		}
+	}
+
 	query := `UPDATE service_accounts SET
-		display_name=COALESCE($1, display_name),
-		enabled=COALESCE($2, enabled),
-		expires_at=COALESCE($3, expires_at),
-		quota_bytes=COALESCE($4, quota_bytes),
+		display_name=CASE WHEN $1 THEN $2::text ELSE display_name END,
+		enabled=CASE WHEN $3 THEN $4::boolean ELSE enabled END,
+		expires_at=CASE WHEN $5 THEN $6::timestamptz ELSE expires_at END,
+		quota_bytes=CASE WHEN $7 THEN $8::bigint ELSE quota_bytes END,
 		updated_at=now()
-		WHERE id=$5 AND ($6 <> 'reseller' OR reseller_admin_id=$7)
-		AND ($4 IS NULL OR $4 >= used_bytes)
+		WHERE id=$9 AND ($10 <> 'reseller' OR reseller_admin_id=$11)
+		AND (NOT $7 OR $8 IS NULL OR $8 >= used_bytes)
 		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
 	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
-		req.DisplayName, req.Enabled, req.ExpiresAt, req.QuotaBytes,
+		displayPresent, displayName,
+		enabledPresent, enabled,
+		expiryPresent, expiresAt,
+		quotaPresent, quotaBytes,
 		r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
 	))
 	if err != nil {
@@ -237,7 +268,7 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 			).Scan(&exists)
 			if checkErr != nil {
 				writeError(w, http.StatusInternalServerError, "account_update_failed")
-			} else if exists && req.QuotaBytes != nil {
+			} else if exists && quotaPresent && quotaBytes != nil {
 				writeError(w, http.StatusConflict, "quota_below_used_bytes")
 			} else {
 				writeError(w, http.StatusNotFound, "account_not_found")
