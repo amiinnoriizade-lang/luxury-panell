@@ -69,3 +69,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #24d9ce;outline-offse
   .sidebar{border-inline-end:0}
   .admin-chip{padding-inline-end:7px}
 }
+
+
+/* Keyboard-accessible skip navigation for login and dashboard. */
+.skip-link{position:absolute;z-index:20;top:10px;inset-inline-start:10px;padding:10px 14px;border-radius:9px;background:#f8f6ff;color:#17101f;font-size:12px;font-weight:700;transform:translateY(-160%);transition:transform .16s ease}
+.skip-link:focus{transform:translateY(0);outline:3px solid #21d9cc;outline-offset:3px}
+#dashboard-content:focus{outline:none}
