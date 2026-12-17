@@ -222,6 +222,28 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if after.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked session status=%d, want unauthorized", after.Code)
 	}
+
+	for i := 1; i <= 5; i++ {
+		failed := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "incorrect password"}, nil, "")
+		want := http.StatusUnauthorized
+		if i == 5 {
+			want = http.StatusTooManyRequests
+		}
+		if failed.Code != want {
+			t.Fatalf("failed login %d status=%d, want %d body=%s", i, failed.Code, want, failed.Body.String())
+		}
+	}
+	blocked := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a different very long password"}, nil, "")
+	if blocked.Code != http.StatusTooManyRequests || blocked.Header().Get("Retry-After") == "" {
+		t.Fatalf("valid credentials during lockout status=%d, Retry-After=%q", blocked.Code, blocked.Header().Get("Retry-After"))
+	}
+	if _, err = pool.Exec(ctx, "DELETE FROM login_throttles"); err != nil {
+		t.Fatal(err)
+	}
+	unlocked := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a different very long password"}, nil, "")
+	if unlocked.Code != http.StatusOK {
+		t.Fatalf("login after throttle reset status=%d body=%s", unlocked.Code, unlocked.Body.String())
+	}
 }
 
 func postJSON(t *testing.T, h http.Handler, path string, value any, cookie *http.Cookie, csrf string) *httptest.ResponseRecorder {
