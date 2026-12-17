@@ -1,8 +1,6 @@
 package config
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestLoadDefaults(t *testing.T) {
 	t.Setenv("LUXURY_LISTEN_HOST", "")
