@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -161,14 +162,58 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	key := loginThrottleKey(r, req.Username)
+	var locked bool
+	if err := s.db.QueryRow(r.Context(), "SELECT COALESCE(locked_until > now(), FALSE) FROM login_throttles WHERE throttle_key=$1", key).Scan(&locked); err != nil && err.Error() != "no rows in result set" {
+		s.logger.Error("check login throttle", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "authentication_temporarily_unavailable")
+		return
+	}
+	if locked {
+		w.Header().Set("Retry-After", "900")
+		writeError(w, http.StatusTooManyRequests, "login_temporarily_locked")
+		return
+	}
 	var p principal
 	var hash string
 	err := s.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM administrators WHERE username=$1 AND enabled=TRUE", strings.TrimSpace(req.Username)).Scan(&p.ID, &p.Username, &p.Role, &hash)
 	if err != nil || !verifyPassword(hash, req.Password) {
+		_, throttleErr := s.db.Exec(r.Context(), `INSERT INTO login_throttles(throttle_key,failed_attempts,window_started_at)
+			VALUES($1,1,now())
+			ON CONFLICT(throttle_key) DO UPDATE SET
+			failed_attempts=CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN 1 ELSE login_throttles.failed_attempts+1 END,
+			window_started_at=CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN now() ELSE login_throttles.window_started_at END,
+			locked_until=CASE WHEN (CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN 1 ELSE login_throttles.failed_attempts+1 END) >= 5 THEN now()+interval '15 minutes' ELSE NULL END,
+			updated_at=now()`, key)
+		if throttleErr != nil {
+			s.logger.Error("record failed login", "error", throttleErr)
+			writeError(w, http.StatusServiceUnavailable, "authentication_temporarily_unavailable")
+			return
+		}
+		var attempts int
+		_ = s.db.QueryRow(r.Context(), "SELECT failed_attempts FROM login_throttles WHERE throttle_key=$1", key).Scan(&attempts)
+		if attempts >= 5 {
+			w.Header().Set("Retry-After", "900")
+			writeError(w, http.StatusTooManyRequests, "login_temporarily_locked")
+			return
+		}
 		writeError(w, http.StatusUnauthorized, "invalid_credentials")
 		return
 	}
+	if _, err := s.db.Exec(r.Context(), "DELETE FROM login_throttles WHERE throttle_key=$1", key); err != nil {
+		s.logger.Error("clear login throttle", "error", err)
+	}
 	s.issueSession(w, r, p)
+}
+
+func loginThrottleKey(r *http.Request, username string) string {
+	remoteIP := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(remoteIP); err == nil {
+		remoteIP = host
+	}
+	identity := strings.ToLower(strings.TrimSpace(username)) + "\x00" + remoteIP
+	sum := sha256.Sum256([]byte(identity))
+	return hex.EncodeToString(sum[:])
 }
 
 func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principal) {
