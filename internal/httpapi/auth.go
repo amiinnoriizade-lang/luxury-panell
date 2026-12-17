@@ -298,7 +298,7 @@ func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if p.Role != "owner" && p.Role != "admin" {
+	if !roleAllows(p.Role, "api_tokens:write") {
 		writeError(w, 403, "permission_denied")
 		return
 	}
@@ -337,6 +337,10 @@ func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	for _, scope := range scopes {
 		if !validAPIScope(scope) {
 			writeError(w, http.StatusBadRequest, "unsupported_scope")
+			return
+		}
+		if !roleAllowsAPIScope(p.Role, scope) {
+			writeError(w, http.StatusForbidden, "scope_not_allowed_for_role")
 			return
 		}
 		if _, exists := seenScopes[scope]; exists {
@@ -475,7 +479,7 @@ func (s *Server) listAdministrators(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if p.Role != "owner" && p.Role != "admin" {
+	if !roleAllows(p.Role, "administrators:list") {
 		writeError(w, 403, "permission_denied")
 		return
 	}
@@ -510,7 +514,7 @@ func (s *Server) createAdministrator(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if p.Role != "owner" {
+	if !roleAllows(p.Role, "administrators:write") {
 		writeError(w, 403, "permission_denied")
 		return
 	}
@@ -557,7 +561,7 @@ func (s *Server) disableAdministrator(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if p.Role != "owner" {
+	if !roleAllows(p.Role, "administrators:write") {
 		writeError(w, 403, "permission_denied")
 		return
 	}
