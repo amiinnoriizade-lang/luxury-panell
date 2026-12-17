@@ -153,7 +153,7 @@ export default function App() {
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
-          <form id="login-form" onSubmit={handleLogin}>
+          <form id="login-form" onSubmit={handleLogin} aria-busy={busy}>
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">◎</span>
@@ -163,11 +163,11 @@ export default function App() {
             <label htmlFor="password">{isFA ? "رمز عبور" : "PASSWORD"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">⌑</span>
-              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} placeholder="••••••••••••" required />
-              <button className="show-password" type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword}>{showPassword ? (isFA ? "مخفی" : "Hide") : (isFA ? "نمایش" : "Show")}</button>
+              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} placeholder="••••••••••••" aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
+              <button className="show-password" type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? (isFA ? "مخفی کردن رمز عبور" : "Hide password") : (isFA ? "نمایش رمز عبور" : "Show password")}>{showPassword ? (isFA ? "مخفی" : "Hide") : (isFA ? "نمایش" : "Show")}</button>
             </div>
 
-            {error && <div className="error-message" role="alert">{error}</div>}
+            {error && <div className="error-message" id="login-error" role="alert">{error}</div>}
             <button className="primary-button" type="submit" disabled={busy}>
               {busy ? (isFA ? "در حال ورود..." : "Signing in...") : (isFA ? "ورود امن به پنل" : "Sign in securely")}
               <span aria-hidden="true">↗</span>
@@ -237,7 +237,7 @@ export default function App() {
         <div className="strip-glow" aria-hidden="true">✦</div>
       </div>
 
-      {statusError && <div className="dashboard-alert" role="status">{statusError}</div>}
+      {statusError && <div className="dashboard-alert" role="alert">{statusError}</div>}
 
       <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"}>
         <article className="stat-card">
