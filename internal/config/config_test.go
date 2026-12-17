@@ -15,7 +15,7 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ListenAddress != "127.0.0.1:8787" {
 		t.Fatalf("ListenAddress = %q", cfg.ListenAddress)
 	}
-	if cfg.DatabaseURL != "" || cfg.SetupToken != "" || cfg.SecureCookies {
+	if cfg.DatabaseURL != "" || cfg.SetupToken != "" || !cfg.SecureCookies {
 		t.Fatal("unexpected optional defaults")
 	}
 }
