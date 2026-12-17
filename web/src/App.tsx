@@ -190,10 +190,10 @@ export default function App() {
     <aside className={mobileNavOpen ? "sidebar open" : "sidebar"} onKeyDown={event => { if (event.key === "Escape") setMobileNavOpen(false); }}>
       <div className="sidebar-brand">
         <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>
-        <button className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
+        <button className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
       <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
-      <nav aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
+      <nav id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
         <button className="nav-item active" type="button" aria-current="page" onClick={() => setMobileNavOpen(false)}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
