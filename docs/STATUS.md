@@ -12,7 +12,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Implemented foundation
 
-- [x] Go HTTP service with graceful shutdown, health/status endpoints and embedded static UI serving.
+- [x] Go HTTP service with graceful shutdown, health/status endpoints, embedded static UI serving and validated configurable WebPath mounting (including API routes and session-cookie scope).
 - [x] PostgreSQL pool and versioned, concurrency-safe embedded migrations; migration DDL and version recording now execute in one transaction.
 - [x] First-run owner bootstrap protected by a one-time setup token and database advisory lock.
 - [x] Argon2id administrator password hashing.
@@ -44,6 +44,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 - [ ] Xray is phase 3 of the owner's approved roadmap, not phase 1. Do not advance it ahead of phases 1 and 2.
 
 ## CI history and current verification
+
+- Run 50015724809 on commit 57d55406418dbe4741a10ef7f924f01c559c57db: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 
 - Run 50014246886 on commit 52b1d7295a258ef7f14a9ecb0ed4cd2fd00f0d1d: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 

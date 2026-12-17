@@ -39,3 +39,8 @@ The installer and adapters must inspect existing routes, listeners and firewall 
 ## Deployment
 
 The initial supported target is Ubuntu 24.04 LTS x86_64. Installation should be non-interactive-capable, idempotent, checksum-verified and fail-safe. Domain/ACME setup is optional; IP-only operation must remain possible without falsely claiming browser-trusted HTTPS.
+
+
+## URL mounting
+
+The HTTP server supports a validated `LUXURY_WEB_PATH` mount prefix. The frontend is built with relative asset paths, API requests resolve under the configured prefix, and session cookies are scoped to that prefix. Root mounting remains the default.
