@@ -41,6 +41,7 @@ die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 cleanup() {
   local rc=$?
   trap - EXIT
+  set +e
   rm -rf "$TMP_DIR"
   if [[ $rc -ne 0 && $INSTALL_FINISHED -eq 0 ]]; then
     printf '\n[WARNING] Installation failed. Rolling back only resources created by this run.\n' >&2
@@ -55,7 +56,6 @@ cleanup() {
         systemctl reload nginx >/dev/null 2>&1 || true
       fi
     fi
-    if [[ "$CERTBOT_LINK_CREATED" == "1" ]]; then rm -f /usr/local/bin/certbot; fi
     if [[ "$CERTBOT_HOOK_CREATED" == "1" ]]; then
       rm -f /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload
     fi
@@ -63,9 +63,14 @@ cleanup() {
       systemctl disable --now luxury-panel-certbot-renew.timer >/dev/null 2>&1 || true
       rm -f /etc/systemd/system/luxury-panel-certbot-renew.timer /etc/systemd/system/luxury-panel-certbot-renew.service
     fi
-    if [[ "$CERTIFICATE_CREATED" == "1" ]] && command -v certbot >/dev/null 2>&1; then
-      certbot delete --non-interactive --cert-name "$PANEL_HOST" >/dev/null 2>&1 || true
+    if [[ "$CERTIFICATE_CREATED" == "1" ]]; then
+      if [[ -x /snap/bin/certbot ]]; then
+        /snap/bin/certbot delete --non-interactive --cert-name "$PANEL_HOST" >/dev/null 2>&1 || true
+      elif command -v certbot >/dev/null 2>&1; then
+        certbot delete --non-interactive --cert-name "$PANEL_HOST" >/dev/null 2>&1 || true
+      fi
     fi
+    if [[ "$CERTBOT_LINK_CREATED" == "1" ]]; then rm -f /usr/local/bin/certbot; fi
     if [[ "$UFW_PANEL_RULE_ADDED" == "1" ]] && command -v ufw >/dev/null 2>&1; then
       ufw --force delete allow "$PANEL_PORT/tcp" >/dev/null 2>&1 || true
     fi
