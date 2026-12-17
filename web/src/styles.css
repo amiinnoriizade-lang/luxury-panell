@@ -167,3 +167,12 @@ button:disabled{cursor:not-allowed}
   .brand-mark,.primary-button,.stat-icon,.protocol-symbol,.admin-avatar{forced-color-adjust:auto}
   .skip-link:focus,button:focus-visible,input:focus-visible{outline:2px solid Highlight}
 }
+
+
+/* Phase-two system state presentation: readable timestamps and translated status values. */
+.health-line time{font-size:8px;color:#c9c0d2;text-align:end;font-variant-numeric:tabular-nums}
+.health-line time:empty{display:none}
+.status-value{line-height:1.35}
+@media(max-width:480px){
+  .health-line time{font-size:9px;max-width:58%;overflow-wrap:anywhere}
+}

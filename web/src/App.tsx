@@ -42,6 +42,19 @@ function formatTimestamp(value: string | undefined, isFA: boolean) {
   return date.toLocaleString(isFA ? "fa-IR" : "en-US");
 }
 
+function formatServiceState(value: string | undefined, isFA: boolean) {
+  if (!value) return isFA ? "نامشخص" : "Unknown";
+  const labels: Record<string, [string, string]> = {
+    development: ["نسخه توسعه", "Development"],
+    ok: ["سالم", "Healthy"],
+    degraded: ["دارای اختلال", "Degraded"],
+    connected: ["متصل", "Connected"],
+    not_configured: ["تنظیم نشده", "Not configured"],
+    unavailable: ["در دسترس نیست", "Unavailable"],
+  };
+  return labels[value]?.[isFA ? 0 : 1] ?? value;
+}
+
 export default function App() {
   const [view, setView] = useState<View>("checking");
   const [admin, setAdmin] = useState<Administrator | null>(null);
@@ -276,13 +289,13 @@ export default function App() {
         <article className="stat-card">
           <div className="stat-icon cyan">⌁</div>
           <small>{isFA ? "وضعیت API" : "API STATUS"}</small>
-          <strong className={apiHealthy ? "status-value good" : "status-value warning"}>{status?.status ?? "unknown"}</strong>
+          <strong className={apiHealthy ? "status-value good" : "status-value warning"}>{formatServiceState(status?.status, isFA)}</strong>
           <span className="stat-note">{isFA ? "سرویس مرکزی" : "Control plane"}</span>
         </article>
         <article className="stat-card">
           <div className="stat-icon pink">▤</div>
           <small>{isFA ? "پایگاه داده" : "DATABASE"}</small>
-          <strong className={databaseHealthy ? "status-value good" : "status-value warning"}>{status?.database ?? "unknown"}</strong>
+          <strong className={databaseHealthy ? "status-value good" : "status-value warning"}>{formatServiceState(status?.database, isFA)}</strong>
           <span className="stat-note">{isFA ? "اتصال PostgreSQL" : "PostgreSQL connection"}</span>
         </article>
         <article className="stat-card">
@@ -324,7 +337,7 @@ export default function App() {
             <span className={apiHealthy && databaseHealthy ? "health-dot" : "health-dot warn"} />
           </div>
           <div className="health-visual"><div className="health-orbit"><div className="health-core">LP</div></div></div>
-          <div className="health-line"><span>{isFA ? "آخرین بررسی" : "Last status check"}</span><strong>{formatTimestamp(status?.timestamp, isFA)}</strong></div>
+          <div className="health-line"><span>{isFA ? "آخرین بررسی" : "Last status check"}</span><time dateTime={status?.timestamp}>{formatTimestamp(status?.timestamp, isFA)}</time></div>
           <div className="health-line"><span>{isFA ? "احراز هویت" : "Authentication"}</span><strong className="good-text">Argon2id · Session</strong></div>
           <div className="health-line"><span>{isFA ? "امنیت API" : "API security"}</span><strong className="good-text">CSRF · Hashed tokens</strong></div>
         </article>

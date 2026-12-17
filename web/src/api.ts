@@ -44,9 +44,32 @@ async function request<T>(path:string,init?:RequestInit):Promise<T>{
   }
 }
 
+async function fetchPanelStatus(): Promise<PanelStatus> {
+  const value = await request<unknown>("/api/v1/status");
+  if (!value || typeof value !== "object") {
+    throw new ApiError("invalid_server_response", 200, "invalid_server_response");
+  }
+  const candidate = value as Record<string, unknown>;
+  const capabilities = candidate.capabilities;
+  const validCapabilities = capabilities !== null && typeof capabilities === "object" &&
+    !Array.isArray(capabilities) &&
+    Object.values(capabilities).every(item => typeof item === "boolean");
+  if (
+    typeof candidate.name !== "string" ||
+    typeof candidate.status !== "string" ||
+    typeof candidate.database !== "string" ||
+    typeof candidate.timestamp !== "string" ||
+    Number.isNaN(Date.parse(candidate.timestamp)) ||
+    !validCapabilities
+  ) {
+    throw new ApiError("invalid_server_response", 200, "invalid_server_response");
+  }
+  return candidate as unknown as PanelStatus;
+}
+
 export const api={
   me:()=>request<{administrator:Administrator}>("/api/v1/auth/me"),
-  status:()=>request<PanelStatus>("/api/v1/status"),
+  status:fetchPanelStatus,
   csrf:()=>request<{csrf_token:string}>("/api/v1/auth/csrf"),
   login:(username:string,password:string)=>request<LoginResponse>("/api/v1/auth/login",{method:"POST",body:JSON.stringify({username,password})}),
   logout:(csrf:string)=>request<void>("/api/v1/auth/logout",{method:"POST",headers:{"X-CSRF-Token":csrf}}),
