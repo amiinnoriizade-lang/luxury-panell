@@ -46,6 +46,7 @@ This is the single source of truth for project requirements, engineering decisio
 - Administrator password change with revocation of other sessions.
 - Owner-controlled administrator create/list/disable with initial role checks and concurrency-safe last-owner protection.
 - API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once; strict scope allowlist and Bearer introspection requiring `panel:read`.
+- Central role permission matrix for current administrator and API-token operations; API-token scopes are checked against the issuing administrator's role. Reseller API-token issuance is intentionally blocked until account APIs enforce reseller ownership in SQL.
 - Audit events for session, administrator, password and API-token security actions.
 - React/TypeScript login and dashboard shell, responsive CSS, English/Persian labels and generated Abbas Agha-inspired mascot.
 - Embedded UI is built before Go tests/build in CI; unknown API paths do not fall back to the SPA.
@@ -53,8 +54,8 @@ This is the single source of truth for project requirements, engineering decisio
 
 ## Not implemented yet
 
-- Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout; successful login clears the counter.
-- Full resource-scoped RBAC and enforcement of node/account/protocol scopes on their resource APIs.
+
+- Full resource-scoped RBAC, reseller tenant isolation and enforcement of node/account/protocol scopes on their resource APIs.
 - Live hardware metrics, geo/country detection and real account counters.
 - Full eight-theme design system and complete localization/accessibility review.
 - Operational protocol adapters and service apply/rollback.
