@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./api";
 import type { Administrator, PanelStatus } from "./api";
@@ -51,6 +51,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [language, setLanguage] = useState<"en" | "fa">("en");
   const isFA = language === "fa";
 
@@ -59,6 +60,18 @@ export default function App() {
     document.documentElement.dir = isFA ? "rtl" : "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
   }, [language, isFA]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function handleNavigationKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", handleNavigationKeydown);
+    return () => document.removeEventListener("keydown", handleNavigationKeydown);
+  }, [mobileNavOpen]);
 
   async function refreshStatus() {
     setRefreshing(true);
@@ -187,10 +200,10 @@ export default function App() {
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
-    <aside className={mobileNavOpen ? "sidebar open" : "sidebar"} onKeyDown={event => { if (event.key === "Escape") setMobileNavOpen(false); }}>
+    <aside className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
         <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>
-        <button className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
+        <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
       <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
       <nav id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
