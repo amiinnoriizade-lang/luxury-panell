@@ -49,3 +49,22 @@ func TestLoginThrottleKeyUsesNormalizedUsernameAndRemoteIP(t *testing.T) {
 		t.Fatal("different client IPs must have separate throttle buckets")
 	}
 }
+
+func TestAPIScopeValidation(t *testing.T) {
+	for _, scope := range []string{"panel:read", "nodes:read", "nodes:write", "accounts:read", "accounts:write", "protocols:read", "protocols:write"} {
+		if !validAPIScope(scope) {
+			t.Errorf("expected supported scope %q", scope)
+		}
+	}
+	for _, scope := range []string{"*", "admin", "nodes:delete", "accounts:*", ""} {
+		if validAPIScope(scope) {
+			t.Errorf("unexpectedly accepted scope %q", scope)
+		}
+	}
+	if !hasAPIScope([]string{"nodes:read", "accounts:read"}, "nodes:read") {
+		t.Fatal("expected exact scope match")
+	}
+	if hasAPIScope([]string{"nodes:read"}, "nodes:write") {
+		t.Fatal("read scope must not grant write permission")
+	}
+}
