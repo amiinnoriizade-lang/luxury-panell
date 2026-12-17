@@ -565,3 +565,40 @@ func (s *Server) audit(r *http.Request, actor, action, resourceType, resourceID,
 		s.logger.Error("write audit event", "action", action, "error", err)
 	}
 }
+
+type bearerIdentity struct {
+	Administrator principal `json:"administrator"`
+	TokenID string `json:"token_id"`
+	Label string `json:"label"`
+	Scopes []string `json:"scopes"`
+}
+
+func (s *Server) inspectBearerToken(w http.ResponseWriter,r *http.Request) {
+	const prefix="Bearer "
+	header:=r.Header.Get("Authorization")
+	if !strings.HasPrefix(header,prefix)||len(header)<=len(prefix) {
+		writeError(w,http.StatusUnauthorized,"bearer_token_required")
+		return
+	}
+	raw:=strings.TrimSpace(strings.TrimPrefix(header,prefix))
+	if strings.ContainsAny(raw," \r\n\t") {
+		writeError(w,http.StatusUnauthorized,"invalid_bearer_token")
+		return
+	}
+	var identity bearerIdentity
+	err:=s.db.QueryRow(r.Context(),`SELECT a.id::text,a.username,a.role,t.id::text,t.label,t.scopes
+		FROM api_tokens t JOIN administrators a ON a.id=t.administrator_id
+		WHERE t.token_hash=$1 AND t.revoked_at IS NULL
+		AND (t.expires_at IS NULL OR t.expires_at>now()) AND a.enabled=TRUE`,tokenHash(raw)).Scan(
+		&identity.Administrator.ID,&identity.Administrator.Username,&identity.Administrator.Role,
+		&identity.TokenID,&identity.Label,&identity.Scopes)
+	if err!=nil {
+		writeError(w,http.StatusUnauthorized,"invalid_bearer_token")
+		return
+	}
+	if _,err=s.db.Exec(r.Context(),"UPDATE api_tokens SET last_used_at=now() WHERE id=$1",identity.TokenID);err!=nil {
+		writeError(w,500,"token_usage_update_failed")
+		return
+	}
+	writeJSON(w,200,identity)
+}
