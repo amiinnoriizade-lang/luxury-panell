@@ -1,6 +1,5 @@
 -- LUXURY PANEL initial relational schema (PostgreSQL 16+).
 -- Secrets are intentionally not stored in these general-purpose tables.
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version BIGINT PRIMARY KEY,
@@ -98,4 +97,3 @@ CREATE INDEX idx_audit_created_at ON audit_events(created_at DESC);
 CREATE INDEX idx_audit_actor_created ON audit_events(actor_admin_id, created_at DESC);
 
 INSERT INTO schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;
-COMMIT;

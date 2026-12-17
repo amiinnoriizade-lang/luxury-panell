@@ -29,7 +29,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock(731942681)"); err != nil {
 		return fmt.Errorf("lock migrations: %w", err)
 	}
-	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock(731942681)") }()
+	defer func() {
+		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock(731942681)")
+	}()
 
 	var exists bool
 	if err = conn.QueryRow(ctx, "SELECT to_regclass('public.schema_migrations') IS NOT NULL").Scan(&exists); err != nil {
@@ -40,10 +42,11 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if readErr != nil {
 			return fmt.Errorf("read initial migration: %w", readErr)
 		}
-		if _, execErr := conn.Conn().Exec(ctx, string(initial), pgx.QueryExecModeSimpleProtocol); execErr != nil {
-			return fmt.Errorf("apply initial migration: %w", execErr)
+		if err = applyMigration(ctx, conn, "000001_initial_schema", initial, 0); err != nil {
+			return err
 		}
 	}
+
 	var current int64
 	if err = conn.QueryRow(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_migrations").Scan(&current); err != nil {
 		return fmt.Errorf("read migration version: %w", err)
@@ -70,13 +73,35 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if readErr != nil {
 			return fmt.Errorf("read migration %s: %w", base, readErr)
 		}
-		if _, execErr := conn.Conn().Exec(ctx, string(raw), pgx.QueryExecModeSimpleProtocol); execErr != nil {
-			return fmt.Errorf("apply migration %s: %w", base, execErr)
-		}
-		if _, execErr := conn.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING", version); execErr != nil {
-			return fmt.Errorf("record migration %d: %w", version, execErr)
+		if err = applyMigration(ctx, conn, base, raw, version); err != nil {
+			return err
 		}
 		current = version
+	}
+	return nil
+}
+
+// applyMigration executes the schema change and records its version in the
+// same transaction. A failed statement cannot leave an unrecorded partial
+// migration behind.
+func applyMigration(ctx context.Context, conn *pgxpool.Conn, name string, raw []byte, version int64) error {
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin migration %s: %w", name, err)
+	}
+	if _, err = tx.Conn().Exec(ctx, string(raw), pgx.QueryExecModeSimpleProtocol); err != nil {
+		_ = tx.Rollback(ctx)
+		return fmt.Errorf("execute migration %s: %w", name, err)
+	}
+	if version > 0 {
+		if _, err = tx.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING", version); err != nil {
+			_ = tx.Rollback(ctx)
+			return fmt.Errorf("record migration %s: %w", name, err)
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		_ = tx.Rollback(ctx)
+		return fmt.Errorf("commit migration %s: %w", name, err)
 	}
 	return nil
 }
