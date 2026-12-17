@@ -54,3 +54,20 @@ func TestSetupUnavailableWithoutDatabase(t *testing.T) {
 		t.Fatalf("status=%d", rec.Code)
 	}
 }
+
+func TestEmbeddedDashboardAndUnknownAPI(t *testing.T) {
+	h := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	root := httptest.NewRecorder()
+	h.ServeHTTP(root, httptest.NewRequest(http.MethodGet, "/", nil))
+	if root.Code != http.StatusOK {
+		t.Fatalf("dashboard status=%d", root.Code)
+	}
+	if root.Header().Get("Content-Type") != "text/html; charset=utf-8" && root.Header().Get("Content-Type") != "text/html" {
+		t.Fatalf("unexpected dashboard content type %q", root.Header().Get("Content-Type"))
+	}
+	api := httptest.NewRecorder()
+	h.ServeHTTP(api, httptest.NewRequest(http.MethodGet, "/api/v1/not-implemented", nil))
+	if api.Code != http.StatusNotFound {
+		t.Fatalf("unknown API status=%d, want 404", api.Code)
+	}
+}
