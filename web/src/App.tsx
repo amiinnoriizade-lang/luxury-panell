@@ -61,13 +61,15 @@ export default function App() {
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
   }, [language, isFA]);
 
+  function closeMobileNavigation() {
+    setMobileNavOpen(false);
+    mobileMenuButtonRef.current?.focus();
+  }
+
   useEffect(() => {
     if (!mobileNavOpen) return;
     function handleNavigationKeydown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMobileNavOpen(false);
-        mobileMenuButtonRef.current?.focus();
-      }
+      if (event.key === "Escape") closeMobileNavigation();
     }
     document.addEventListener("keydown", handleNavigationKeydown);
     return () => document.removeEventListener("keydown", handleNavigationKeydown);
@@ -207,7 +209,7 @@ export default function App() {
       </div>
       <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
       <nav id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
-        <button className="nav-item active" type="button" aria-current="page" onClick={() => setMobileNavOpen(false)}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
+        <button className="nav-item active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
         <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⇄</span>Inbounds / Outbounds<i>PHASE 3</i></button>
