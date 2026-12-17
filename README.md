@@ -22,6 +22,7 @@ LUXURY PANEL aims to provide one control plane for managing VPN services on one 
 - Go API service, PostgreSQL connection pool and versioned embedded migrations.
 - One-time owner bootstrap, Argon2id passwords, server-side sessions, CSRF and password rotation.
 - Administrator management, audit events and hash-only API tokens with Bearer verification.
+- AES-256-GCM encrypted-secret vault with per-record authenticated associated data; the master key is kept outside PostgreSQL.
 - React/TypeScript login and dashboard shell, Persian/English labels, responsive styling and embedded Abbas Agha-inspired artwork.
 - CI builds the frontend before embedding it in the Go binary and runs PostgreSQL integration tests.
 
@@ -29,7 +30,7 @@ This is not yet a complete VPN administration panel. The dashboard deliberately 
 
 ## Local development
 
-Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.example`, including a private `LUXURY_SETUP_TOKEN`, then run `npm ci && npm run build` in `web/`, followed by `go test ./...` and `go run ./cmd/server`. The API listens on `127.0.0.1:8787` by default. Set `LUXURY_WEB_PATH=/your/private/path/` to mount the UI and API under a custom path; frontend assets, API requests and session cookies follow that path. The first owner is created through `POST /api/v1/setup`; after that, use `POST /api/v1/auth/login`. Authenticated browser writes require the CSRF token returned by login or `GET /api/v1/auth/csrf`.
+Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.example`, including a private `LUXURY_SETUP_TOKEN` and a unique 32-byte hexadecimal `LUXURY_MASTER_KEY` (the installer generates both), then run `npm ci && npm run build` in `web/`, followed by `go test ./...` and `go run ./cmd/server`. The API listens on `127.0.0.1:8787` by default. Set `LUXURY_WEB_PATH=/your/private/path/` to mount the UI and API under a custom path; frontend assets, API requests and session cookies follow that path. The first owner is created through `POST /api/v1/setup`; after that, use `POST /api/v1/auth/login`. Authenticated browser writes require the CSRF token returned by login or `GET /api/v1/auth/csrf`.
 
 ## Security principles
 
@@ -45,7 +46,7 @@ Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.e
 
 ## Installation
 
-A development installer draft now exists with administrator, domain/IP, SSL, port, WebPath, PostgreSQL and API-token setup prompts. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
+A development installer draft now exists with administrator, domain/IP, SSL, port, WebPath, PostgreSQL, encrypted-secret master-key and API-token setup prompts. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
 
 ## Supported platform target
 
