@@ -473,7 +473,7 @@ func (s *Server) createAdministrator(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
-	if len(req.Username) < 1 || len(req.Username) > 128 || strings.ContainsAny(req.Username, "\\r\\n\\x00") {
+	if len(req.Username) < 1 || len(req.Username) > 128 || strings.ContainsAny(req.Username, "\r\n\x00") {
 		writeError(w, 400, "invalid_username")
 		return
 	}
