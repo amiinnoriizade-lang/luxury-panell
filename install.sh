@@ -51,6 +51,7 @@ ask_yes_no() {
 [[ "${ID:-}" == "ubuntu" && "${VERSION_ID:-}" == "24.04" ]] || die "Only Ubuntu Server 24.04 LTS is supported by this development installer"
 [[ "$(uname -m)" == "x86_64" ]] || die "Only x86_64 is supported by this development installer"
 [[ ! -e "$INSTALL_DIR" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
+if id luxury-panel >/dev/null 2>&1; then die "The luxury-panel system account already exists; refusing to reuse it"; fi
 
 printf '\nLUXURY PANEL — initial installation\n'
 read -r -p "Domain or IP address: " PANEL_HOST
@@ -174,13 +175,15 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 pg_isready -q || die "PostgreSQL did not become ready"
-DB_PASSWORD="$(openssl rand -hex 32)"
-runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE ${DB_USER} LOGIN PASSWORD '${DB_PASSWORD}'"
-runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME"
-
-if id luxury-panel >/dev/null 2>&1; then
-  die "The luxury-panel system account already exists; refusing to reuse it"
+if runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1; then
+  die "PostgreSQL role $DB_USER already exists; refusing to reuse it"
 fi
+if runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1; then
+  die "PostgreSQL database $DB_NAME already exists; refusing to reuse it"
+fi
+DB_PASSWORD="$(openssl rand -hex 32)"
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD'"
+runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME"
 useradd --system --home-dir /var/lib/luxury-panel --create-home --shell /usr/sbin/nologin luxury-panel
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
 install -d -m 0750 -o root -g luxury-panel /var/lib/luxury-panel
@@ -333,12 +336,6 @@ fi
 nginx -t
 systemctl reload nginx
 
-if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
-  ufw allow "$PANEL_PORT/tcp"
-  if [[ "$SSL_ENABLED" == "yes" ]]; then ufw allow 80/tcp; fi
-  log "Added only the explicitly approved UFW allow rules; UFW was not enabled or reset."
-fi
-
 systemctl daemon-reload
 systemctl enable --now luxury-panel
 
@@ -362,13 +359,20 @@ PY
 log "Creating the first administrator and one-time API token"
 SETUP_RESPONSE="$(printf '%s' "$SETUP_PAYLOAD" | curl -fsS "${CURL_ARGS[@]}" -c "$COOKIE_JAR" -H 'Content-Type: application/json' --data-binary @- "$API_BASE/setup")"
 CSRF_TOKEN="$(printf '%s' "$SETUP_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["csrf_token"])')"
-TOKEN_PAYLOAD='{"label":"installation-owner","expires_in_days":0,"scopes":["panel:read","nodes:read","nodes:write","accounts:read","accounts:write","protocols:read","protocols:write"]}'
-TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS "${CURL_ARGS[@]}" -b "$COOKIE_JAR" -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF_TOKEN" --data-binary @- "$API_BASE/api-tokens")"
-API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
 
 sed -i '/^LUXURY_SETUP_TOKEN=/d' "$ENV_FILE"
 systemctl restart luxury-panel
 curl -fsS "http://127.0.0.1:$BACKEND_PORT${WEB_PATH}healthz" >/dev/null || die "Service failed after disabling the initial setup endpoint"
+
+TOKEN_PAYLOAD='{"label":"installation-owner","expires_in_days":0,"scopes":["panel:read","nodes:read","nodes:write","accounts:read","accounts:write","protocols:read","protocols:write"]}'
+TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS "${CURL_ARGS[@]}" -b "$COOKIE_JAR" -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF_TOKEN" --data-binary @- "$API_BASE/api-tokens")"
+API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+
+if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
+  ufw allow "$PANEL_PORT/tcp"
+  if [[ "$SSL_ENABLED" == "yes" ]]; then ufw allow 80/tcp; fi
+  log "Added only the explicitly approved UFW allow rules; UFW was not enabled or reset."
+fi
 
 INSTALL_FINISHED=1
 printf '\n'
