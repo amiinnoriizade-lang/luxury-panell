@@ -2,13 +2,13 @@
 
 Last updated: 2026-12-17
 
-Latest CI: run 50003852962 on commit 4af88e353f42754e1cde3f6bab42ea5e773f1de9 — pending at last check; no jobs were reported yet. Earlier scope/login-throttle commit CI runs were cancelled by newer pushes; do not treat them as verified.
+Latest verified CI: run 50005632628 on commit 6080fb08915f9f31bc4128a78a06eb0e7e4fdceb — success (frontend build, gofmt, Go/PostgreSQL tests, go vet and binary build). Newer changes must be rechecked against their own CI run.
 
 ## Implemented in the repository
 
 - [x] English and Persian project documentation, architecture and security baseline.
 - [x] Go HTTP service with graceful shutdown, health/status endpoints and embedded static UI serving.
-- [x] PostgreSQL connection pool and version-driven, concurrency-safe embedded migrations.
+- [x] PostgreSQL connection pool and version-driven, concurrency-safe embedded migrations. Migration 000004 adds nullable `service_accounts.reseller_admin_id` and an indexed lookup path as the database foundation for tenant isolation; API enforcement is not yet implemented.
 - [x] First-run owner bootstrap protected by a one-time setup token and database advisory lock.
 - [x] Argon2id administrator password hashing; no arbitrary password length restriction in the panel layer.
 - [x] Login/logout, 12-hour server-side sessions, HttpOnly/SameSite cookies and CSRF validation/refresh.
@@ -27,7 +27,7 @@ Latest CI: run 50003852962 on commit 4af88e353f42754e1cde3f6bab42ea5e773f1de9 �
 
 ## Not implemented yet
 
-- [ ] Full resource-scoped RBAC, reseller tenant isolation, and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs.
+- [ ] Full resource-scoped RBAC and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs. The reseller ownership column exists, but account APIs must still enforce it in every query before reseller access can be enabled.
 - [ ] Real system hardware metrics, country detection and live account counters.
 - [ ] Operational Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard adapters.
 - [ ] Account lifecycle, quotas, usage accounting and reliable online status.
