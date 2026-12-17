@@ -194,6 +194,14 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if inspect.Code != http.StatusOK {
 		t.Fatalf("Bearer token inspection status=%d body=%s", inspect.Code, inspect.Body.String())
 	}
+
+	lowercaseScheme := httptest.NewRecorder()
+	lowercaseReq := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/whoami", nil)
+	lowercaseReq.Header.Set("Authorization", "bearer "+token.Token)
+	handler.ServeHTTP(lowercaseScheme, lowercaseReq)
+	if lowercaseScheme.Code != http.StatusOK {
+		t.Fatalf("case-insensitive Bearer scheme status=%d body=%s", lowercaseScheme.Code, lowercaseScheme.Body.String())
+	}
 	var stored []byte
 	if err = pool.QueryRow(ctx, "SELECT token_hash FROM api_tokens WHERE id=$1", token.ID).Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -338,6 +346,48 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	handler.ServeHTTP(disable, req)
 	if disable.Code != http.StatusNoContent {
 		t.Fatalf("administrator disable status=%d body=%s", disable.Code, disable.Body.String())
+	}
+
+
+	// Existing API tokens must lose permissions immediately when the owner's role is reduced.
+	roleChangeAdmin := postJSON(t, handler, "/api/v1/administrators", map[string]any{
+		"username": "role-change-admin", "password": "temporary admin password", "role": "admin",
+	}, cookies[0], refreshed.Token)
+	if roleChangeAdmin.Code != http.StatusCreated {
+		t.Fatalf("role-change administrator create status=%d body=%s", roleChangeAdmin.Code, roleChangeAdmin.Body.String())
+	}
+	roleChangeLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+		"username": "role-change-admin", "password": "temporary admin password",
+	}, nil, "")
+	if roleChangeLogin.Code != http.StatusOK {
+		t.Fatalf("role-change administrator login status=%d body=%s", roleChangeLogin.Code, roleChangeLogin.Body.String())
+	}
+	var roleChangeSession authResponse
+	if err = json.Unmarshal(roleChangeLogin.Body.Bytes(), &roleChangeSession); err != nil {
+		t.Fatal(err)
+	}
+	roleChangeCookies := roleChangeLogin.Result().Cookies()
+	roleChangeTokenResponse := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{
+		"label": "role-change-test", "scopes": []string{"panel:read"},
+	}, roleChangeCookies[0], roleChangeSession.CSRFToken)
+	if roleChangeTokenResponse.Code != http.StatusCreated {
+		t.Fatalf("role-change token create status=%d body=%s", roleChangeTokenResponse.Code, roleChangeTokenResponse.Body.String())
+	}
+	var roleChangeToken struct {
+		Token string `json:"token"`
+	}
+	if err = json.Unmarshal(roleChangeTokenResponse.Body.Bytes(), &roleChangeToken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "UPDATE administrators SET role='support' WHERE username='role-change-admin'"); err != nil {
+		t.Fatal(err)
+	}
+	downgradedToken := httptest.NewRecorder()
+	downgradedReq := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/whoami", nil)
+	downgradedReq.Header.Set("Authorization", "Bearer "+roleChangeToken.Token)
+	handler.ServeHTTP(downgradedToken, downgradedReq)
+	if downgradedToken.Code != http.StatusForbidden {
+		t.Fatalf("token retained panel scope after role downgrade: status=%d body=%s", downgradedToken.Code, downgradedToken.Body.String())
 	}
 
 	secondLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a very long test password"}, nil, "")

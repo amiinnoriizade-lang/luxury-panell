@@ -664,17 +664,12 @@ func (s *Server) authenticateBearer(w http.ResponseWriter, r *http.Request, requ
 		writeError(w, http.StatusServiceUnavailable, "database_unavailable")
 		return bearerIdentity{}, false
 	}
-	const prefix = "Bearer "
-	header := r.Header.Get("Authorization")
-	if !strings.HasPrefix(header, prefix) || len(header) <= len(prefix) {
+	parts := strings.Fields(r.Header.Get("Authorization"))
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		writeError(w, http.StatusUnauthorized, "bearer_token_required")
 		return bearerIdentity{}, false
 	}
-	raw := strings.TrimSpace(strings.TrimPrefix(header, prefix))
-	if strings.ContainsAny(raw, " \r\n\t") {
-		writeError(w, http.StatusUnauthorized, "invalid_bearer_token")
-		return bearerIdentity{}, false
-	}
+	raw := parts[1]
 	var identity bearerIdentity
 	err := s.db.QueryRow(r.Context(), `SELECT a.id::text,a.username,a.role,t.id::text,t.label,t.scopes
 		FROM api_tokens t JOIN administrators a ON a.id=t.administrator_id
@@ -686,7 +681,7 @@ func (s *Server) authenticateBearer(w http.ResponseWriter, r *http.Request, requ
 		writeError(w, http.StatusUnauthorized, "invalid_bearer_token")
 		return bearerIdentity{}, false
 	}
-	if !hasAPIScope(identity.Scopes, requiredScope) {
+	if !hasAPIScope(identity.Scopes, requiredScope) || !roleAllowsAPIScope(identity.Administrator.Role, requiredScope) {
 		writeError(w, http.StatusForbidden, "api_scope_required")
 		return bearerIdentity{}, false
 	}
