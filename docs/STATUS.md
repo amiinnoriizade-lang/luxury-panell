@@ -11,7 +11,7 @@ Last updated: 2026-12-17
 - [x] Environment configuration with validated listen port and loopback default.
 - [x] Initial PostgreSQL schema migration and rollback migration.
 - [x] Basic API/configuration tests.
-- [x] GitHub Actions workflow for formatting, tests and build (initial runs exposed formatting issues; fixes committed and latest run is being checked).
+- [x] GitHub Actions workflow for formatting, tests and build (initial formatting issues were fixed; GitHub Actions run 6 passed formatting, tests and build).
 - [ ] Authentication, sessions and role-based access control.
 - [ ] Database connection and migration runner.
 - [ ] Web UI and themes.
