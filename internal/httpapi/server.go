@@ -47,15 +47,15 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/v1/api-tokens/{id}", s.revokeAPIToken)
 }
 
-func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	status:="ok"
-	if s.db!=nil { if err:=s.db.Ping(w.Context());err!=nil {status="degraded"} }
+	if s.db!=nil { if err:=s.db.Ping(r.Context());err!=nil {status="degraded"} }
 	writeJSON(w, http.StatusOK, map[string]string{"status":status})
 }
 
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	dbStatus:="not_configured"
-	if s.db!=nil {if err:=s.db.Ping(w.Context());err==nil{dbStatus="connected"}else{dbStatus="unavailable"}}
+	if s.db!=nil {if err:=s.db.Ping(r.Context());err==nil{dbStatus="connected"}else{dbStatus="unavailable"}}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":"LUXURY PANEL","status":"development","database":dbStatus,
 		"timestamp":time.Now().UTC().Format(time.RFC3339),
