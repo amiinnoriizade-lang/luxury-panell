@@ -55,11 +55,10 @@ This is the single source of truth for project requirements, engineering decisio
 
 ## Not implemented yet
 
-
 - Complete resource-scoped RBAC and API-token enforcement across all resource APIs; node/protocol resource APIs are not implemented. Account update/renew/disable/delete endpoints are still missing. Reseller account list/get/create are session-only; do not enable reseller Bearer tokens until every account and protocol-instance route enforces tenant scope.
 - Live hardware metrics, geo/country detection and real account counters.
 - Full eight-theme design system and complete localization/accessibility review.
-- Operational protocol adapters and service apply/rollback. Xray/V2Ray is the first protocol priority; see docs/PROTOCOL-XRAY.md.
+- Operational protocol adapters and service apply/rollback. An initial Xray/VLESS TLS/REALITY JSON config builder and unit tests exist, but there is no live provisioning or node integration yet. Xray/V2Ray remains the first protocol priority; see docs/PROTOCOL-XRAY.md.
 - Credential secret storage, actual protocol provisioning, expiry enforcement, quota/traffic accounting and reliable online detection. Account API persists base metadata and lifecycle flags only; it does not provision VPN credentials or enforce traffic limits.
 - Master/Node agent, enrollment and remote operations.
 - Subscription, store, Telegram, payment providers and reseller portal.
@@ -72,7 +71,7 @@ No VPN protocol is operational yet. No public installation command is available.
 1. Complete backend hardening and full resource-scoped RBAC/API-token permission enforcement.
 2. Finish the React administration UI and real server metrics.
 3. Implement secure Node enrollment and Master/Node control plane, including a real lab node.
-4. Implement Xray/V2Ray first: VLESS with TLS/REALITY, then VMess and Trojan; validate configs and end-to-end client connectivity before enabling each profile.
+4. Turn the initial Xray/VLESS config builder into a safe node adapter: apply/verify/rollback, then test VLESS TLS/REALITY end-to-end; add VMess and Trojan only after separate tests.
 5. Implement protocol-aware expiry, quota/accounting and accurate online status for Xray.
 6. Implement OpenVPN, L2TP/IPsec, IKEv2 and WireGuard as independently tested adapters.
 7. Implement subscription, store, Telegram, payment and reseller flows.
