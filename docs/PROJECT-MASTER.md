@@ -45,7 +45,7 @@ This is the single source of truth for project requirements, engineering decisio
 - Argon2id password hashing; login/logout, 12-hour server-side sessions, HttpOnly/SameSite cookies and CSRF refresh.
 - Administrator password change with revocation of other sessions.
 - Owner-controlled administrator create/list/disable with initial role checks and concurrency-safe last-owner protection.
-- API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once; Bearer verification endpoint.
+- API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once; strict scope allowlist and Bearer introspection requiring `panel:read`.
 - Audit events for session, administrator, password and API-token security actions.
 - React/TypeScript login and dashboard shell, responsive CSS, English/Persian labels and generated Abbas Agha-inspired mascot.
 - Embedded UI is built before Go tests/build in CI; unknown API paths do not fall back to the SPA.
@@ -53,7 +53,8 @@ This is the single source of truth for project requirements, engineering decisio
 
 ## Not implemented yet
 
-- Login throttling, full resource-scoped RBAC and API-token scope enforcement on resource APIs.
+- Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout; successful login clears the counter.
+- Full resource-scoped RBAC and enforcement of node/account/protocol scopes on their resource APIs.
 - Live hardware metrics, geo/country detection and real account counters.
 - Full eight-theme design system and complete localization/accessibility review.
 - Operational protocol adapters and service apply/rollback.
@@ -66,7 +67,7 @@ No VPN protocol is operational yet. No public installation command is available.
 
 ## Development order
 
-1. Complete backend hardening, login throttling, scoped RBAC and API-token permissions.
+1. Complete backend hardening and full resource-scoped RBAC/API-token permission enforcement.
 2. Finish the React administration UI and real server metrics.
 3. Define safe protocol adapter contract; implement and integration-test Xray.
 4. Implement OpenVPN, L2TP/IPsec, IKEv2 and WireGuard.
