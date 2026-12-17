@@ -51,25 +51,30 @@ An installation command will be published only after the installer has been impl
 
 The initial target is Ubuntu Server 24.04 LTS on x86_64. Other distributions and architectures will be documented only after CI and integration testing.
 
-## Development roadmap
+## Owner-approved development roadmap
 
-1. Repository bootstrap, architecture, threat model and CI.
-2. Backend foundation, database migrations, authentication, RBAC and audit events.
-3. Responsive Persian/English web application and dashboard.
-4. Protocol adapters, beginning with Xray, followed by OpenVPN, L2TP/IPsec, IKEv2 and WireGuard.
-5. Safe configuration apply/rollback and per-protocol account lifecycle.
-6. Master/node registration, token rotation, health and remote operations.
-7. Subscription service, Telegram bot and payment-provider interfaces.
-8. Reseller roles, themes, backup/restore and operational settings.
-9. Automated tests, clean-install tests, upgrade tests and security review.
-10. Release packaging and bilingual operational documentation.
+The following 12 phases are the required development order. Do not start a later phase early.
 
-Roadmap items are goals, not claims that those features already exist. Each item will be marked complete only after implementation and tests.
+1. Architecture, database, security and installation system.
+2. Login panel and professional dashboard.
+3. Xray and Inbound/Outbound management.
+4. OpenVPN.
+5. L2TP and IKEv2.
+6. WireGuard.
+7. Master and Node.
+8. Store and Telegram bot.
+9. Resellers and permission levels.
+10. Settings, themes, Persian and English translation.
+11. Full testing, bug fixing and clean installation on a test server.
+12. Bilingual documentation and stable release.
+
+The project is currently in phase 1. Xray is phase 3, not the current priority. Roadmap items are goals, not claims that those features already exist. Each phase is complete only after implementation, tests and acceptance criteria pass. See [the canonical project brief](docs/PROJECT-MASTER.md).
 
 ## Documentation
 
 - [Architecture and component boundaries](docs/ARCHITECTURE.md)
 - [Security model and threat assumptions](docs/SECURITY.md)
+- [Canonical project brief and 12-phase roadmap](docs/PROJECT-MASTER.md)
 - [Development status](docs/STATUS.md)
 
 ## Contributing
