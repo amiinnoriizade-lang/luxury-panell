@@ -23,6 +23,10 @@ function friendlyError(error: unknown, isFA: boolean, context: "login" | "status
     authentication_temporarily_unavailable: ["سرویس احراز هویت موقتاً در دسترس نیست.", "Authentication is temporarily unavailable."],
     authentication_required: ["نشست شما منقضی شده است؛ دوباره وارد شوید.", "Your session has expired. Please sign in again."],
     csrf_validation_failed: ["درخواست امنیتی منقضی شده است؛ صفحه را تازه‌سازی کنید.", "The security token expired. Refresh the page and try again."],
+    network_error: ["ارتباط با سرور برقرار نشد. اتصال شبکه را بررسی کنید.", "Could not reach the server. Check your network connection."],
+    request_timeout: ["پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.", "The server took too long to respond. Please try again."],
+    server_error: ["سرور با خطا روبه‌رو شد. کمی بعد دوباره تلاش کنید.", "The server encountered an error. Please try again shortly."],
+    invalid_server_response: ["پاسخ سرور معتبر نیست. با مدیر سامانه تماس بگیرید.", "The server returned an invalid response. Contact your system administrator."],
   };
   if (messages[code]) return messages[code][isFA ? 0 : 1];
   if (context === "status") {
@@ -266,7 +270,7 @@ export default function App() {
         <div className="strip-glow" aria-hidden="true">✦</div>
       </div>
 
-      {statusError && <div className="dashboard-alert" role="alert">{statusError}</div>}
+      {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
 
       <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"}>
         <article className="stat-card">

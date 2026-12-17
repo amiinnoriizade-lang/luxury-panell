@@ -1,16 +1,49 @@
 export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
 type LoginResponse={administrator:Administrator;csrf_token:string};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 const apiBase=import.meta.env.BASE_URL.endsWith("/")?import.meta.env.BASE_URL:import.meta.env.BASE_URL+"/";
 function endpoint(path:string){return apiBase+path.replace(/^\/+/,"");}
+
 async function request<T>(path:string,init?:RequestInit):Promise<T>{
   const headers=new Headers(init?.headers);
-  if(!headers.has("Content-Type"))headers.set("Content-Type","application/json");
-  const response=await fetch(endpoint(path),{...init,credentials:"same-origin",headers});
-  if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error??("Request failed ("+response.status+")"));}
+  if(!headers.has("Content-Type") && init?.body)headers.set("Content-Type","application/json");
+  let response: Response;
+  try {
+    response=await fetch(endpoint(path),{...init,credentials:"same-origin",headers,signal:init?.signal ?? AbortSignal.timeout(20000)});
+  } catch(error) {
+    if(error instanceof DOMException && error.name==="TimeoutError") {
+      throw new ApiError("request_timeout",0,"request_timeout");
+    }
+    throw new ApiError("network_error",0,"network_error");
+  }
+
+  if(!response.ok){
+    const body=await response.json().catch(()=>({})) as {error?:unknown;message?:unknown};
+    const code=typeof body.error==="string"?body.error:
+      response.status>=500?"server_error": "http_error";
+    throw new ApiError(code,response.status,code);
+  }
   if(response.status===204)return undefined as T;
-  return response.json() as Promise<T>;
+  try {
+    return await response.json() as T;
+  } catch {
+    throw new ApiError("invalid_server_response",response.status,"invalid_server_response");
+  }
 }
+
 export const api={
   me:()=>request<{administrator:Administrator}>("/api/v1/auth/me"),
   status:()=>request<PanelStatus>("/api/v1/status"),
