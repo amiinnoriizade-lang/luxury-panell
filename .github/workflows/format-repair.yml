@@ -18,7 +18,7 @@ jobs:
           go-version-file: go.mod
       - name: Format Go and resolve module checksums
         run: |
-          gofmt -w ./cmd ./internal
+          find cmd internal -type f -name '*.go' -print0 | xargs -0 -r gofmt -w
           go mod tidy
       - name: Commit generated formatting and checksums
         run: |
