@@ -250,7 +250,7 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 		quota_bytes=CASE WHEN $7 THEN $8::bigint ELSE quota_bytes END,
 		updated_at=now()
 		WHERE id=$9 AND ($10 <> 'reseller' OR reseller_admin_id=$11)
-		AND (NOT $7 OR $8 IS NULL OR $8 >= used_bytes)
+		AND (NOT $7 OR $8::bigint IS NULL OR $8::bigint >= used_bytes)
 		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
 	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
 		displayPresent, displayName,
