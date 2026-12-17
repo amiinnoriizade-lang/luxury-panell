@@ -173,7 +173,7 @@ export default function App() {
 
   const capabilities = status?.capabilities ?? {};
   const enabledCount = Object.entries(capabilities).filter(([key, enabled]) => key !== "multi_node" && enabled).length;
-  const protocolCount = Object.keys(capabilities).filter(key => key !== "multi_node").length;
+  const protocolCount = Object.keys(protocolLabels).filter(key => key !== "multi_node").length;
   const apiHealthy = status !== null;
   const databaseHealthy = status?.database === "connected";
 
