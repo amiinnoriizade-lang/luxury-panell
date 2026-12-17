@@ -515,15 +515,25 @@ func (s *Server) disableAdministrator(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "cannot_disable_self")
 		return
 	}
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(731942682)"); err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
 	var targetRole string
-	err := s.db.QueryRow(r.Context(), "SELECT role FROM administrators WHERE id=$1 AND enabled=TRUE", id).Scan(&targetRole)
+	err = tx.QueryRow(r.Context(), "SELECT role FROM administrators WHERE id=$1 AND enabled=TRUE FOR UPDATE", id).Scan(&targetRole)
 	if err != nil {
 		writeError(w, 404, "administrator_not_found")
 		return
 	}
 	if targetRole == "owner" {
 		var owners int
-		if err = s.db.QueryRow(r.Context(), "SELECT count(*) FROM administrators WHERE role='owner' AND enabled=TRUE").Scan(&owners); err != nil {
+		if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM administrators WHERE role='owner' AND enabled=TRUE").Scan(&owners); err != nil {
 			writeError(w, 500, "internal_error")
 			return
 		}
@@ -532,12 +542,18 @@ func (s *Server) disableAdministrator(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	tag, err := s.db.Exec(r.Context(), "UPDATE administrators SET enabled=FALSE,updated_at=now() WHERE id=$1", id)
-	if err != nil || tag.RowsAffected() == 0 {
+	if _, err = tx.Exec(r.Context(), "UPDATE administrators SET enabled=FALSE,updated_at=now() WHERE id=$1", id); err != nil {
 		writeError(w, 500, "administrator_disable_failed")
 		return
 	}
-	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE administrator_id=$1", id)
+	if _, err = tx.Exec(r.Context(), "DELETE FROM admin_sessions WHERE administrator_id=$1", id); err != nil {
+		writeError(w, 500, "administrator_disable_failed")
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
 	s.audit(r, p.ID, "admin.disabled", "administrator", id, "success")
 	w.WriteHeader(http.StatusNoContent)
 }
