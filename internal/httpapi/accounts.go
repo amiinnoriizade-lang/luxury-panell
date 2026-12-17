@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type accountActor struct {
@@ -176,4 +179,119 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"account": a})
+}
+
+func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.accountAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	var req struct {
+		DisplayName *string    `json:"display_name"`
+		Enabled     *bool      `json:"enabled"`
+		ExpiresAt   *time.Time `json:"expires_at"`
+		QuotaBytes  *int64     `json:"quota_bytes"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.DisplayName == nil && req.Enabled == nil && req.ExpiresAt == nil && req.QuotaBytes == nil {
+		writeError(w, http.StatusBadRequest, "no_account_fields")
+		return
+	}
+	if req.DisplayName != nil {
+		name := strings.TrimSpace(*req.DisplayName)
+		if len(name) > 255 || strings.ContainsAny(name, "\r\n\x00") {
+			writeError(w, http.StatusBadRequest, "invalid_display_name")
+			return
+		}
+		req.DisplayName = &name
+	}
+	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
+		writeError(w, http.StatusBadRequest, "expiry_must_be_future")
+		return
+	}
+	if req.QuotaBytes != nil && *req.QuotaBytes < 0 {
+		writeError(w, http.StatusBadRequest, "invalid_quota")
+		return
+	}
+	query := `UPDATE service_accounts SET
+		display_name=COALESCE($1, display_name),
+		enabled=COALESCE($2, enabled),
+		expires_at=COALESCE($3, expires_at),
+		quota_bytes=COALESCE($4, quota_bytes),
+		updated_at=now()
+		WHERE id=$5 AND ($6 <> 'reseller' OR reseller_admin_id=$7)
+		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
+	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
+		req.DisplayName, req.Enabled, req.ExpiresAt, req.QuotaBytes,
+		r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
+	))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "account_not_found")
+		} else {
+			s.logger.Error("update account", "error", err)
+			writeError(w, http.StatusInternalServerError, "account_update_failed")
+		}
+		return
+	}
+	s.audit(r, actor.Principal.ID, "account.updated", "service_account", a.ID, "success")
+	writeJSON(w, http.StatusOK, map[string]any{"account": a})
+}
+
+func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.accountAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	var req struct {
+		ExpiresAt time.Time `json:"expires_at"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.ExpiresAt.IsZero() || !req.ExpiresAt.After(time.Now()) {
+		writeError(w, http.StatusBadRequest, "expiry_must_be_future")
+		return
+	}
+	query := `UPDATE service_accounts SET expires_at=$1, enabled=TRUE, updated_at=now()
+		WHERE id=$2 AND ($3 <> 'reseller' OR reseller_admin_id=$4)
+		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
+	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
+		req.ExpiresAt, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
+	))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "account_not_found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "account_renewal_failed")
+		}
+		return
+	}
+	s.audit(r, actor.Principal.ID, "account.renewed", "service_account", a.ID, "success")
+	writeJSON(w, http.StatusOK, map[string]any{"account": a})
+}
+
+func (s *Server) disableAccount(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.accountAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	query := `UPDATE service_accounts SET enabled=FALSE, updated_at=now()
+		WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3)
+		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
+	a, err := scanAccount(s.db.QueryRow(r.Context(), query,
+		r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
+	))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "account_not_found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "account_disable_failed")
+		}
+		return
+	}
+	s.audit(r, actor.Principal.ID, "account.disabled", "service_account", a.ID, "success")
+	writeJSON(w, http.StatusOK, map[string]any{"account": a})
 }
