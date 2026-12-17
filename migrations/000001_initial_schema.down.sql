@@ -1,0 +1,10 @@
+BEGIN;
+DROP TABLE IF EXISTS audit_events;
+DROP TABLE IF EXISTS api_tokens;
+DROP TABLE IF EXISTS protocol_instances;
+DROP TABLE IF EXISTS service_accounts;
+DROP TABLE IF EXISTS node_credentials;
+DROP TABLE IF EXISTS nodes;
+DROP TABLE IF EXISTS administrators;
+DELETE FROM schema_migrations WHERE version = 1;
+COMMIT;
