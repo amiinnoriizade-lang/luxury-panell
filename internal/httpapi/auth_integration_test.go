@@ -122,7 +122,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("limited token create status=%d body=%s", limitedTokenResp.Code, limitedTokenResp.Body.String())
 	}
 	var limitedToken struct {
-		ID string `json:"id"`
+		ID    string `json:"id"`
 		Token string `json:"token"`
 	}
 	if err = json.Unmarshal(limitedTokenResp.Body.Bytes(), &limitedToken); err != nil {
