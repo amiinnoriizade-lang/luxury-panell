@@ -91,3 +91,55 @@ button:focus-visible,input:focus-visible{outline:2px solid #24d9ce;outline-offse
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Small-phone, landscape-phone and short-viewport refinements. */
+@media (max-width:480px){
+  .login-topbar{padding:16px 16px}
+  .login-content{padding:14px 14px 30px}
+  .login-art{height:145px}
+  .mascot-image{width:138px;max-height:150px}
+  .art-caption{font-size:6px;letter-spacing:1.6px}
+  .login-card{padding:24px 18px;border-radius:19px}
+  .login-card h1{font-size:27px}
+  .muted{font-size:11px;margin-bottom:23px}
+  .field-wrap{height:49px;margin-bottom:18px}
+  .primary-button{height:49px}
+  .dashboard-main{padding:18px 12px}
+  .dashboard-header{gap:13px;margin-bottom:18px}
+  .dashboard-header h1{font-size:19px}
+  .welcome-strip{min-height:90px;padding:15px}
+  .welcome-strip strong{font-size:13px}
+  .welcome-strip p{font-size:10px}
+  .strip-glow{font-size:48px}
+  .stat-grid{gap:8px;margin:12px 0}
+  .stat-card{padding:11px;min-height:119px}
+  .stat-icon{width:27px;height:27px;margin-bottom:10px}
+  .stat-card>strong{font-size:15px}
+  .panel-card{padding:14px}
+}
+@media (max-height:700px) and (min-width:761px){
+  .login-topbar{padding-block:14px}
+  .login-content{min-height:auto;padding-top:5px;padding-bottom:18px}
+  .login-art{height:350px}
+  .ring-a{width:290px;height:290px}
+  .ring-b{height:330px;width:220px}
+  .mascot-image{max-height:290px}
+  .login-card{padding:27px 32px}
+  .login-card h1{font-size:27px;margin-top:12px}
+  .muted{margin-bottom:20px}
+  .field-wrap{height:47px;margin-bottom:16px}
+  .primary-button{height:47px}
+  .login-footer{padding-block:8px 12px}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:900px){
+  .login-content{display:grid;grid-template-columns:minmax(0,.8fr) minmax(280px,1fr);align-items:center;gap:14px}
+  .login-art{height:250px}
+  .mascot-image{max-height:220px;width:170px}
+  .ring-a{width:190px;height:190px}
+  .ring-b{width:150px;height:230px}
+  .login-card{padding:20px}
+  .login-card h1{font-size:23px;margin:9px 0 5px}
+  .muted{margin-bottom:14px}
+  .login-foot{margin-top:13px;padding-top:12px}
+}
