@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17
 
-Latest verified CI before this update: run 50002320041 on commit d0f11e501f31126897abeb3233194a59d4405763 — success. Scope enforcement changes are in subsequent commits and require their own green CI.
+Latest CI: run 50003852962 on commit 4af88e353f42754e1cde3f6bab42ea5e773f1de9 — pending at last check; no jobs were reported yet. Earlier scope/login-throttle commit CI runs were cancelled by newer pushes; do not treat them as verified.
 
 ## Implemented in the repository
 
@@ -19,14 +19,15 @@ Latest verified CI before this update: run 50002320041 on commit d0f11e501f31126
 - [x] Audit event writes for session, administrator, password and API-token security actions.
 - [x] React/TypeScript login page and responsive dashboard shell; English/Persian labels and generated Abbas Agha-inspired mascot asset.
 - [x] Embedded frontend build integrated into the Go server; unknown API routes do not fall back to the SPA.
-- [x] Unit tests and PostgreSQL integration tests for migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle/scope enforcement, password rotation and login throttling.
+- [x] Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout; successful login clears the bucket. PostgreSQL integration test covers lockout/reset.
+- [x] API-token scope allowlist rejects unknown and duplicate scopes; Bearer introspection requires the exact `panel:read` scope. Read and write scopes are distinct.
+- [x] Central role permission matrix for current administrator and API-token operations; role-based API-token scope grants are checked before token creation. Reseller API tokens remain blocked until resource ownership enforcement exists.
+- [x] Unit tests and PostgreSQL integration tests for migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle, password rotation and login throttling.
 - [x] CI configured for frontend build, Go formatting, race tests, PostgreSQL 16 integration tests, go vet and binary build.
 
 ## Not implemented yet
 
-- [x] Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout; successful login clears the bucket. PostgreSQL integration test covers lockout/reset.
-- [x] API-token scope allowlist rejects unknown and duplicate scopes; Bearer introspection requires the exact `panel:read` scope. Read and write scopes are distinct; resource endpoints must enforce their matching scope when implemented.
-- [ ] Full resource-scoped RBAC and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs.
+- [ ] Full resource-scoped RBAC, reseller tenant isolation, and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs.
 - [ ] Real system hardware metrics, country detection and live account counters.
 - [ ] Operational Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard adapters.
 - [ ] Account lifecycle, quotas, usage accounting and reliable online status.
