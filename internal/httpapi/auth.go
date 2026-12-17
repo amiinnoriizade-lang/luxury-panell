@@ -200,7 +200,8 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principa
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.authenticate(w, r, true); !ok {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
 		return
 	}
 	cookie, _ := r.Cookie(sessionCookieName)
