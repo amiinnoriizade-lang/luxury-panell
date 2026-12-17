@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"strings"
 
@@ -45,7 +47,7 @@ func (r *SecretRepository) Put(ctx context.Context, ownerAdminID *string, resour
 	if err != nil {
 		return err
 	}
-	id, err := randomUUID()
+	id, err := secretUUID()
 	if err != nil {
 		return err
 	}
@@ -101,4 +103,15 @@ func (r *SecretRepository) Delete(ctx context.Context, resourceType, resourceID,
 		return false, fmt.Errorf("delete encrypted secret: %w", err)
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+func secretUUID() (string, error) {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("generate secret identifier: %w", err)
+	}
+	raw[6] = (raw[6] & 0x0f) | 0x40
+	raw[8] = (raw[8] & 0x3f) | 0x80
+	encoded := hex.EncodeToString(raw)
+	return encoded[:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:], nil
 }
