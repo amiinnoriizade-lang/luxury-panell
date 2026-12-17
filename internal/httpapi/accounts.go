@@ -8,35 +8,41 @@ import (
 
 type accountActor struct {
 	Principal principal
-	Bearer bool
 }
 
 type accountDTO struct {
-	ID string `json:"id"`
-	Username string `json:"username"`
-	DisplayName *string `json:"display_name"`
-	Enabled bool `json:"enabled"`
-	ExpiresAt *time.Time `json:"expires_at"`
-	QuotaBytes *int64 `json:"quota_bytes"`
-	UsedBytes int64 `json:"used_bytes"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID          string     `json:"id"`
+	Username    string     `json:"username"`
+	DisplayName *string    `json:"display_name"`
+	Enabled     bool       `json:"enabled"`
+	ExpiresAt   *time.Time `json:"expires_at"`
+	QuotaBytes  *int64     `json:"quota_bytes"`
+	UsedBytes   int64      `json:"used_bytes"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
 func (s *Server) accountAuthorization(w http.ResponseWriter, r *http.Request, write bool) (accountActor, bool) {
 	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 		scope := "accounts:read"
-		if write { scope = "accounts:write" }
+		if write {
+			scope = "accounts:write"
+		}
 		identity, ok := s.authenticateBearer(w, r, scope)
-		if !ok { return accountActor{}, false }
+		if !ok {
+			return accountActor{}, false
+		}
 		if identity.Administrator.Role == "reseller" || !roleAllowsAPIScope(identity.Administrator.Role, scope) {
 			writeError(w, http.StatusForbidden, "permission_denied")
 			return accountActor{}, false
 		}
-		return accountActor{Principal: identity.Administrator, Bearer: true}, true
+		return accountActor{Principal: identity.Administrator}, true
 	}
+
 	p, ok := s.authenticate(w, r, write)
-	if !ok { return accountActor{}, false }
+	if !ok {
+		return accountActor{}, false
+	}
 	if write {
 		if p.Role != "owner" && p.Role != "admin" && p.Role != "reseller" {
 			writeError(w, http.StatusForbidden, "permission_denied")
@@ -53,68 +59,121 @@ const accountSelect = `SELECT id::text, username, display_name, enabled, expires
 
 func scanAccount(row interface{ Scan(...any) error }) (accountDTO, error) {
 	var a accountDTO
-	err := row.Scan(&a.ID, &a.Username, &a.DisplayName, &a.Enabled, &a.ExpiresAt, &a.QuotaBytes, &a.UsedBytes, &a.CreatedAt, &a.UpdatedAt)
+	err := row.Scan(
+		&a.ID, &a.Username, &a.DisplayName, &a.Enabled, &a.ExpiresAt,
+		&a.QuotaBytes, &a.UsedBytes, &a.CreatedAt, &a.UpdatedAt,
+	)
 	return a, err
 }
 
 func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.accountAuthorization(w, r, false)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	query := accountSelect + ` WHERE ($1 <> 'reseller' OR reseller_admin_id=$2) ORDER BY created_at DESC LIMIT 500`
 	rows, err := s.db.Query(r.Context(), query, actor.Principal.Role, actor.Principal.ID)
-	if err != nil { writeError(w, 500, "account_list_failed"); return }
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "account_list_failed")
+		return
+	}
 	defer rows.Close()
+
 	items := make([]accountDTO, 0)
 	for rows.Next() {
 		a, scanErr := scanAccount(rows)
-		if scanErr != nil { writeError(w, 500, "account_list_failed"); return }
+		if scanErr != nil {
+			writeError(w, http.StatusInternalServerError, "account_list_failed")
+			return
+		}
 		items = append(items, a)
 	}
-	if rows.Err() != nil { writeError(w, 500, "account_list_failed"); return }
-	writeJSON(w, 200, map[string]any{"accounts": items})
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "account_list_failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"accounts": items})
 }
 
 func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.accountAuthorization(w, r, false)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	query := accountSelect + ` WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3)`
-	a, err := scanAccount(s.db.QueryRow(r.Context(), query, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID))
-	if err != nil { writeError(w, http.StatusNotFound, "account_not_found"); return }
-	writeJSON(w, 200, map[string]any{"account": a})
+	a, err := scanAccount(s.db.QueryRow(
+		r.Context(), query, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID,
+	))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "account_not_found")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"account": a})
 }
 
 func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.accountAuthorization(w, r, true)
-	if !ok { return }
-	var req struct {
-		Username string `json:"username"`
-		DisplayName *string `json:"display_name"`
-		ExpiresAt *time.Time `json:"expires_at"`
-		QuotaBytes *int64 `json:"quota_bytes"`
+	if !ok {
+		return
 	}
-	if !decodeJSON(w, r, &req) { return }
+
+	var req struct {
+		Username    string     `json:"username"`
+		DisplayName *string    `json:"display_name"`
+		ExpiresAt   *time.Time `json:"expires_at"`
+		QuotaBytes  *int64     `json:"quota_bytes"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+
 	req.Username = strings.TrimSpace(req.Username)
 	if req.Username == "" || len(req.Username) > 255 || strings.ContainsAny(req.Username, "\r\n\x00") {
-		writeError(w, 400, "invalid_username"); return
+		writeError(w, http.StatusBadRequest, "invalid_username")
+		return
 	}
 	if req.DisplayName != nil {
 		name := strings.TrimSpace(*req.DisplayName)
-		if len(name) > 255 || strings.ContainsAny(name, "\r\n\x00") { writeError(w, 400, "invalid_display_name"); return }
+		if len(name) > 255 || strings.ContainsAny(name, "\r\n\x00") {
+			writeError(w, http.StatusBadRequest, "invalid_display_name")
+			return
+		}
 		req.DisplayName = &name
 	}
-	if req.QuotaBytes != nil && *req.QuotaBytes < 0 { writeError(w, 400, "invalid_quota"); return }
-	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) { writeError(w, 400, "expiry_must_be_future"); return }
+	if req.QuotaBytes != nil && *req.QuotaBytes < 0 {
+		writeError(w, http.StatusBadRequest, "invalid_quota")
+		return
+	}
+	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
+		writeError(w, http.StatusBadRequest, "expiry_must_be_future")
+		return
+	}
+
 	id, err := randomUUID()
-	if err != nil { writeError(w, 500, "internal_error"); return }
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error")
+		return
+	}
 	var resellerID any
-	if actor.Principal.Role == "reseller" { resellerID = actor.Principal.ID }
+	if actor.Principal.Role == "reseller" {
+		resellerID = actor.Principal.ID
+	}
 	_, err = s.db.Exec(r.Context(), `INSERT INTO service_accounts
 		(id, owner_admin_id, reseller_admin_id, username, display_name, expires_at, quota_bytes)
 		VALUES($1,$2,$3,$4,$5,$6,$7)`,
-		id, actor.Principal.ID, resellerID, req.Username, req.DisplayName, req.ExpiresAt, req.QuotaBytes)
-	if err != nil { s.logger.Error("create account", "error", err); writeError(w, 500, "account_creation_failed"); return }
+		id, actor.Principal.ID, resellerID, req.Username, req.DisplayName, req.ExpiresAt, req.QuotaBytes,
+	)
+	if err != nil {
+		s.logger.Error("create account", "error", err)
+		writeError(w, http.StatusInternalServerError, "account_creation_failed")
+		return
+	}
+
 	s.audit(r, actor.Principal.ID, "account.created", "service_account", id, "success")
 	a, err := scanAccount(s.db.QueryRow(r.Context(), accountSelect+" WHERE id=$1", id))
-	if err != nil { writeError(w, 500, "account_readback_failed"); return }
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "account_readback_failed")
+		return
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{"account": a})
 }
