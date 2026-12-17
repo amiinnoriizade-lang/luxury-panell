@@ -87,6 +87,18 @@ Phase 1 development is complete only when all of the following are demonstrated:
 
 Do not begin phase 2 until this development gate passes.
 
+### Phase 2 acceptance gate
+
+Phase 2 is complete only when:
+
+- Login restores an existing session, handles authentication/lockout errors clearly, supports password visibility, and performs CSRF-protected logout.
+- The dashboard displays only real API/database/capability data; it never invents account counts, traffic, online nodes or active protocols.
+- Desktop and mobile layouts remain usable, with working mobile navigation and keyboard focus visibility.
+- English LTR and Persian RTL layouts remain legible; credentials stay LTR even inside RTL forms.
+- Frontend build and CI pass, and the UI has been reviewed at desktop, tablet and narrow-mobile widths.
+
+Do not begin phase 3 until this gate passes. The eight-theme system and complete localization remain phase 10 work.
+
 ### Phase 11 release acceptance gate
 
 Before a public/stable installer or release, run clean Ubuntu 24.04 tests covering domain SSL, IP SSL, no SSL, custom port/WebPath, active/inactive UFW, port conflicts, failure-injection rollback, restart/reboot persistence, upgrade and uninstall. Complete the end-to-end installation smoke test, including setup-token removal and one-time API-token verification. CI success alone does not replace these real-server tests.
@@ -112,7 +124,7 @@ Before a public/stable installer or release, run clean Ubuntu 24.04 tests coveri
 - HSTS for TLS deployments; installer draft includes port preflight, local API-token smoke verification and scoped rollback of resources it creates.
 - Persistent login throttling: five failed attempts per normalized username and peer IP trigger a 15-minute lockout.
 - Audit events for session, administrator, password and API-token security actions.
-- React/TypeScript login and dashboard shell; responsive CSS, English/Persian labels and mascot asset. Phase 2 is active; current dashboard remains a development overview, not an operational VPN control panel.
+- React/TypeScript login and dashboard shell; responsive CSS, English/Persian labels and mascot asset. Phase 2 is active: friendly login errors, session restore/logout, live API/database/capability status, manual refresh, mobile navigation, focus states and RTL-aware spacing. The dashboard remains a development overview, not an operational VPN control panel.
 - Account metadata API supports session-authenticated list/create/get/update/renew/soft-disable. Reseller account queries are SQL-scoped. This is metadata only; it does not provision VPN credentials or enforce live traffic quotas.
 - Initial Xray/VLESS TLS/REALITY config-builder groundwork exists. It is not a running Xray adapter and does not provision users.
 

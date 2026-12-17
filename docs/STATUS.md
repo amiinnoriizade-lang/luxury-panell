@@ -26,6 +26,9 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] Account metadata API: list/create/get/update/renew/soft-disable; reseller session queries are SQL-scoped; nullable display name, expiry and quota can be explicitly cleared with JSON null.
 - [x] AES-256-GCM encrypted-secret vault with random nonces, resource-bound associated data, versioned ciphertext rows and PostgreSQL integration coverage. Installer generates a 32-byte master key; PostgreSQL never stores that key.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
+- [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
+- [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, and avoids marking unimplemented protocols active.
+- [x] Responsive mobile navigation, keyboard focus indicators, accessible control labels and RTL-aware layout adjustments.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.
 - [x] Interactive installer draft covers administrator/domain/SSL/port/WebPath setup, generated master key and one-time API token; preflights port conflicts, avoids replacing existing Certbot assets, and has scoped rollback for app-owned resources and explicitly added UFW rules. Local API token verification is included. It is still untested on a disposable clean server and is not production-ready.
@@ -50,6 +53,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 ## CI history and current verification
 
+- Run 50027400236 on commit 4a2e4f729323b0703ddef7140afbc910a3f7870c: success (frontend TypeScript/Vite build plus all backend, installer and security checks).
 - Run 50026480252 on commit 3432ae0ff558d5dd4211a5b0399545a60976965c: success (admin/support/read-only role integration tests added).
 - Run 50025791258 on commit aa8cf1e7572c84f1ff1b0ff2cd8e372010609c9b: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including nullable-field clearing, encrypted-secret round-trip and role-downgrade token revocation, go vet and binary build).
 - Run 50024682665 on commit 98ae73b369840defaa9bf00c3ba20ef8a4cabd98: success (HSTS tests and local installer API-token smoke check included).
@@ -70,7 +74,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 ## Next work
 
-Phase 2 only: complete the login experience and professional responsive dashboard using real status data. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 2 only: complete visual polish and responsive/RTL review of the login and dashboard. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 
