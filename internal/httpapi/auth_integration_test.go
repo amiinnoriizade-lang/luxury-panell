@@ -348,7 +348,6 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("administrator disable status=%d body=%s", disable.Code, disable.Body.String())
 	}
 
-
 	// Existing API tokens must lose permissions immediately when the owner's role is reduced.
 	roleChangeAdmin := postJSON(t, handler, "/api/v1/administrators", map[string]any{
 		"username": "role-change-admin", "password": "temporary admin password", "role": "admin",
