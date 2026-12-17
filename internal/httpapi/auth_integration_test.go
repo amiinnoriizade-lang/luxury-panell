@@ -60,7 +60,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = json.Unmarshal(setup.Body.Bytes(), &session); err != nil {
 		t.Fatal(err)
 	}
-	if session.Administrator.Role != "owner" || refreshed.Token == "" {
+	if session.Administrator.Role != "owner" || session.CSRFToken == "" {
 		t.Fatalf("unexpected setup response: %+v", session)
 	}
 	cookies := setup.Result().Cookies()
