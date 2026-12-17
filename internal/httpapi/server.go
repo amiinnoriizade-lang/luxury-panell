@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/webui"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,6 +17,7 @@ type Dependencies struct {
 	SetupToken    string
 	SecureCookies bool
 	WebPath       string
+	Secrets       *store.SecretRepository
 }
 
 type Server struct {
@@ -25,6 +27,7 @@ type Server struct {
 	setupToken    string
 	secureCookies bool
 	webPath       string
+	secrets       *store.SecretRepository
 }
 
 func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
@@ -36,6 +39,7 @@ func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
 		s.db = dependencies[0].DB
 		s.setupToken = dependencies[0].SetupToken
 		s.secureCookies = dependencies[0].SecureCookies
+		s.secrets = dependencies[0].Secrets
 		if dependencies[0].WebPath != "" {
 			s.webPath = dependencies[0].WebPath
 		}

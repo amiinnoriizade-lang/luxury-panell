@@ -12,6 +12,7 @@ import (
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/config"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/httpapi"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -24,6 +25,7 @@ func main() {
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	var pool *pgxpool.Pool
+	var secretRepository *store.SecretRepository
 	if cfg.DatabaseURL != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		pool, err = pgxpool.New(ctx, cfg.DatabaseURL)
@@ -48,12 +50,24 @@ func main() {
 			logger.Error("database initialization failed", "error", err)
 			os.Exit(1)
 		}
-		logger.Info("database connected and migrations applied")
+		vault, vaultErr := secure.NewVault(cfg.MasterKey)
+		if vaultErr != nil {
+			pool.Close()
+			logger.Error("secret vault initialization failed", "error", vaultErr)
+			os.Exit(1)
+		}
+		secretRepository, err = store.NewSecretRepository(pool, vault)
+		if err != nil {
+			pool.Close()
+			logger.Error("secret repository initialization failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("database connected, migrations applied and secret vault initialized")
 	}
 	if pool != nil {
 		defer pool.Close()
 	}
-	handler := httpapi.New(logger, httpapi.Dependencies{DB: pool, SetupToken: cfg.SetupToken, SecureCookies: cfg.SecureCookies, WebPath: cfg.WebPath})
+	handler := httpapi.New(logger, httpapi.Dependencies{DB: pool, SetupToken: cfg.SetupToken, SecureCookies: cfg.SecureCookies, WebPath: cfg.WebPath, Secrets: secretRepository})
 	server := &http.Server{Addr: cfg.ListenAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

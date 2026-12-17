@@ -6,7 +6,7 @@ CREATE TABLE encrypted_secrets (
     resource_type TEXT NOT NULL CHECK (resource_type <> ''),
     resource_id TEXT NOT NULL CHECK (resource_id <> ''),
     field_name TEXT NOT NULL CHECK (field_name <> ''),
-    key_version SMALLINT NOT NULL DEFAULT 1 CHECK (key_version = 1),
+    key_version SMALLINT NOT NULL DEFAULT 1 CHECK (key_version > 0),
     nonce BYTEA NOT NULL CHECK (octet_length(nonce) = 12),
     ciphertext BYTEA NOT NULL CHECK (octet_length(ciphertext) >= 16),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
