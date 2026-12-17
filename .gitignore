@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.log
+*.db
+*.sqlite*
+coverage/
+dist/
+build/
+node_modules/
+vendor/
+.idea/
+.vscode/
+.DS_Store
+*.pem
+*.key
+secrets/
