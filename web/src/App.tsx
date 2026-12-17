@@ -187,7 +187,7 @@ export default function App() {
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
-    <aside className={mobileNavOpen ? "sidebar open" : "sidebar"}>
+    <aside className={mobileNavOpen ? "sidebar open" : "sidebar"} onKeyDown={event => { if (event.key === "Escape") setMobileNavOpen(false); }}>
       <div className="sidebar-brand">
         <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>
         <button className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
@@ -267,7 +267,7 @@ export default function App() {
       </section>
 
       <section className="content-grid">
-        <article className="panel-card protocol-panel">
+        <article className="panel-card protocol-panel" aria-live="polite" aria-busy={refreshing}>
           <div className="panel-heading">
             <div><small>{isFA ? "وضعیت سرویس‌ها" : "SERVICE LAYER"}</small><h2>{isFA ? "پروتکل‌ها و نودها" : "Protocols & Nodes"}</h2></div>
             <span className="status-pill pending">{isFA ? "در حال توسعه" : "IN DEVELOPMENT"}</span>
