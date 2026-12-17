@@ -31,6 +31,6 @@ func Load() (Config, error) {
 	if strings.Contains(host, ":") && net.ParseIP(host) == nil {
 		return Config{}, fmt.Errorf("LUXURY_LISTEN_HOST must be an IP address or hostname without a port")
 	}
-	secure := strings.EqualFold(strings.TrimSpace(os.Getenv("LUXURY_COOKIE_SECURE")), "true")
+	secure := !strings.EqualFold(strings.TrimSpace(os.Getenv("LUXURY_COOKIE_SECURE")), "false")
 	return Config{ListenAddress: net.JoinHostPort(host, strconv.Itoa(port)), DatabaseURL: strings.TrimSpace(os.Getenv("LUXURY_DATABASE_URL")), SetupToken: strings.TrimSpace(os.Getenv("LUXURY_SETUP_TOKEN")), SecureCookies: secure}, nil
 }
