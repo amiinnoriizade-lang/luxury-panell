@@ -4,19 +4,33 @@
 
 Administrator credentials, API/node credentials, VPN credentials, private keys, TLS private keys, payment-provider secrets, customer usage records and node configuration are sensitive assets.
 
-## Baseline controls
+## Implemented controls in the current development branch
 
-- Password hashing using Argon2id (or a documented platform-supported equivalent).
-- One-time display of generated API credentials; store verifier hashes rather than plaintext where possible.
-- TLS for browser and node traffic. Plain HTTP is permitted only as an explicitly selected bootstrap/development mode and must be clearly warned.
-- Secure, HttpOnly, SameSite cookies; CSRF defenses; session rotation; login throttling.
-- Role- and resource-scoped authorization, including node-level permissions.
-- Strict input validation and parameterized database operations.
-- Secret redaction in logs, errors, support bundles and audit records.
+- Administrator passwords are hashed with Argon2id (64 MiB memory, 3 iterations, parallelism 2).
+- Initial owner creation requires a one-time setup token and is serialized with a PostgreSQL advisory lock.
+- Session identifiers and API-token verifiers are stored as SHA-256 hashes, never as plaintext.
+- Newly created API tokens are returned once; later list operations never reveal their raw value.
+- Browser sessions use HttpOnly and SameSite=Strict cookies, a 12-hour server-side expiry and CSRF header validation.
+- Authenticated clients can rotate their CSRF token after a page reload.
+- Password changes revoke the administrator's other active sessions.
+- Owner-only administrator creation/disable checks include protection against disabling the last owner.
+- Security-sensitive session, administrator, password and token operations write audit events.
+- The API binds to loopback by default and sets same-origin security headers.
+- API and database operations use parameterized SQL.
+- No arbitrary shell execution endpoint exists.
+
+## Required before production
+
+- Login throttling and abuse monitoring are not implemented yet.
+- Complete resource-scoped RBAC and API-token scope enforcement on each protected resource endpoint.
+- TLS termination, strict Secure cookies and trusted-proxy configuration must be reviewed in the installer.
+- Node enrollment, per-node token rotation and mutual trust boundaries.
+- Secret redaction review for logs, errors and support bundles.
 - Signed/versioned configuration plans, backups and rollback.
 - Least-privilege service accounts and narrowly scoped privileged helpers.
-- No arbitrary remote shell execution through the node API.
-- Dependency pinning, automated vulnerability checks and reproducible release artifacts where feasible.
+- Payment callback signature verification and replay protection.
+- Dependency vulnerability checks and reproducible release artifacts.
+- Security review of installer behavior and firewall ownership.
 
 ## Threat assumptions
 
