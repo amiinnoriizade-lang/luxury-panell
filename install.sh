@@ -18,7 +18,6 @@ readonly DB_USER="luxury_panel"
 readonly BACKEND_PORT="8787"
 
 TMP_DIR="$(mktemp -d)"
-COOKIE_JAR="${TMP_DIR}/cookies.txt"
 INSTALL_FINISHED=0
 
 log() { printf '[LUXURY PANEL] %s\n' "$*"; }
@@ -50,7 +49,7 @@ ask_yes_no() {
 . /etc/os-release
 [[ "${ID:-}" == "ubuntu" && "${VERSION_ID:-}" == "24.04" ]] || die "Only Ubuntu Server 24.04 LTS is supported by this development installer"
 [[ "$(uname -m)" == "x86_64" ]] || die "Only x86_64 is supported by this development installer"
-[[ ! -e "$INSTALL_DIR" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
+[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
 if id luxury-panel >/dev/null 2>&1; then die "The luxury-panel system account already exists; refusing to reuse it"; fi
 
 printf '\nLUXURY PANEL — initial installation\n'
@@ -105,21 +104,21 @@ else
   log "UFW is not active. The installer will not enable a firewall or modify nftables/iptables."
 fi
 
-python3 - "$PANEL_HOST" "$SSL_ENABLED" <<'PY'
+python3 - "$PANEL_HOST" <<'PY'
 import ipaddress, re, sys
-host, ssl = sys.argv[1:]
+host = sys.argv[1]
 try:
     ipaddress.ip_address(host)
-    is_ip = True
 except ValueError:
-    is_ip = False
     if len(host) > 253 or not re.fullmatch(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", host):
         raise SystemExit("Enter a valid DNS hostname or IP address.")
-if ssl == "yes" and is_ip:
-    raise SystemExit("Let's Encrypt issuance in this installer requires a DNS hostname, not an IP address.")
 PY
-
-PANEL_HOST="${PANEL_HOST,,}"
+if python3 -c 'import ipaddress,sys; ipaddress.ip_address(sys.argv[1])' "$PANEL_HOST" 2>/dev/null; then
+  HOST_IS_IP="yes"
+else
+  HOST_IS_IP="no"
+  PANEL_HOST="${PANEL_HOST,,}"
+fi
 if [[ "$PANEL_HOST" == *:* ]]; then
   DISPLAY_HOST="[$PANEL_HOST]"
   NGINX_SERVER_NAME="_"
@@ -135,11 +134,22 @@ fi
 log "Installing operating-system dependencies"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git build-essential golang-go nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux
+apt-get install -y ca-certificates curl git build-essential golang-go nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux snapd
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
 if [[ "$SSL_ENABLED" == "yes" ]]; then
-  apt-get install -y certbot
+  systemctl enable --now snapd.socket
+  if ! snap list core >/dev/null 2>&1; then snap install core; fi
+  snap refresh core
+  if snap list certbot >/dev/null 2>&1; then snap refresh certbot; else snap install --classic certbot; fi
+  ln -sf /snap/bin/certbot /usr/local/bin/certbot
+  CERTBOT_VERSION="$(certbot --version | awk '{print $2}')"
+  python3 - "$CERTBOT_VERSION" <<'PY'
+import re, sys
+version = tuple(int(part) for part in re.findall(r"\\d+", sys.argv[1])[:3])
+if version < (5, 4, 0):
+    raise SystemExit("Certbot 5.4.0 or newer is required for webroot-based IP certificates.")
+PY
 fi
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
@@ -184,9 +194,9 @@ fi
 DB_PASSWORD="$(openssl rand -hex 32)"
 runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD'"
 runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME"
-useradd --system --home-dir /var/lib/luxury-panel --create-home --shell /usr/sbin/nologin luxury-panel
+useradd --system --user-group --home-dir /var/lib/luxury-panel --create-home --shell /usr/sbin/nologin luxury-panel
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
-install -d -m 0750 -o root -g luxury-panel /var/lib/luxury-panel
+install -d -m 0750 -o luxury-panel -g luxury-panel /var/lib/luxury-panel
 SETUP_TOKEN="$(openssl rand -hex 32)"
 COOKIE_SECURE="true"
 if [[ "$SSL_ENABLED" != "yes" ]]; then COOKIE_SECURE="false"; fi
@@ -248,7 +258,44 @@ EOF
   nginx -t
   systemctl enable --now nginx
   systemctl reload nginx
-  certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --webroot -w "$ACME_ROOT" -d "$PANEL_HOST"
+  if [[ "$HOST_IS_IP" == "yes" ]]; then
+    certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --preferred-profile shortlived --webroot --webroot-path "$ACME_ROOT" --ip-address "$PANEL_HOST"
+  else
+    certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --webroot -w "$ACME_ROOT" -d "$PANEL_HOST"
+  fi
+  install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+  cat > /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload <<'EOF'
+#!/bin/sh
+systemctl reload nginx
+EOF
+  chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload
+  if systemctl list-unit-files snap.certbot.renew.timer --no-legend | grep -q snap.certbot.renew.timer; then
+    systemctl enable --now snap.certbot.renew.timer
+  else
+    cat > /etc/systemd/system/luxury-panel-certbot-renew.service <<'EOF'
+[Unit]
+Description=Renew LUXURY PANEL TLS certificates
+
+[Service]
+Type=oneshot
+ExecStart=/snap/bin/certbot renew -q
+EOF
+    cat > /etc/systemd/system/luxury-panel-certbot-renew.timer <<'EOF'
+[Unit]
+Description=Run Certbot renewal twice daily
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=12h
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload
+    systemctl enable --now luxury-panel-certbot-renew.timer
+  fi
 else
   systemctl enable --now nginx
 fi
@@ -312,8 +359,6 @@ EOF
   write_proxy_location >> "$NGINX_AVAILABLE"
   printf '}\n' >> "$NGINX_AVAILABLE"
   PANEL_URL="https://$DISPLAY_HOST$PORT_SUFFIX$WEB_PATH"
-  CURL_BASE="https://$PANEL_HOST$PORT_SUFFIX"
-  CURL_ARGS=(--resolve "$PANEL_HOST:$PANEL_PORT:127.0.0.1")
 else
   cat > "$NGINX_AVAILABLE" <<EOF
 server {
@@ -329,8 +374,7 @@ EOF
   else
     PANEL_URL="http://$DISPLAY_HOST:$PANEL_PORT$WEB_PATH"
   fi
-  CURL_BASE="http://127.0.0.1:$PANEL_PORT"
-  CURL_ARGS=(-H "Host: $NGINX_SERVER_NAME")
+
 fi
 
 nginx -t
@@ -346,7 +390,7 @@ for _ in $(seq 1 30); do
 done
 curl -fsS "http://127.0.0.1:$BACKEND_PORT${WEB_PATH}healthz" >/dev/null || die "LUXURY PANEL API did not become healthy"
 
-API_BASE="${CURL_BASE}${WEB_PATH}api/v1"
+API_BASE="http://127.0.0.1:$BACKEND_PORT${WEB_PATH}api/v1"
 SETUP_PAYLOAD="$(SETUP_TOKEN="$SETUP_TOKEN" ADMIN_USERNAME="$ADMIN_USERNAME" ADMIN_PASSWORD="$ADMIN_PASSWORD" python3 - <<'PY'
 import json, os
 print(json.dumps({
@@ -357,7 +401,10 @@ print(json.dumps({
 PY
 )"
 log "Creating the first administrator and one-time API token"
-SETUP_RESPONSE="$(printf '%s' "$SETUP_PAYLOAD" | curl -fsS "${CURL_ARGS[@]}" -c "$COOKIE_JAR" -H 'Content-Type: application/json' --data-binary @- "$API_BASE/setup")"
+printf '%s' "$SETUP_PAYLOAD" | curl -fsS -D "$TMP_DIR/setup.headers" -o "$TMP_DIR/setup.body" -H 'Content-Type: application/json' --data-binary @- "$API_BASE/setup"
+SETUP_RESPONSE="$(cat "$TMP_DIR/setup.body")"
+SESSION_COOKIE="$(awk 'tolower($1) == "set-cookie:" { sub(/;.*/, "", $2); print $2; exit }' "$TMP_DIR/setup.headers")"
+[[ -n "$SESSION_COOKIE" ]] || die "Initial setup did not return a session cookie"
 CSRF_TOKEN="$(printf '%s' "$SETUP_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["csrf_token"])')"
 
 sed -i '/^LUXURY_SETUP_TOKEN=/d' "$ENV_FILE"
@@ -365,7 +412,8 @@ systemctl restart luxury-panel
 curl -fsS "http://127.0.0.1:$BACKEND_PORT${WEB_PATH}healthz" >/dev/null || die "Service failed after disabling the initial setup endpoint"
 
 TOKEN_PAYLOAD='{"label":"installation-owner","expires_in_days":0,"scopes":["panel:read","nodes:read","nodes:write","accounts:read","accounts:write","protocols:read","protocols:write"]}'
-TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS "${CURL_ARGS[@]}" -b "$COOKIE_JAR" -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF_TOKEN" --data-binary @- "$API_BASE/api-tokens")"
+# The Secure cookie is sent explicitly only over loopback during this bootstrap call.
+TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS -H "Cookie: $SESSION_COOKIE" -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF_TOKEN" --data-binary @- "$API_BASE/api-tokens")"
 API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
 
 if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
@@ -391,4 +439,4 @@ fi
 printf 'Service: systemctl status luxury-panel\n'
 printf 'Logs:    journalctl -u luxury-panel -n 100 --no-pager\n'
 
-unset ADMIN_PASSWORD SETUP_TOKEN DB_PASSWORD API_TOKEN TOKEN_RESPONSE SETUP_RESPONSE SETUP_PAYLOAD CSRF_TOKEN
+unset ADMIN_PASSWORD SETUP_TOKEN DB_PASSWORD API_TOKEN TOKEN_RESPONSE SETUP_RESPONSE SETUP_PAYLOAD CSRF_TOKEN SESSION_COOKIE
