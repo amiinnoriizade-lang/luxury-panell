@@ -146,7 +146,7 @@ if [[ "$SSL_ENABLED" == "yes" ]]; then
   CERTBOT_VERSION="$(certbot --version | awk '{print $2}')"
   python3 - "$CERTBOT_VERSION" <<'PY'
 import re, sys
-version = tuple(int(part) for part in re.findall(r"\\d+", sys.argv[1])[:3])
+version = tuple(int(part) for part in re.findall(r"\d+", sys.argv[1])[:3])
 if version < (5, 4, 0):
     raise SystemExit("Certbot 5.4.0 or newer is required for webroot-based IP certificates.")
 PY
@@ -343,7 +343,7 @@ server {
         root $ACME_ROOT;
         try_files \$uri =404;
     }
-    location / { return 301 https://\$host$PORT_SUFFIX$WEB_PATH; }
+    location / { return 301 https://$DISPLAY_HOST$PORT_SUFFIX$WEB_PATH; }
 }
 
 server {
