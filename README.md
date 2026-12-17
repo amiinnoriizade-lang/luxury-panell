@@ -2,7 +2,7 @@
 
 **A modular, multi-node VPN control plane** — Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard, with an extensible architecture.
 
-> **Project status: Initial architecture / bootstrap.** This repository is being built from an empty repository. The protocol integrations, installer, web UI, node agent, store and payment providers are not yet production-ready. Do not deploy this project on a production server.
+> **Project status: backend foundation and first web UI in development.** PostgreSQL migrations, administrator bootstrap, session authentication, API-token lifecycle, a React login screen and an honest status dashboard are implemented. VPN protocol adapters, node agent, store/payment flows and production installer are not available. Do not deploy this project on a production server.
 
 ## Vision
 
@@ -16,6 +16,20 @@ LUXURY PANEL aims to provide one control plane for managing VPN services on one 
 - Subscription delivery, Telegram sales bot, manual receipt review, payment gateway and cryptocurrency address workflows.
 - Persian (RTL) and English interfaces, multiple light/dark themes.
 - Backup, restore, observability and safe upgrades.
+
+## Implemented foundation
+
+- Go API service, PostgreSQL connection pool and versioned embedded migrations.
+- One-time owner bootstrap, Argon2id passwords, server-side sessions, CSRF and password rotation.
+- Administrator management, audit events and hash-only API tokens with Bearer verification.
+- React/TypeScript login and dashboard shell, Persian/English labels, responsive styling and embedded Abbas Agha-inspired artwork.
+- CI builds the frontend before embedding it in the Go binary and runs PostgreSQL integration tests.
+
+This is not yet a complete VPN administration panel. The dashboard deliberately does not invent account counts, resource metrics or active protocol status.
+
+## Local development
+
+Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.example`, including a private `LUXURY_SETUP_TOKEN`, then run `npm ci && npm run build` in `web/`, followed by `go test ./...` and `go run ./cmd/server`. The API listens on `127.0.0.1:8787` by default. The first owner is created through `POST /api/v1/setup`; after that, use `POST /api/v1/auth/login`. Authenticated browser writes require the CSRF token returned by login or `GET /api/v1/auth/csrf`.
 
 ## Security principles
 
