@@ -44,6 +44,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	s.mux.HandleFunc("GET /api/v1/auth/me", s.me)
+	s.mux.HandleFunc("GET /api/v1/auth/csrf", s.refreshCSRFToken)
 	s.mux.HandleFunc("POST /api/v1/auth/password", s.changePassword)
 	s.mux.HandleFunc("GET /api/v1/administrators", s.listAdministrators)
 	s.mux.HandleFunc("POST /api/v1/administrators", s.createAdministrator)
