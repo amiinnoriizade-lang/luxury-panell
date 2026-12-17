@@ -378,6 +378,19 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = json.Unmarshal(roleChangeTokenResponse.Body.Bytes(), &roleChangeToken); err != nil {
 		t.Fatal(err)
 	}
+
+	adminAccountCreate := postJSON(t, handler, "/api/v1/accounts", map[string]any{
+		"username": "admin-created-account", "display_name": "Created by admin", "quota_bytes": 2048,
+	}, roleChangeCookies[0], roleChangeSession.CSRFToken)
+	if adminAccountCreate.Code != http.StatusCreated {
+		t.Fatalf("admin account create status=%d body=%s", adminAccountCreate.Code, adminAccountCreate.Body.String())
+	}
+	adminCannotCreateAdmin := postJSON(t, handler, "/api/v1/administrators", map[string]any{
+		"username": "admin-created-admin", "password": "another temporary password", "role": "support",
+	}, roleChangeCookies[0], roleChangeSession.CSRFToken)
+	if adminCannotCreateAdmin.Code != http.StatusForbidden {
+		t.Fatalf("admin unexpectedly created another administrator: status=%d body=%s", adminCannotCreateAdmin.Code, adminCannotCreateAdmin.Body.String())
+	}
 	if _, err = pool.Exec(ctx, "UPDATE administrators SET role='support' WHERE username='role-change-admin'"); err != nil {
 		t.Fatal(err)
 	}
@@ -387,6 +400,64 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	handler.ServeHTTP(downgradedToken, downgradedReq)
 	if downgradedToken.Code != http.StatusForbidden {
 		t.Fatalf("token retained panel scope after role downgrade: status=%d body=%s", downgradedToken.Code, downgradedToken.Body.String())
+	}
+
+	supportCreate := postJSON(t, handler, "/api/v1/administrators", map[string]any{
+		"username": "support-agent", "password": "temporary support password", "role": "support",
+	}, cookies[0], refreshed.Token)
+	if supportCreate.Code != http.StatusCreated {
+		t.Fatalf("support administrator create status=%d body=%s", supportCreate.Code, supportCreate.Body.String())
+	}
+	supportLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+		"username": "support-agent", "password": "temporary support password",
+	}, nil, "")
+	if supportLogin.Code != http.StatusOK {
+		t.Fatalf("support login status=%d body=%s", supportLogin.Code, supportLogin.Body.String())
+	}
+	var supportSession authResponse
+	if err = json.Unmarshal(supportLogin.Body.Bytes(), &supportSession); err != nil {
+		t.Fatal(err)
+	}
+	supportCookies := supportLogin.Result().Cookies()
+	supportRead := httptest.NewRecorder()
+	supportReadReq := httptest.NewRequest(http.MethodGet, "/api/v1/accounts", nil)
+	supportReadReq.AddCookie(supportCookies[0])
+	handler.ServeHTTP(supportRead, supportReadReq)
+	if supportRead.Code != http.StatusOK {
+		t.Fatalf("support account read status=%d body=%s", supportRead.Code, supportRead.Body.String())
+	}
+	supportWrite := postJSON(t, handler, "/api/v1/accounts", map[string]any{
+		"username": "support-created-account",
+	}, supportCookies[0], supportSession.CSRFToken)
+	if supportWrite.Code != http.StatusForbidden {
+		t.Fatalf("support unexpectedly wrote an account: status=%d body=%s", supportWrite.Code, supportWrite.Body.String())
+	}
+	supportTokenAttempt := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{
+		"label": "support-token", "scopes": []string{"accounts:read"},
+	}, supportCookies[0], supportSession.CSRFToken)
+	if supportTokenAttempt.Code != http.StatusForbidden {
+		t.Fatalf("support unexpectedly created an API token: status=%d body=%s", supportTokenAttempt.Code, supportTokenAttempt.Body.String())
+	}
+
+	readOnlyCreate := postJSON(t, handler, "/api/v1/administrators", map[string]any{
+		"username": "readonly-agent", "password": "temporary readonly password", "role": "read_only",
+	}, cookies[0], refreshed.Token)
+	if readOnlyCreate.Code != http.StatusCreated {
+		t.Fatalf("read-only administrator create status=%d body=%s", readOnlyCreate.Code, readOnlyCreate.Body.String())
+	}
+	readOnlyLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+		"username": "readonly-agent", "password": "temporary readonly password",
+	}, nil, "")
+	if readOnlyLogin.Code != http.StatusOK {
+		t.Fatalf("read-only login status=%d body=%s", readOnlyLogin.Code, readOnlyLogin.Body.String())
+	}
+	readOnlyCookies := readOnlyLogin.Result().Cookies()
+	readOnlyRead := httptest.NewRecorder()
+	readOnlyReadReq := httptest.NewRequest(http.MethodGet, "/api/v1/accounts", nil)
+	readOnlyReadReq.AddCookie(readOnlyCookies[0])
+	handler.ServeHTTP(readOnlyRead, readOnlyReadReq)
+	if readOnlyRead.Code != http.StatusForbidden {
+		t.Fatalf("read-only role unexpectedly read account data: status=%d body=%s", readOnlyRead.Code, readOnlyRead.Body.String())
 	}
 
 	secondLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a very long test password"}, nil, "")
