@@ -59,7 +59,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
-func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	dbStatus := "not_configured"
 	if s.db != nil {
 		if err := s.db.Ping(r.Context()); err == nil {
