@@ -51,6 +51,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/api-tokens", s.listAPITokens)
 	s.mux.HandleFunc("POST /api/v1/api-tokens", s.createAPIToken)
 	s.mux.HandleFunc("DELETE /api/v1/api-tokens/{id}", s.revokeAPIToken)
+	s.mux.HandleFunc("GET /api/v1/integrations/whoami", s.inspectBearerToken)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
