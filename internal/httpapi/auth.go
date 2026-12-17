@@ -164,7 +164,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	key := loginThrottleKey(r, req.Username)
 	var locked bool
-	if err := s.db.QueryRow(r.Context(), "SELECT COALESCE(locked_until > now(), FALSE) FROM login_throttles WHERE throttle_key=$1", key).Scan(&locked); err != nil && err.Error() != "no rows in result set" {
+	if err := s.db.QueryRow(r.Context(), "SELECT COALESCE((SELECT locked_until > now() FROM login_throttles WHERE throttle_key=$1), FALSE)", key).Scan(&locked); err != nil && err.Error() != "no rows in result set" {
 		s.logger.Error("check login throttle", "error", err)
 		writeError(w, http.StatusServiceUnavailable, "authentication_temporarily_unavailable")
 		return
@@ -178,20 +178,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var hash string
 	err := s.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM administrators WHERE username=$1 AND enabled=TRUE", strings.TrimSpace(req.Username)).Scan(&p.ID, &p.Username, &p.Role, &hash)
 	if err != nil || !verifyPassword(hash, req.Password) {
-		_, throttleErr := s.db.Exec(r.Context(), `INSERT INTO login_throttles(throttle_key,failed_attempts,window_started_at)
+		var attempts int
+		throttleErr := s.db.QueryRow(r.Context(), `INSERT INTO login_throttles(throttle_key,failed_attempts,window_started_at)
 			VALUES($1,1,now())
 			ON CONFLICT(throttle_key) DO UPDATE SET
 			failed_attempts=CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN 1 ELSE login_throttles.failed_attempts+1 END,
 			window_started_at=CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN now() ELSE login_throttles.window_started_at END,
 			locked_until=CASE WHEN (CASE WHEN login_throttles.window_started_at < now()-interval '15 minutes' THEN 1 ELSE login_throttles.failed_attempts+1 END) >= 5 THEN now()+interval '15 minutes' ELSE NULL END,
-			updated_at=now()`, key)
+			updated_at=now() RETURNING failed_attempts`, key).Scan(&attempts)
 		if throttleErr != nil {
 			s.logger.Error("record failed login", "error", throttleErr)
 			writeError(w, http.StatusServiceUnavailable, "authentication_temporarily_unavailable")
 			return
 		}
-		var attempts int
-		_ = s.db.QueryRow(r.Context(), "SELECT failed_attempts FROM login_throttles WHERE throttle_key=$1", key).Scan(&attempts)
 		if attempts >= 5 {
 			w.Header().Set("Retry-After", "900")
 			writeError(w, http.StatusTooManyRequests, "login_temporarily_locked")
