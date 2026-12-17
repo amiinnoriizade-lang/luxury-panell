@@ -23,7 +23,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 - [x] API-token scope allowlist, Bearer introspection and role-based scope issuance checks.
 - [x] Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout.
 - [x] Audit events for session, administrator, password and API-token security actions.
-- [x] Account metadata API: list/create/get/update/renew/soft-disable; reseller session queries are SQL-scoped.
+- [x] Account metadata API: list/create/get/update/renew/soft-disable; reseller session queries are SQL-scoped; nullable display name, expiry and quota can be explicitly cleared with JSON null.
+- [x] AES-256-GCM encrypted-secret vault with random nonces, resource-bound associated data, versioned ciphertext rows and PostgreSQL integration coverage. Installer generates a 32-byte master key; PostgreSQL never stores that key.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] Initial interactive installer draft added; it is not production-ready and has not passed clean-server, upgrade, rollback or firewall lab tests.
@@ -32,8 +33,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 ## Known limitations — do not represent as completed
 
 - [ ] Complete resource-level RBAC and API-token enforcement across every resource.
-- [ ] Full account lifecycle semantics, nullable-field clearing and hard-delete policy.
-- [ ] Secure storage for protocol credentials and other external secrets.
+- [ ] Hard-delete policy and complete lifecycle semantics for future protocol-backed accounts.
+- [ ] Master-key rotation/key-ring support and full protocol/node/payment secret lifecycle integration.
 - [ ] Production installation, upgrade, restart, uninstall and rollback.
 - [ ] Non-destructive firewall management and clean-server acceptance.
 - [ ] Protocol adapters, live provisioning, quota accounting and truthful online/offline state.
@@ -47,6 +48,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## CI history and current verification
 
+- Run 50022575046 on commit 33c2af749abd0c8b668492642bf07dbb61072d87: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including encrypted-secret round-trip, go vet and binary build).
 - Run 50018424727 on commit 16800be24e02b94d25a7d577dc76197a2687e9ee: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 
 - Run 50016125919 on commit 0ff70aa9528c211df7aa88d0915254d119e7bf7f: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
@@ -63,7 +65,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Next work
 
-Continue phase 1 only: complete security/RBAC, validate the installer draft, implement safe failure recovery/rollback, and test clean installation and firewall behavior on a disposable Ubuntu 24.04 server. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 1 only: complete resource-level authorization, master-key rotation design, installer failure recovery/rollback, and clean installation/firewall testing on a disposable Ubuntu 24.04 server. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 

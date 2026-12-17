@@ -9,6 +9,8 @@ Administrator credentials, API/node credentials, VPN credentials, private keys, 
 - Administrator passwords are hashed with Argon2id (64 MiB memory, 3 iterations, parallelism 2).
 - Initial owner creation requires a one-time setup token and is serialized with a PostgreSQL advisory lock.
 - Session identifiers and API-token verifiers are stored as SHA-256 hashes, never as plaintext.
+- A dedicated AES-256-GCM vault encrypts application secrets before they reach PostgreSQL. Random nonces and resource-bound associated data protect ciphertext integrity and prevent swapping ciphertext between fields.
+- The 32-byte vault master key is generated during installation and kept in the root-owned, service-readable configuration file; it is never stored in PostgreSQL. Back it up separately because losing it makes encrypted secrets unrecoverable.
 - Newly created API tokens are returned once; later list operations never reveal their raw value.
 - Browser sessions use HttpOnly and SameSite=Strict cookies, a 12-hour server-side expiry and CSRF header validation.
 - Authenticated clients can rotate their CSRF token after a page reload.
@@ -28,7 +30,7 @@ Administrator credentials, API/node credentials, VPN credentials, private keys, 
 ## Required before production
 
 - Complete resource-level RBAC and API-token scope enforcement on every protected endpoint.
-- Secure storage, rotation and redaction for protocol, node and payment secrets.
+- Master-key rotation/key-ring support and complete secret redaction across future protocol, node and payment workflows.
 - TLS termination, strict Secure cookies and trusted-proxy configuration must be reviewed in the installer.
 - Node enrollment, per-node token rotation and mutual trust boundaries.
 - Signed/versioned configuration plans, backups and rollback.

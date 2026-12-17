@@ -8,7 +8,7 @@ LUXURY PANEL is a control plane, not a monolithic shell script. The web applicat
 
 - **Web/API:** administrator and reseller UI, authentication, RBAC, API versioning and validation.
 - **Core domain:** users, plans, entitlements, quotas, expiry, nodes, audit events and subscriptions.
-- **Persistence:** relational database with versioned migrations; secrets are separated from ordinary metadata.
+- **Persistence:** relational database with versioned migrations; encrypted secrets live in a dedicated ciphertext-only table and use an application-held AES-256-GCM master key. The key must be backed up independently from PostgreSQL.
 - **Protocol adapters:** Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard. Each adapter exposes capability discovery, validation, plan/apply, status and rollback contracts.
 - **Node agent:** outbound-initiated mutually authenticated TLS connection to the master where feasible; signed/authorized commands, replay protection, idempotency keys and bounded execution.
 - **Workers:** usage accounting, expiry enforcement, health checks, notifications and payment reconciliation.
