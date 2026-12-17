@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-17
 
-Latest verified CI: run 50008079090 on commit 08367823b7f396aaa5b85b5b33222d6c2beb0f12 — success (frontend build, gofmt, Go/PostgreSQL tests, go vet and binary build). Account lifecycle API commits after that run are pending CI verification.
+Latest verified CI: run 50010141912 on commit cfcdb913b427b22080997e4d90205b99dcc4431b — success (frontend build, gofmt, Go/PostgreSQL tests, go vet and binary build).
 
 ## Implemented in the repository
 
@@ -29,7 +29,7 @@ Latest verified CI: run 50008079090 on commit 08367823b7f396aaa5b85b5b33222d6c2b
 
 - [ ] Hard delete and nullable-field clearing for accounts, protocol-instance ownership enforcement and broader resource-scoped RBAC. Account DELETE is a soft disable; reseller Bearer tokens remain deliberately unavailable.
 - [ ] Real system hardware metrics, country detection and live account counters.
-- [ ] Operational Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard adapters.
+- [ ] Operational protocol adapters. Xray/V2Ray is the first priority: VLESS with TLS/REALITY first, then VMess and Trojan. See docs/PROTOCOL-XRAY.md.
 - [ ] Credential secret storage, actual protocol provisioning, expiry enforcement, traffic/quota accounting and reliable online status. Account metadata APIs do not provision VPN credentials or enforce live traffic limits.
 - [ ] Master/node agent, secure enrollment and remote operations.
 - [ ] Full eight-theme system and complete localization/accessibility review.
