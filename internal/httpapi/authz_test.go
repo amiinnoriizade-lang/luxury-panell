@@ -3,7 +3,10 @@ package httpapi
 import "testing"
 
 func TestRolePermissionMatrix(t *testing.T) {
-	tests := []struct { role, permission string; want bool }{
+	tests := []struct {
+		role, permission string
+		want              bool
+	}{
 		{"owner", "administrators:list", true},
 		{"owner", "administrators:write", true},
 		{"admin", "administrators:list", true},
@@ -21,7 +24,10 @@ func TestRolePermissionMatrix(t *testing.T) {
 }
 
 func TestRoleAPIScopeMatrix(t *testing.T) {
-	tests := []struct { role, scope string; want bool }{
+	tests := []struct {
+		role, scope string
+		want        bool
+	}{
 		{"owner", "protocols:write", true},
 		{"admin", "nodes:write", true},
 		{"admin", "panel:read", true},
