@@ -61,7 +61,7 @@ export default function App(){
     <footer className="login-footer">LUXURY PANEL <span>•</span> PRIVATE ADMINISTRATION</footer>
   </main>;
 
-  const capabilities=status?.capabilities??{};
+  const capabilities:Record<string,boolean>=status?.capabilities??{};
   const enabledCount=Object.values(capabilities).filter(Boolean).length;
   return <main className="dashboard-shell" dir={isFA?"rtl":"ltr"}>
     <aside className="sidebar">
