@@ -32,8 +32,8 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name": "LUXURY PANEL",
-		"status": "bootstrap",
+		"name":      "LUXURY PANEL",
+		"status":    "bootstrap",
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 		"capabilities": map[string]bool{
 			"xray": false, "openvpn": false, "l2tp_ipsec": false,
