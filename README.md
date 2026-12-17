@@ -36,6 +36,8 @@ Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.e
 
 - Never expose a node agent directly without authenticated TLS communication.
 - Store API tokens as hashes where verification permits; show newly generated secrets only once.
+- Encrypt application secrets with AES-256-GCM and keep the master key outside PostgreSQL; back it up separately.
+- Re-check token scopes against the current administrator role on every Bearer request; role downgrade must revoke effective access.
 - Hash administrator passwords with a modern password-hashing algorithm.
 - Use parameterized database access, CSRF protection, secure cookies, rate limits and audit logs.
 - Validate all protocol settings before applying them.
@@ -46,7 +48,7 @@ Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.e
 
 ## Installation
 
-A development installer draft now exists with administrator, domain/IP, SSL, port, WebPath, PostgreSQL, encrypted-secret master-key and API-token setup prompts. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
+A development installer draft now includes port preflight, one-time API-token smoke verification and scoped rollback of resources it creates. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
 
 ## Supported platform target
 
