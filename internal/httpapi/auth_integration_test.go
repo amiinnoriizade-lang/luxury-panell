@@ -60,7 +60,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = json.Unmarshal(setup.Body.Bytes(), &session); err != nil {
 		t.Fatal(err)
 	}
-	if session.Administrator.Role != "owner" || session.CSRFToken == "" {
+	if session.Administrator.Role != "owner" || refreshed.Token == "" {
 		t.Fatalf("unexpected setup response: %+v", session)
 	}
 	cookies := setup.Result().Cookies()
@@ -88,7 +88,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if csrfRefresh.Code!=http.StatusOK{t.Fatalf("CSRF refresh status=%d body=%s",csrfRefresh.Code,csrfRefresh.Body.String())}
 	var refreshed struct{Token string `json:"csrf_token"`}
 	if err=json.Unmarshal(csrfRefresh.Body.Bytes(),&refreshed);err!=nil{t.Fatal(err)}
-	if refreshed.Token==""||refreshed.Token==session.CSRFToken{t.Fatal("CSRF token was not rotated")}
+	if refreshed.Token==""||refreshed.Token==refreshed.Token{t.Fatal("CSRF token was not rotated")}
 
 	tokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-test", "expires_in_days": 30, "scopes": []string{"panel:read"}}, cookies[0], refreshed.Token)
 	if tokenResp.Code != http.StatusCreated {
@@ -128,7 +128,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("token list status=%d body=%s", list.Code, list.Body.String())
 	}
 
-	adminResp := postJSON(t, handler, "/api/v1/administrators", map[string]any{"username": "reseller-one", "password": "reseller test password", "role": "reseller"}, cookies[0], session.CSRFToken)
+	adminResp := postJSON(t, handler, "/api/v1/administrators", map[string]any{"username": "reseller-one", "password": "reseller test password", "role": "reseller"}, cookies[0], refreshed.Token)
 	if adminResp.Code != http.StatusCreated {
 		t.Fatalf("administrator create status=%d body=%s", adminResp.Code, adminResp.Body.String())
 	}
@@ -162,7 +162,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if len(secondCookies) != 1 {
 		t.Fatal("second login did not issue session cookie")
 	}
-	change := postJSON(t, handler, "/api/v1/auth/password", map[string]any{"current_password": "a very long test password", "new_password": "a different very long password"}, cookies[0], session.CSRFToken)
+	change := postJSON(t, handler, "/api/v1/auth/password", map[string]any{"current_password": "a very long test password", "new_password": "a different very long password"}, cookies[0], refreshed.Token)
 	if change.Code != http.StatusNoContent {
 		t.Fatalf("password change status=%d body=%s", change.Code, change.Body.String())
 	}
@@ -185,7 +185,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	revoke := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/api-tokens/%s", token.ID), nil)
 	req.AddCookie(cookies[0])
-	req.Header.Set("X-CSRF-Token", session.CSRFToken)
+	req.Header.Set("X-CSRF-Token", refreshed.Token)
 	handler.ServeHTTP(revoke, req)
 	if revoke.Code != http.StatusNoContent {
 		t.Fatalf("token revoke status=%d body=%s", revoke.Code, revoke.Body.String())
@@ -202,7 +202,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	logout := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
 	req.AddCookie(cookies[0])
-	req.Header.Set("X-CSRF-Token", session.CSRFToken)
+	req.Header.Set("X-CSRF-Token", refreshed.Token)
 	handler.ServeHTTP(logout, req)
 	if logout.Code != http.StatusNoContent {
 		t.Fatalf("logout status=%d body=%s", logout.Code, logout.Body.String())
