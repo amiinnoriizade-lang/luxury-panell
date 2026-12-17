@@ -113,6 +113,29 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatal("new API token was not returned once")
 	}
 
+	unsupportedScope := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "invalid-scope", "scopes": []string{"admin:*"}}, cookies[0], refreshed.Token)
+	if unsupportedScope.Code != http.StatusBadRequest {
+		t.Fatalf("unsupported API scope status=%d body=%s", unsupportedScope.Code, unsupportedScope.Body.String())
+	}
+	limitedTokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-read-only", "scopes": []string{"nodes:read"}}, cookies[0], refreshed.Token)
+	if limitedTokenResp.Code != http.StatusCreated {
+		t.Fatalf("limited token create status=%d body=%s", limitedTokenResp.Code, limitedTokenResp.Body.String())
+	}
+	var limitedToken struct {
+		ID string `json:"id"`
+		Token string `json:"token"`
+	}
+	if err = json.Unmarshal(limitedTokenResp.Body.Bytes(), &limitedToken); err != nil {
+		t.Fatal(err)
+	}
+	limitedInspect := httptest.NewRecorder()
+	limitedReq := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/whoami", nil)
+	limitedReq.Header.Set("Authorization", "Bearer "+limitedToken.Token)
+	handler.ServeHTTP(limitedInspect, limitedReq)
+	if limitedInspect.Code != http.StatusForbidden {
+		t.Fatalf("token without panel:read scope status=%d body=%s", limitedInspect.Code, limitedInspect.Body.String())
+	}
+
 	inspect := httptest.NewRecorder()
 	inspectReq := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/whoami", nil)
 	inspectReq.Header.Set("Authorization", "Bearer "+token.Token)
