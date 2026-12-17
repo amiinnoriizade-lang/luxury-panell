@@ -22,4 +22,4 @@ run: web-build
 	go run ./cmd/server
 
 clean:
-	rm -rf bin internal/webui/dist/assets
+	rm -rf bin
