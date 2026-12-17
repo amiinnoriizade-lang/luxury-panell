@@ -366,71 +366,181 @@ func randomUUID() (string, error) {
 	return hexed[:8] + "-" + hexed[8:12] + "-" + hexed[12:16] + "-" + hexed[16:20] + "-" + hexed[20:], nil
 }
 
-func (s *Server) changePassword(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,true);if !ok{return}
-	var req struct { CurrentPassword string `json:"current_password"`; NewPassword string `json:"new_password"` }
-	if !decodeJSON(w,r,&req){return}
-	var currentHash string
-	if err:=s.db.QueryRow(r.Context(),"SELECT password_hash FROM administrators WHERE id=$1 AND enabled=TRUE",p.ID).Scan(&currentHash);err!=nil{writeError(w,500,"password_lookup_failed");return}
-	if !verifyPassword(currentHash,req.CurrentPassword){writeError(w,401,"current_password_incorrect");return}
-	newHash,err:=hashPassword(req.NewPassword);if err!=nil{writeError(w,400,"invalid_new_password");return}
-	tx,err:=s.db.Begin(r.Context());if err!=nil{writeError(w,500,"internal_error");return};defer tx.Rollback(r.Context())
-	if _,err=tx.Exec(r.Context(),"UPDATE administrators SET password_hash=$1,updated_at=now() WHERE id=$2",newHash,p.ID);err!=nil{writeError(w,500,"password_update_failed");return}
-	cookie,_:=r.Cookie(sessionCookieName)
-	if _,err=tx.Exec(r.Context(),"DELETE FROM admin_sessions WHERE administrator_id=$1 AND token_hash<>$2",p.ID,tokenHash(cookie.Value));err!=nil{writeError(w,500,"session_rotation_failed");return}
-	if err=tx.Commit(r.Context());err!=nil{writeError(w,500,"internal_error");return}
-	s.audit(r,p.ID,"admin.password_changed","administrator",p.ID,"success")
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) listAdministrators(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,false);if !ok{return}
-	if p.Role!="owner" && p.Role!="admin"{writeError(w,403,"permission_denied");return}
-	rows,err:=s.db.Query(r.Context(),"SELECT id::text,username,role,enabled,created_at,updated_at FROM administrators ORDER BY created_at")
-	if err!=nil{writeError(w,500,"administrator_list_failed");return};defer rows.Close()
-	type item struct{ID string `json:"id"`;Username string `json:"username"`;Role string `json:"role"`;Enabled bool `json:"enabled"`;Created time.Time `json:"created_at"`;Updated time.Time `json:"updated_at"`}
-	items:=[]item{}
-	for rows.Next(){var v item;if err:=rows.Scan(&v.ID,&v.Username,&v.Role,&v.Enabled,&v.Created,&v.Updated);err!=nil{writeError(w,500,"administrator_list_failed");return};items=append(items,v)}
-	writeJSON(w,200,map[string]any{"administrators":items})
-}
-
-func (s *Server) createAdministrator(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,true);if !ok{return}
-	if p.Role!="owner"{writeError(w,403,"permission_denied");return}
-	var req struct{Username string `json:"username"`;Password string `json:"password"`;Role string `json:"role"`}
-	if !decodeJSON(w,r,&req){return}
-	req.Username=strings.TrimSpace(req.Username)
-	if len(req.Username)<1||len(req.Username)>128||strings.ContainsAny(req.Username,"\\r\\n\\x00"){writeError(w,400,"invalid_username");return}
-	switch req.Role{case "admin","reseller","support","read_only":default:writeError(w,400,"invalid_role");return}
-	hash,err:=hashPassword(req.Password);if err!=nil{writeError(w,400,"invalid_password");return}
-	id,err:=randomUUID();if err!=nil{writeError(w,500,"internal_error");return}
-	_,err=s.db.Exec(r.Context(),"INSERT INTO administrators(id,username,password_hash,role) VALUES($1,$2,$3,$4)",id,req.Username,hash,req.Role)
-	if err!=nil{writeError(w,409,"administrator_creation_failed");return}
-	s.audit(r,p.ID,"admin.created","administrator",id,"success")
-	writeJSON(w,201,map[string]any{"id":id,"username":req.Username,"role":req.Role})
-}
-
-func (s *Server) disableAdministrator(w http.ResponseWriter,r *http.Request) {
-	p,ok:=s.authenticate(w,r,true);if !ok{return}
-	if p.Role!="owner"{writeError(w,403,"permission_denied");return}
-	id:=r.PathValue("id")
-	if id==p.ID{writeError(w,400,"cannot_disable_self");return}
-	var targetRole string
-	err:=s.db.QueryRow(r.Context(),"SELECT role FROM administrators WHERE id=$1 AND enabled=TRUE",id).Scan(&targetRole)
-	if err!=nil{writeError(w,404,"administrator_not_found");return}
-	if targetRole=="owner"{
-		var owners int
-		if err=s.db.QueryRow(r.Context(),"SELECT count(*) FROM administrators WHERE role='owner' AND enabled=TRUE").Scan(&owners);err!=nil{writeError(w,500,"internal_error");return}
-		if owners<=1{writeError(w,409,"cannot_disable_last_owner");return}
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
+		return
 	}
-	tag,err:=s.db.Exec(r.Context(),"UPDATE administrators SET enabled=FALSE,updated_at=now() WHERE id=$1",id)
-	if err!=nil||tag.RowsAffected()==0{writeError(w,500,"administrator_disable_failed");return}
-	_,_=s.db.Exec(r.Context(),"DELETE FROM admin_sessions WHERE administrator_id=$1",id)
-	s.audit(r,p.ID,"admin.disabled","administrator",id,"success")
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	var currentHash string
+	if err := s.db.QueryRow(r.Context(), "SELECT password_hash FROM administrators WHERE id=$1 AND enabled=TRUE", p.ID).Scan(&currentHash); err != nil {
+		writeError(w, 500, "password_lookup_failed")
+		return
+	}
+	if !verifyPassword(currentHash, req.CurrentPassword) {
+		writeError(w, 401, "current_password_incorrect")
+		return
+	}
+	newHash, err := hashPassword(req.NewPassword)
+	if err != nil {
+		writeError(w, 400, "invalid_new_password")
+		return
+	}
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), "UPDATE administrators SET password_hash=$1,updated_at=now() WHERE id=$2", newHash, p.ID); err != nil {
+		writeError(w, 500, "password_update_failed")
+		return
+	}
+	cookie, _ := r.Cookie(sessionCookieName)
+	if _, err = tx.Exec(r.Context(), "DELETE FROM admin_sessions WHERE administrator_id=$1 AND token_hash<>$2", p.ID, tokenHash(cookie.Value)); err != nil {
+		writeError(w, 500, "session_rotation_failed")
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	s.audit(r, p.ID, "admin.password_changed", "administrator", p.ID, "success")
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) audit(r *http.Request,actor,action,resourceType,resourceID,outcome string) {
-	_,err:=s.db.Exec(r.Context(),"INSERT INTO audit_events(actor_admin_id,action,resource_type,resource_id,outcome,details) VALUES($1,$2,$3,$4,$5,'{}'::jsonb)",actor,action,resourceType,resourceID,outcome)
-	if err!=nil{s.logger.Error("write audit event","action",action,"error",err)}
+func (s *Server) listAdministrators(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, false)
+	if !ok {
+		return
+	}
+	if p.Role != "owner" && p.Role != "admin" {
+		writeError(w, 403, "permission_denied")
+		return
+	}
+	rows, err := s.db.Query(r.Context(), "SELECT id::text,username,role,enabled,created_at,updated_at FROM administrators ORDER BY created_at")
+	if err != nil {
+		writeError(w, 500, "administrator_list_failed")
+		return
+	}
+	defer rows.Close()
+	type item struct {
+		ID       string    `json:"id"`
+		Username string    `json:"username"`
+		Role     string    `json:"role"`
+		Enabled  bool      `json:"enabled"`
+		Created  time.Time `json:"created_at"`
+		Updated  time.Time `json:"updated_at"`
+	}
+	items := []item{}
+	for rows.Next() {
+		var v item
+		if err := rows.Scan(&v.ID, &v.Username, &v.Role, &v.Enabled, &v.Created, &v.Updated); err != nil {
+			writeError(w, 500, "administrator_list_failed")
+			return
+		}
+		items = append(items, v)
+	}
+	writeJSON(w, 200, map[string]any{"administrators": items})
+}
+
+func (s *Server) createAdministrator(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
+		return
+	}
+	if p.Role != "owner" {
+		writeError(w, 403, "permission_denied")
+		return
+	}
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+		Role     string `json:"role"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	req.Username = strings.TrimSpace(req.Username)
+	if len(req.Username) < 1 || len(req.Username) > 128 || strings.ContainsAny(req.Username, "\\r\\n\\x00") {
+		writeError(w, 400, "invalid_username")
+		return
+	}
+	switch req.Role {
+	case "admin", "reseller", "support", "read_only":
+	default:
+		writeError(w, 400, "invalid_role")
+		return
+	}
+	hash, err := hashPassword(req.Password)
+	if err != nil {
+		writeError(w, 400, "invalid_password")
+		return
+	}
+	id, err := randomUUID()
+	if err != nil {
+		writeError(w, 500, "internal_error")
+		return
+	}
+	_, err = s.db.Exec(r.Context(), "INSERT INTO administrators(id,username,password_hash,role) VALUES($1,$2,$3,$4)", id, req.Username, hash, req.Role)
+	if err != nil {
+		writeError(w, 409, "administrator_creation_failed")
+		return
+	}
+	s.audit(r, p.ID, "admin.created", "administrator", id, "success")
+	writeJSON(w, 201, map[string]any{"id": id, "username": req.Username, "role": req.Role})
+}
+
+func (s *Server) disableAdministrator(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.authenticate(w, r, true)
+	if !ok {
+		return
+	}
+	if p.Role != "owner" {
+		writeError(w, 403, "permission_denied")
+		return
+	}
+	id := r.PathValue("id")
+	if id == p.ID {
+		writeError(w, 400, "cannot_disable_self")
+		return
+	}
+	var targetRole string
+	err := s.db.QueryRow(r.Context(), "SELECT role FROM administrators WHERE id=$1 AND enabled=TRUE", id).Scan(&targetRole)
+	if err != nil {
+		writeError(w, 404, "administrator_not_found")
+		return
+	}
+	if targetRole == "owner" {
+		var owners int
+		if err = s.db.QueryRow(r.Context(), "SELECT count(*) FROM administrators WHERE role='owner' AND enabled=TRUE").Scan(&owners); err != nil {
+			writeError(w, 500, "internal_error")
+			return
+		}
+		if owners <= 1 {
+			writeError(w, 409, "cannot_disable_last_owner")
+			return
+		}
+	}
+	tag, err := s.db.Exec(r.Context(), "UPDATE administrators SET enabled=FALSE,updated_at=now() WHERE id=$1", id)
+	if err != nil || tag.RowsAffected() == 0 {
+		writeError(w, 500, "administrator_disable_failed")
+		return
+	}
+	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE administrator_id=$1", id)
+	s.audit(r, p.ID, "admin.disabled", "administrator", id, "success")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) audit(r *http.Request, actor, action, resourceType, resourceID, outcome string) {
+	_, err := s.db.Exec(r.Context(), "INSERT INTO audit_events(actor_admin_id,action,resource_type,resource_id,outcome,details) VALUES($1,$2,$3,$4,$5,'{}'::jsonb)", actor, action, resourceType, resourceID, outcome)
+	if err != nil {
+		s.logger.Error("write audit event", "action", action, "error", err)
+	}
 }
