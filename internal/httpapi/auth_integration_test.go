@@ -180,6 +180,12 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("token revoke status=%d body=%s", revoke.Code, revoke.Body.String())
 	}
 
+	revokedInspect:=httptest.NewRecorder()
+	revokedReq:=httptest.NewRequest(http.MethodGet,"/api/v1/integrations/whoami",nil)
+	revokedReq.Header.Set("Authorization","Bearer "+token.Token)
+	handler.ServeHTTP(revokedInspect,revokedReq)
+	if revokedInspect.Code!=http.StatusUnauthorized{t.Fatalf("revoked Bearer token status=%d",revokedInspect.Code)}
+
 	logout := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
 	req.AddCookie(cookies[0])
