@@ -215,6 +215,11 @@ func loginThrottleKey(r *http.Request, username string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func (s *Server) cookiePath() string {
+	if s.webPath == "" { return "/" }
+	return s.webPath
+}
+
 func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principal) {
 	session, err := randomToken(32)
 	if err != nil {
@@ -238,7 +243,7 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principa
 		writeError(w, 500, "session_creation_failed")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: session, Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, Expires: expires, MaxAge: int(sessionLifetime.Seconds())})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: session, Path: s.cookiePath(), HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, Expires: expires, MaxAge: int(sessionLifetime.Seconds())})
 	s.audit(r, p.ID, "admin.session_created", "session", id, "success")
 	writeJSON(w, http.StatusOK, authResponse{Administrator: p, CSRFToken: csrf})
 }
@@ -251,7 +256,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	cookie, _ := r.Cookie(sessionCookieName)
 	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE token_hash=$1", tokenHash(cookie.Value))
 	s.audit(r, p.ID, "admin.session_revoked", "session", "", "success")
-	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: s.cookiePath(), HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -71,3 +71,22 @@ func TestEmbeddedDashboardAndUnknownAPI(t *testing.T) {
 		t.Fatalf("unknown API status=%d, want 404", api.Code)
 	}
 }
+
+
+func TestWebPathMountsDashboardAndAPI(t *testing.T) {
+	h := New(slog.New(slog.NewTextHandler(io.Discard, nil)), Dependencies{WebPath: "/secure/admin/"})
+	dashboard := httptest.NewRecorder()
+	h.ServeHTTP(dashboard, httptest.NewRequest(http.MethodGet, "/secure/admin/", nil))
+	if dashboard.Code != http.StatusOK { t.Fatalf("dashboard status=%d, want 200", dashboard.Code) }
+	status := httptest.NewRecorder()
+	h.ServeHTTP(status, httptest.NewRequest(http.MethodGet, "/secure/admin/api/v1/status", nil))
+	if status.Code != http.StatusOK { t.Fatalf("status endpoint=%d, want 200", status.Code) }
+	outside := httptest.NewRecorder()
+	h.ServeHTTP(outside, httptest.NewRequest(http.MethodGet, "/api/v1/status", nil))
+	if outside.Code != http.StatusNotFound { t.Fatalf("unmounted API endpoint=%d, want 404", outside.Code) }
+	redirect := httptest.NewRecorder()
+	h.ServeHTTP(redirect, httptest.NewRequest(http.MethodGet, "/secure/admin", nil))
+	if redirect.Code != http.StatusPermanentRedirect || redirect.Header().Get("Location") != "/secure/admin/" {
+		t.Fatalf("web path redirect status=%d location=%q", redirect.Code, redirect.Header().Get("Location"))
+	}
+}
