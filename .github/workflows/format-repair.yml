@@ -1,0 +1,33 @@
+name: One-time source formatting repair
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format Go and resolve module checksums
+        run: |
+          gofmt -w ./cmd ./internal
+          go mod tidy
+      - name: Commit generated formatting and checksums
+        run: |
+          if git diff --quiet; then
+            echo "No formatting or module checksum changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ./cmd ./internal go.mod go.sum
+          git commit -m "chore: format Go sources and record module checksums"
+          git push
