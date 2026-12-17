@@ -34,6 +34,7 @@ CERTBOT_TIMER_CREATED=0
 CERTIFICATE_CREATED=0
 UFW_PANEL_RULE_ADDED=0
 UFW_HTTP_RULE_ADDED=0
+CERTBOT_LINK_CREATED=0
 
 log() { printf '[LUXURY PANEL] %s\n' "$*"; }
 die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
@@ -54,6 +55,7 @@ cleanup() {
         systemctl reload nginx >/dev/null 2>&1 || true
       fi
     fi
+    if [[ "$CERTBOT_LINK_CREATED" == "1" ]]; then rm -f /usr/local/bin/certbot; fi
     if [[ "$CERTBOT_HOOK_CREATED" == "1" ]]; then
       rm -f /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload
     fi
@@ -180,6 +182,13 @@ else
   HOST_IS_IP="no"
   PANEL_HOST="${PANEL_HOST,,}"
 fi
+if [[ "$SSL_ENABLED" == "yes" ]]; then
+  [[ ! -e "/etc/letsencrypt/live/$PANEL_HOST" ]] || die "A certificate for this host already exists; refusing to alter it"
+  [[ ! -e /usr/local/bin/certbot && ! -L /usr/local/bin/certbot ]] || die "/usr/local/bin/certbot already exists; refusing to replace it"
+  [[ ! -e /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload ]] || die "The LUXURY PANEL Certbot deploy hook path already exists"
+  [[ ! -e /etc/systemd/system/luxury-panel-certbot-renew.service && ! -e /etc/systemd/system/luxury-panel-certbot-renew.timer ]] || die "LUXURY PANEL Certbot renewal unit files already exist"
+fi
+
 if [[ "$PANEL_HOST" == *:* ]]; then
   DISPLAY_HOST="[$PANEL_HOST]"
   NGINX_SERVER_NAME="_"
@@ -203,7 +212,8 @@ if [[ "$SSL_ENABLED" == "yes" ]]; then
   if ! snap list core >/dev/null 2>&1; then snap install core; fi
   snap refresh core
   if snap list certbot >/dev/null 2>&1; then snap refresh certbot; else snap install --classic certbot; fi
-  ln -sf /snap/bin/certbot /usr/local/bin/certbot
+  ln -s /snap/bin/certbot /usr/local/bin/certbot
+  CERTBOT_LINK_CREATED=1
   CERTBOT_VERSION="$(certbot --version | awk '{print $2}')"
   python3 - "$CERTBOT_VERSION" <<'PY'
 import re, sys
