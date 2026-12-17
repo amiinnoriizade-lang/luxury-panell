@@ -23,7 +23,8 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel()
 	pool,err:=pgxpool.NewWithConfig(ctx,cfg);if err!=nil{t.Fatal(err)};defer pool.Close()
 	if err=pool.Ping(ctx);err!=nil{t.Fatal(err)}
-	if _,err=pool.Exec(ctx,"DROP SCHEMA public CASCADE; CREATE SCHEMA public");err!=nil{t.Fatal(err)}
+	if _,err=pool.Exec(ctx,"DROP SCHEMA public CASCADE");err!=nil{t.Fatal(err)}
+	if _,err=pool.Exec(ctx,"CREATE SCHEMA public");err!=nil{t.Fatal(err)}
 	if err=store.Migrate(ctx,pool);err!=nil{t.Fatal(err)}
 	if err=store.Migrate(ctx,pool);err!=nil{t.Fatalf("second migration run must be idempotent: %v",err)}
 
