@@ -111,27 +111,59 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("token list status=%d body=%s", list.Code, list.Body.String())
 	}
 
-	adminResp := postJSON(t, handler, "/api/v1/administrators", map[string]any{"username":"reseller-one","password":"reseller test password","role":"reseller"}, cookies[0], session.CSRFToken)
-	if adminResp.Code != http.StatusCreated { t.Fatalf("administrator create status=%d body=%s",adminResp.Code,adminResp.Body.String()) }
-	var createdAdmin struct { ID string `json:"id"` }
-	if err=json.Unmarshal(adminResp.Body.Bytes(),&createdAdmin);err!=nil{t.Fatal(err)}
-	adminList:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodGet,"/api/v1/administrators",nil);req.AddCookie(cookies[0]);handler.ServeHTTP(adminList,req)
-	if adminList.Code!=http.StatusOK{t.Fatalf("administrator list status=%d body=%s",adminList.Code,adminList.Body.String())}
-	disable:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodDelete,"/api/v1/administrators/"+createdAdmin.ID,nil);req.AddCookie(cookies[0]);req.Header.Set("X-CSRF-Token",session.CSRFToken);handler.ServeHTTP(disable,req)
-	if disable.Code!=http.StatusNoContent{t.Fatalf("administrator disable status=%d body=%s",disable.Code,disable.Body.String())}
+	adminResp := postJSON(t, handler, "/api/v1/administrators", map[string]any{"username": "reseller-one", "password": "reseller test password", "role": "reseller"}, cookies[0], session.CSRFToken)
+	if adminResp.Code != http.StatusCreated {
+		t.Fatalf("administrator create status=%d body=%s", adminResp.Code, adminResp.Body.String())
+	}
+	var createdAdmin struct {
+		ID string `json:"id"`
+	}
+	if err = json.Unmarshal(adminResp.Body.Bytes(), &createdAdmin); err != nil {
+		t.Fatal(err)
+	}
+	adminList := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/administrators", nil)
+	req.AddCookie(cookies[0])
+	handler.ServeHTTP(adminList, req)
+	if adminList.Code != http.StatusOK {
+		t.Fatalf("administrator list status=%d body=%s", adminList.Code, adminList.Body.String())
+	}
+	disable := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/administrators/"+createdAdmin.ID, nil)
+	req.AddCookie(cookies[0])
+	req.Header.Set("X-CSRF-Token", session.CSRFToken)
+	handler.ServeHTTP(disable, req)
+	if disable.Code != http.StatusNoContent {
+		t.Fatalf("administrator disable status=%d body=%s", disable.Code, disable.Body.String())
+	}
 
-	secondLogin:=postJSON(t,handler,"/api/v1/auth/login",map[string]any{"username":"owner","password":"a very long test password"},nil,"")
-	if secondLogin.Code!=http.StatusOK{t.Fatalf("second login status=%d body=%s",secondLogin.Code,secondLogin.Body.String())}
-	secondCookies:=secondLogin.Result().Cookies()
-	if len(secondCookies)!=1{t.Fatal("second login did not issue session cookie")}
-	change:=postJSON(t,handler,"/api/v1/auth/password",map[string]any{"current_password":"a very long test password","new_password":"a different very long password"},cookies[0],session.CSRFToken)
-	if change.Code!=http.StatusNoContent{t.Fatalf("password change status=%d body=%s",change.Code,change.Body.String())}
-	oldSession:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodGet,"/api/v1/auth/me",nil);req.AddCookie(secondCookies[0]);handler.ServeHTTP(oldSession,req)
-	if oldSession.Code!=http.StatusUnauthorized{t.Fatalf("other session after password change status=%d",oldSession.Code)}
-	oldPassword:=postJSON(t,handler,"/api/v1/auth/login",map[string]any{"username":"owner","password":"a very long test password"},nil,"")
-	if oldPassword.Code!=http.StatusUnauthorized{t.Fatalf("old password login status=%d",oldPassword.Code)}
-	newPassword:=postJSON(t,handler,"/api/v1/auth/login",map[string]any{"username":"owner","password":"a different very long password"},nil,"")
-	if newPassword.Code!=http.StatusOK{t.Fatalf("new password login status=%d body=%s",newPassword.Code,newPassword.Body.String())}
+	secondLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a very long test password"}, nil, "")
+	if secondLogin.Code != http.StatusOK {
+		t.Fatalf("second login status=%d body=%s", secondLogin.Code, secondLogin.Body.String())
+	}
+	secondCookies := secondLogin.Result().Cookies()
+	if len(secondCookies) != 1 {
+		t.Fatal("second login did not issue session cookie")
+	}
+	change := postJSON(t, handler, "/api/v1/auth/password", map[string]any{"current_password": "a very long test password", "new_password": "a different very long password"}, cookies[0], session.CSRFToken)
+	if change.Code != http.StatusNoContent {
+		t.Fatalf("password change status=%d body=%s", change.Code, change.Body.String())
+	}
+	oldSession := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.AddCookie(secondCookies[0])
+	handler.ServeHTTP(oldSession, req)
+	if oldSession.Code != http.StatusUnauthorized {
+		t.Fatalf("other session after password change status=%d", oldSession.Code)
+	}
+	oldPassword := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a very long test password"}, nil, "")
+	if oldPassword.Code != http.StatusUnauthorized {
+		t.Fatalf("old password login status=%d", oldPassword.Code)
+	}
+	newPassword := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a different very long password"}, nil, "")
+	if newPassword.Code != http.StatusOK {
+		t.Fatalf("new password login status=%d body=%s", newPassword.Code, newPassword.Body.String())
+	}
 
 	revoke := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/api-tokens/%s", token.ID), nil)
