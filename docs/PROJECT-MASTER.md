@@ -39,22 +39,23 @@ This is the single source of truth for project requirements, engineering decisio
 
 ## Current repository implementation
 
-- Go HTTP service, graceful shutdown, health and capability endpoints.
-- PostgreSQL connection pool and embedded versioned migrations.
+- Go HTTP service, graceful shutdown, health/status endpoints and embedded React static serving.
+- PostgreSQL connection pool and version-driven, concurrency-safe embedded migrations.
 - One-time first-owner setup protected by a setup secret and transaction-level advisory lock.
-- Argon2id password hashing.
-- Login/logout, server-side 12-hour sessions, HttpOnly/SameSite cookie and CSRF validation.
+- Argon2id password hashing; login/logout, 12-hour server-side sessions, HttpOnly/SameSite cookies and CSRF refresh.
 - Administrator password change with revocation of other sessions.
-- Owner-controlled administrator creation/list/disable with initial role checks and last-owner protection.
-- API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once.
-- Audit events for security-sensitive administrator/token actions.
-- Unit tests and PostgreSQL lifecycle integration test.
-- CI configured for formatting, race tests, PostgreSQL 16 integration and build.
+- Owner-controlled administrator create/list/disable with initial role checks and concurrency-safe last-owner protection.
+- API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once; Bearer verification endpoint.
+- Audit events for session, administrator, password and API-token security actions.
+- React/TypeScript login and dashboard shell, responsive CSS, English/Persian labels and generated Abbas Agha-inspired mascot.
+- Embedded UI is built before Go tests/build in CI; unknown API paths do not fall back to the SPA.
+- Unit and PostgreSQL integration tests cover migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle and password rotation.
 
 ## Not implemented yet
 
-- Login throttling, full resource-scoped RBAC and API-token Bearer authentication.
-- Frontend, login UI, dashboard, eight themes and localization.
+- Login throttling, full resource-scoped RBAC and API-token scope enforcement on resource APIs.
+- Live hardware metrics, geo/country detection and real account counters.
+- Full eight-theme design system and complete localization/accessibility review.
 - Operational protocol adapters and service apply/rollback.
 - Account expiry, quota, accounting and online detection.
 - Master/Node agent, enrollment and remote operations.
@@ -65,14 +66,14 @@ No VPN protocol is operational yet. No public installation command is available.
 
 ## Development order
 
-1. Complete backend authentication/RBAC and PostgreSQL integration tests.
-2. Build login and dashboard UI in React/TypeScript.
+1. Complete backend hardening, login throttling, scoped RBAC and API-token permissions.
+2. Finish the React administration UI and real server metrics.
 3. Define safe protocol adapter contract; implement and integration-test Xray.
 4. Implement OpenVPN, L2TP/IPsec, IKEv2 and WireGuard.
 5. Implement quota/expiry/accounting and accurate online status.
 6. Build secure Node enrollment and Master/Node control; test two servers.
 7. Implement subscription, store, Telegram, payment and reseller flows.
-8. Complete themes, Persian/English, settings and backup/restore.
+8. Complete eight themes, Persian/English, settings and backup/restore.
 9. Build idempotent non-destructive installer and test clean install/upgrade/rollback.
 10. Release only after acceptance criteria pass.
 
