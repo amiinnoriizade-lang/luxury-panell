@@ -16,60 +16,142 @@ import (
 )
 
 func TestAuthLifecyclePostgres(t *testing.T) {
-	dsn:=os.Getenv("LUXURY_TEST_DATABASE_URL")
-	if dsn=="" { t.Skip("LUXURY_TEST_DATABASE_URL is not set") }
-	cfg,err:=pgxpool.ParseConfig(dsn);if err!=nil{t.Fatal(err)}
-	if cfg.ConnConfig.Database!="luxury_test" {t.Fatalf("refusing to reset database %q; integration tests require a database named luxury_test",cfg.ConnConfig.Database)}
-	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second);defer cancel()
-	pool,err:=pgxpool.NewWithConfig(ctx,cfg);if err!=nil{t.Fatal(err)};defer pool.Close()
-	if err=pool.Ping(ctx);err!=nil{t.Fatal(err)}
-	if _,err=pool.Exec(ctx,"DROP SCHEMA public CASCADE");err!=nil{t.Fatal(err)}
-	if _,err=pool.Exec(ctx,"CREATE SCHEMA public");err!=nil{t.Fatal(err)}
-	if err=store.Migrate(ctx,pool);err!=nil{t.Fatal(err)}
-	if err=store.Migrate(ctx,pool);err!=nil{t.Fatalf("second migration run must be idempotent: %v",err)}
+	dsn := os.Getenv("LUXURY_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LUXURY_TEST_DATABASE_URL is not set")
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ConnConfig.Database != "luxury_test" {
+		t.Fatalf("refusing to reset database %q; integration tests require a database named luxury_test", cfg.ConnConfig.Database)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err = pool.Ping(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "DROP SCHEMA public CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "CREATE SCHEMA public"); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Migrate(ctx, pool); err != nil {
+		t.Fatalf("second migration run must be idempotent: %v", err)
+	}
 
-	handler:=New(nil,Dependencies{DB:pool,SetupToken:"one-time-setup-secret",SecureCookies:true})
-	setupBody:=map[string]any{"setup_token":"one-time-setup-secret","username":"owner","password":"a very long test password"}
-	setup:=postJSON(t,handler,"/api/v1/setup",setupBody,nil,"")
-	if setup.Code!=http.StatusOK{t.Fatalf("setup status=%d body=%s",setup.Code,setup.Body.String())}
+	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true})
+	setupBody := map[string]any{"setup_token": "one-time-setup-secret", "username": "owner", "password": "a very long test password"}
+	setup := postJSON(t, handler, "/api/v1/setup", setupBody, nil, "")
+	if setup.Code != http.StatusOK {
+		t.Fatalf("setup status=%d body=%s", setup.Code, setup.Body.String())
+	}
 	var session authResponse
-	if err=json.Unmarshal(setup.Body.Bytes(),&session);err!=nil{t.Fatal(err)}
-	if session.Administrator.Role!="owner"||session.CSRFToken==""{t.Fatalf("unexpected setup response: %+v",session)}
-	cookies:=setup.Result().Cookies()
-	if len(cookies)!=1||!cookies[0].HttpOnly||!cookies[0].Secure||cookies[0].SameSite!=http.SameSiteStrictMode{t.Fatal("session cookie security attributes missing")}
+	if err = json.Unmarshal(setup.Body.Bytes(), &session); err != nil {
+		t.Fatal(err)
+	}
+	if session.Administrator.Role != "owner" || session.CSRFToken == "" {
+		t.Fatalf("unexpected setup response: %+v", session)
+	}
+	cookies := setup.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteStrictMode {
+		t.Fatal("session cookie security attributes missing")
+	}
 
-	secondSetup:=postJSON(t,handler,"/api/v1/setup",setupBody,nil,"")
-	if secondSetup.Code!=http.StatusConflict{t.Fatalf("second setup status=%d, want conflict",secondSetup.Code)}
+	secondSetup := postJSON(t, handler, "/api/v1/setup", setupBody, nil, "")
+	if secondSetup.Code != http.StatusConflict {
+		t.Fatalf("second setup status=%d, want conflict", secondSetup.Code)
+	}
 
-	me:=httptest.NewRecorder();req:=httptest.NewRequest(http.MethodGet,"/api/v1/auth/me",nil);req.AddCookie(cookies[0]);handler.ServeHTTP(me,req)
-	if me.Code!=http.StatusOK{t.Fatalf("me status=%d body=%s",me.Code,me.Body.String())}
+	me := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.AddCookie(cookies[0])
+	handler.ServeHTTP(me, req)
+	if me.Code != http.StatusOK {
+		t.Fatalf("me status=%d body=%s", me.Code, me.Body.String())
+	}
 
-	tokenResp:=postJSON(t,handler,"/api/v1/api-tokens",map[string]any{"label":"node-test","expires_in_days":30,"scopes":[]string{"panel:read"}},cookies[0],session.CSRFToken)
-	if tokenResp.Code!=http.StatusCreated{t.Fatalf("token create status=%d body=%s",tokenResp.Code,tokenResp.Body.String())}
-	var token struct{ID string `json:"id"`;Token string `json:"token"`}
-	if err=json.Unmarshal(tokenResp.Body.Bytes(),&token);err!=nil{t.Fatal(err)}
-	if token.Token==""||token.ID==""{t.Fatal("new API token was not returned once")}
+	tokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-test", "expires_in_days": 30, "scopes": []string{"panel:read"}}, cookies[0], session.CSRFToken)
+	if tokenResp.Code != http.StatusCreated {
+		t.Fatalf("token create status=%d body=%s", tokenResp.Code, tokenResp.Body.String())
+	}
+	var token struct {
+		ID    string `json:"id"`
+		Token string `json:"token"`
+	}
+	if err = json.Unmarshal(tokenResp.Body.Bytes(), &token); err != nil {
+		t.Fatal(err)
+	}
+	if token.Token == "" || token.ID == "" {
+		t.Fatal("new API token was not returned once")
+	}
 	var stored []byte
-	if err=pool.QueryRow(ctx,"SELECT token_hash FROM api_tokens WHERE id=$1",token.ID).Scan(&stored);err!=nil{t.Fatal(err)}
-	if !bytes.Equal(stored,tokenHash(token.Token)){t.Fatal("API token is not stored as a SHA-256 hash")}
+	if err = pool.QueryRow(ctx, "SELECT token_hash FROM api_tokens WHERE id=$1", token.ID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(stored, tokenHash(token.Token)) {
+		t.Fatal("API token is not stored as a SHA-256 hash")
+	}
 
-	list:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodGet,"/api/v1/api-tokens",nil);req.AddCookie(cookies[0]);handler.ServeHTTP(list,req)
-	if list.Code!=http.StatusOK{t.Fatalf("token list status=%d body=%s",list.Code,list.Body.String())}
+	list := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/api-tokens", nil)
+	req.AddCookie(cookies[0])
+	handler.ServeHTTP(list, req)
+	if list.Code != http.StatusOK {
+		t.Fatalf("token list status=%d body=%s", list.Code, list.Body.String())
+	}
 
-	revoke:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodDelete,fmt.Sprintf("/api/v1/api-tokens/%s",token.ID),nil);req.AddCookie(cookies[0]);req.Header.Set("X-CSRF-Token",session.CSRFToken);handler.ServeHTTP(revoke,req)
-	if revoke.Code!=http.StatusNoContent{t.Fatalf("token revoke status=%d body=%s",revoke.Code,revoke.Body.String())}
+	revoke := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/api-tokens/%s", token.ID), nil)
+	req.AddCookie(cookies[0])
+	req.Header.Set("X-CSRF-Token", session.CSRFToken)
+	handler.ServeHTTP(revoke, req)
+	if revoke.Code != http.StatusNoContent {
+		t.Fatalf("token revoke status=%d body=%s", revoke.Code, revoke.Body.String())
+	}
 
-	logout:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodPost,"/api/v1/auth/logout",nil);req.AddCookie(cookies[0]);req.Header.Set("X-CSRF-Token",session.CSRFToken);handler.ServeHTTP(logout,req)
-	if logout.Code!=http.StatusNoContent{t.Fatalf("logout status=%d body=%s",logout.Code,logout.Body.String())}
-	after:=httptest.NewRecorder();req=httptest.NewRequest(http.MethodGet,"/api/v1/auth/me",nil);req.AddCookie(cookies[0]);handler.ServeHTTP(after,req)
-	if after.Code!=http.StatusUnauthorized{t.Fatalf("revoked session status=%d, want unauthorized",after.Code)}
+	logout := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	req.AddCookie(cookies[0])
+	req.Header.Set("X-CSRF-Token", session.CSRFToken)
+	handler.ServeHTTP(logout, req)
+	if logout.Code != http.StatusNoContent {
+		t.Fatalf("logout status=%d body=%s", logout.Code, logout.Body.String())
+	}
+	after := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.AddCookie(cookies[0])
+	handler.ServeHTTP(after, req)
+	if after.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked session status=%d, want unauthorized", after.Code)
+	}
 }
 
-func postJSON(t *testing.T,h http.Handler,path string,value any,cookie *http.Cookie,csrf string)*httptest.ResponseRecorder{
+func postJSON(t *testing.T, h http.Handler, path string, value any, cookie *http.Cookie, csrf string) *httptest.ResponseRecorder {
 	t.Helper()
-	raw,err:=json.Marshal(value);if err!=nil{t.Fatal(err)}
-	req:=httptest.NewRequest(http.MethodPost,path,bytes.NewReader(raw));req.Header.Set("Content-Type","application/json")
-	if cookie!=nil{req.AddCookie(cookie)}
-	if csrf!=""{req.Header.Set("X-CSRF-Token",csrf)}
-	rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if csrf != "" {
+		req.Header.Set("X-CSRF-Token", csrf)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
 }
