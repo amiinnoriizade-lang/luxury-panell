@@ -203,13 +203,13 @@ export default function App() {
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">◎</span>
-              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} required />
+              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => { setUsername(event.target.value); if (error) setError(""); }} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} required />
             </div>
 
             <label htmlFor="password">{isFA ? "رمز عبور" : "PASSWORD"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">⌑</span>
-              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} placeholder="••••••••••••" aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
+              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => { setPassword(event.target.value); if (error) setError(""); }} placeholder="••••••••••••" aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
               <button className="show-password" type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? (isFA ? "مخفی کردن رمز عبور" : "Hide password") : (isFA ? "نمایش رمز عبور" : "Show password")}>{showPassword ? (isFA ? "مخفی" : "Hide") : (isFA ? "نمایش" : "Show")}</button>
             </div>
 
@@ -234,6 +234,7 @@ export default function App() {
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
+    {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
         <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>

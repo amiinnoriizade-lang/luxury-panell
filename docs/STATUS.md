@@ -28,7 +28,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
 - [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API reachability from API health, and labels capability flags as implemented adapters rather than live tunnel connectivity.
-- [x] Responsive mobile navigation, keyboard focus indicators, accessible control labels and RTL-aware layout adjustments.
+- [x] Responsive mobile navigation with Escape/backdrop dismissal, keyboard focus indicators, accessible control labels, inline login-error recovery and RTL-aware layout adjustments.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.
 - [x] Interactive installer draft covers administrator/domain/SSL/port/WebPath setup, generated master key and one-time API token; preflights port conflicts, avoids replacing existing Certbot assets, and has scoped rollback for app-owned resources and explicitly added UFW rules. Local API token verification is included. It is still untested on a disposable clean server and is not production-ready.

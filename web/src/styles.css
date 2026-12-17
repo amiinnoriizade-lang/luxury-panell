@@ -181,3 +181,12 @@ button:disabled{cursor:not-allowed}
 /* Capability flags describe implemented adapters, not live tunnel connectivity. */
 .protocol-state i.implemented{background:#18d9c7;box-shadow:0 0 9px #18d9c788}
 .protocol-state i:not(.implemented){background:#e6ad58;box-shadow:0 0 8px #e6ad5855}
+
+
+/* Mobile navigation backdrop keeps the expanded menu easy to dismiss. */
+.mobile-nav-backdrop{display:none}
+@media(max-width:760px){
+  .mobile-nav-backdrop{display:block;position:fixed;inset:0;z-index:8;border:0;background:#05030acc;backdrop-filter:blur(3px)}
+  .sidebar{z-index:9}
+  .sidebar.open{box-shadow:0 18px 60px #0009}
+}
