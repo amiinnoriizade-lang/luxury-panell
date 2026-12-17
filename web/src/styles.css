@@ -41,3 +41,26 @@ button:focus-visible,input:focus-visible{outline:2px solid #24d9ce;outline-offse
   .refresh-button{padding:8px 9px}
   .refresh-button>span:last-child{display:none}
 }
+
+
+/* Final readability pass for the phase-two control dashboard */
+.header-actions .language-toggle{margin-inline-start:0}
+.nav-caption{font-size:9px}
+.nav-item{font-size:12px}
+.sidebar-bottom{font-size:9px}
+.stat-card small{font-size:9px;letter-spacing:1.3px}
+.stat-note{font-size:9px}
+.panel-heading small{font-size:9px}
+.protocol-row strong{font-size:11px}
+.protocol-state{font-size:9px}
+.honesty-note{font-size:9px}
+.health-line{font-size:10px}
+.health-line strong{font-size:9px}
+.dashboard-footer{font-size:9px}
+.welcome-strip p{font-size:11px}
+.admin-chip small{font-size:9px}
+.logout-button{font-size:10px}
+.refresh-button{font-size:10px}
+.login-card label{font-size:10px}
+.login-foot{font-size:10px}
+.brand-copy small,.sidebar-brand small{font-size:9px}
