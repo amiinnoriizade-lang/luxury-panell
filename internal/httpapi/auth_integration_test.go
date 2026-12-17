@@ -186,6 +186,86 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = json.Unmarshal(adminResp.Body.Bytes(), &createdAdmin); err != nil {
 		t.Fatal(err)
 	}
+
+	resellerLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+		"username": "reseller-one", "password": "reseller test password",
+	}, nil, "")
+	if resellerLogin.Code != http.StatusOK {
+		t.Fatalf("reseller login status=%d body=%s", resellerLogin.Code, resellerLogin.Body.String())
+	}
+	var resellerSession authResponse
+	if err = json.Unmarshal(resellerLogin.Body.Bytes(), &resellerSession); err != nil {
+		t.Fatal(err)
+	}
+	resellerCookies := resellerLogin.Result().Cookies()
+	if len(resellerCookies) != 1 {
+		t.Fatal("reseller login did not issue session cookie")
+	}
+	ownAccount := postJSON(t, handler, "/api/v1/accounts", map[string]any{
+		"username": "reseller-owned", "quota_bytes": int64(1024),
+	}, resellerCookies[0], resellerSession.CSRFToken)
+	if ownAccount.Code != http.StatusCreated {
+		t.Fatalf("reseller account create status=%d body=%s", ownAccount.Code, ownAccount.Body.String())
+	}
+	var ownAccountResult struct {
+		Account struct { ID string `json:"id"` } `json:"account"`
+	}
+	if err = json.Unmarshal(ownAccount.Body.Bytes(), &ownAccountResult); err != nil {
+		t.Fatal(err)
+	}
+
+	secondReseller := postJSON(t, handler, "/api/v1/administrators", map[string]any{
+		"username": "reseller-two", "password": "another reseller password", "role": "reseller",
+	}, cookies[0], refreshed.Token)
+	if secondReseller.Code != http.StatusCreated {
+		t.Fatalf("second reseller create status=%d body=%s", secondReseller.Code, secondReseller.Body.String())
+	}
+	secondLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+		"username": "reseller-two", "password": "another reseller password",
+	}, nil, "")
+	if secondLogin.Code != http.StatusOK {
+		t.Fatalf("second reseller login status=%d body=%s", secondLogin.Code, secondLogin.Body.String())
+	}
+	var secondSession authResponse
+	if err = json.Unmarshal(secondLogin.Body.Bytes(), &secondSession); err != nil {
+		t.Fatal(err)
+	}
+	secondCookies := secondLogin.Result().Cookies()
+	secondAccount := postJSON(t, handler, "/api/v1/accounts", map[string]any{
+		"username": "other-reseller-owned",
+	}, secondCookies[0], secondSession.CSRFToken)
+	if secondAccount.Code != http.StatusCreated {
+		t.Fatalf("second reseller account create status=%d body=%s", secondAccount.Code, secondAccount.Body.String())
+	}
+	var secondAccountResult struct {
+		Account struct { ID string `json:"id"` } `json:"account"`
+	}
+	if err = json.Unmarshal(secondAccount.Body.Bytes(), &secondAccountResult); err != nil {
+		t.Fatal(err)
+	}
+	crossTenant := httptest.NewRecorder()
+	crossTenantReq := httptest.NewRequest(http.MethodGet, "/api/v1/accounts/"+secondAccountResult.Account.ID, nil)
+	crossTenantReq.AddCookie(resellerCookies[0])
+	handler.ServeHTTP(crossTenant, crossTenantReq)
+	if crossTenant.Code != http.StatusNotFound {
+		t.Fatalf("cross-reseller account lookup status=%d, want 404 body=%s", crossTenant.Code, crossTenant.Body.String())
+	}
+	resellerList := httptest.NewRecorder()
+	resellerListReq := httptest.NewRequest(http.MethodGet, "/api/v1/accounts", nil)
+	resellerListReq.AddCookie(resellerCookies[0])
+	handler.ServeHTTP(resellerList, resellerListReq)
+	if resellerList.Code != http.StatusOK {
+		t.Fatalf("reseller account list status=%d body=%s", resellerList.Code, resellerList.Body.String())
+	}
+	var resellerListBody struct {
+		Accounts []accountDTO `json:"accounts"`
+	}
+	if err = json.Unmarshal(resellerList.Body.Bytes(), &resellerListBody); err != nil {
+		t.Fatal(err)
+	}
+	if len(resellerListBody.Accounts) != 1 || resellerListBody.Accounts[0].ID != ownAccountResult.Account.ID {
+		t.Fatalf("reseller account list leaked another tenant: %+v", resellerListBody.Accounts)
+	}
 	adminList := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/administrators", nil)
 	req.AddCookie(cookies[0])
