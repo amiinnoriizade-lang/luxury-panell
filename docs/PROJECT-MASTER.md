@@ -50,7 +50,7 @@ This is the single source of truth for project requirements, engineering decisio
 - Audit events for session, administrator, password and API-token security actions.
 - React/TypeScript login and dashboard shell, responsive CSS, English/Persian labels and generated Abbas Agha-inspired mascot.
 - Embedded UI is built before Go tests/build in CI; unknown API paths do not fall back to the SPA.
-- Account API foundation: session-authenticated list/create/get endpoints; reseller-owned accounts are stamped with the authenticated reseller ID, and list/get SQL filters enforce tenant isolation. Support is read-only; reseller writes require a valid session and CSRF. Bearer-token access for reseller accounts remains disabled.
+- Account API: session-authenticated list/create/get/update/renew/disable endpoints. Reseller-owned accounts are stamped with the authenticated reseller ID; every account query/mutation scopes reseller rows in SQL. Support is read-only; reseller writes require a valid session and CSRF. Quota reductions below recorded usage are rejected. Bearer-token access for reseller accounts remains disabled.
 - Unit and PostgreSQL integration tests cover migrations, bootstrap, sessions, CSRF, administrator lifecycle, API-token lifecycle, password rotation and login throttling. The latest CI run also verifies the account API integration tests and Go formatting.
 
 ## Not implemented yet
@@ -60,7 +60,7 @@ This is the single source of truth for project requirements, engineering decisio
 - Live hardware metrics, geo/country detection and real account counters.
 - Full eight-theme design system and complete localization/accessibility review.
 - Operational protocol adapters and service apply/rollback.
-- Account update/renew/disable/delete lifecycle, credential secret storage, actual protocol provisioning, expiry enforcement, quota accounting and reliable online detection. Current account API only persists base account metadata; it does not provision VPN credentials or enforce traffic limits.
+- Credential secret storage, actual protocol provisioning, expiry enforcement, quota/traffic accounting and reliable online detection. Account API persists base metadata and lifecycle flags only; it does not provision VPN credentials or enforce traffic limits.
 - Master/Node agent, enrollment and remote operations.
 - Subscription, store, Telegram, payment providers and reseller portal.
 - Production installer, upgrade/rollback and clean-server validation.
