@@ -94,7 +94,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = json.Unmarshal(csrfRefresh.Body.Bytes(), &refreshed); err != nil {
 		t.Fatal(err)
 	}
-	if refreshed.Token == "" || refreshed.Token == refreshed.Token {
+	if refreshed.Token == "" || refreshed.Token == session.CSRFToken {
 		t.Fatal("CSRF token was not rotated")
 	}
 
