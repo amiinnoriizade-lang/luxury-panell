@@ -19,16 +19,77 @@ readonly BACKEND_PORT="8787"
 
 TMP_DIR="$(mktemp -d)"
 INSTALL_FINISHED=0
+DB_ROLE_CREATED=0
+DB_CREATED=0
+SYSTEM_USER_CREATED=0
+INSTALL_DIR_CREATED=0
+BIN_CREATED=0
+CONFIG_DIR_CREATED=0
+ACME_ROOT_CREATED=0
+SERVICE_UNIT_CREATED=0
+NGINX_CONFIG_CREATED=0
+NGINX_LINK_CREATED=0
+CERTBOT_HOOK_CREATED=0
+CERTBOT_TIMER_CREATED=0
+CERTIFICATE_CREATED=0
+UFW_PANEL_RULE_ADDED=0
+UFW_HTTP_RULE_ADDED=0
 
 log() { printf '[LUXURY PANEL] %s\n' "$*"; }
 die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 cleanup() {
   local rc=$?
+  trap - EXIT
   rm -rf "$TMP_DIR"
   if [[ $rc -ne 0 && $INSTALL_FINISHED -eq 0 ]]; then
-    printf '\n[WARNING] Installation stopped before completion. Existing firewall policy was not flushed.\n' >&2
-    printf 'Review resources created under %s, %s and %s before retrying. No automatic destructive rollback was attempted.\n' "$INSTALL_DIR" "$CONFIG_DIR" "$NGINX_AVAILABLE" >&2
+    printf '\n[WARNING] Installation failed. Rolling back only resources created by this run.\n' >&2
+    if [[ "$SERVICE_UNIT_CREATED" == "1" ]]; then
+      systemctl disable --now luxury-panel >/dev/null 2>&1 || true
+      rm -f "$SERVICE_FILE"
+    fi
+    if [[ "$NGINX_LINK_CREATED" == "1" ]]; then rm -f "$NGINX_ENABLED"; fi
+    if [[ "$NGINX_CONFIG_CREATED" == "1" ]]; then
+      rm -f "$NGINX_AVAILABLE"
+      if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+        systemctl reload nginx >/dev/null 2>&1 || true
+      fi
+    fi
+    if [[ "$CERTBOT_HOOK_CREATED" == "1" ]]; then
+      rm -f /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload
+    fi
+    if [[ "$CERTBOT_TIMER_CREATED" == "1" ]]; then
+      systemctl disable --now luxury-panel-certbot-renew.timer >/dev/null 2>&1 || true
+      rm -f /etc/systemd/system/luxury-panel-certbot-renew.timer /etc/systemd/system/luxury-panel-certbot-renew.service
+    fi
+    if [[ "$CERTIFICATE_CREATED" == "1" ]] && command -v certbot >/dev/null 2>&1; then
+      certbot delete --non-interactive --cert-name "$PANEL_HOST" >/dev/null 2>&1 || true
+    fi
+    if [[ "$UFW_PANEL_RULE_ADDED" == "1" ]] && command -v ufw >/dev/null 2>&1; then
+      ufw --force delete allow "$PANEL_PORT/tcp" >/dev/null 2>&1 || true
+    fi
+    if [[ "$UFW_HTTP_RULE_ADDED" == "1" ]] && command -v ufw >/dev/null 2>&1; then
+      ufw --force delete allow 80/tcp >/dev/null 2>&1 || true
+    fi
+    if [[ "$DB_CREATED" == "1" ]] && command -v dropdb >/dev/null 2>&1; then
+      runuser -u postgres -- dropdb --if-exists "$DB_NAME" >/dev/null 2>&1 || true
+    fi
+    if [[ "$DB_ROLE_CREATED" == "1" ]] && command -v dropuser >/dev/null 2>&1; then
+      runuser -u postgres -- dropuser --if-exists "$DB_USER" >/dev/null 2>&1 || true
+    fi
+    if [[ "$SERVICE_UNIT_CREATED" == "1" || "$CERTBOT_TIMER_CREATED" == "1" ]]; then
+      systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    if [[ "$SYSTEM_USER_CREATED" == "1" ]]; then
+      userdel --remove luxury-panel >/dev/null 2>&1 || true
+      groupdel luxury-panel >/dev/null 2>&1 || true
+    fi
+    if [[ "$INSTALL_DIR_CREATED" == "1" ]]; then rm -rf "$INSTALL_DIR"; fi
+    if [[ "$BIN_CREATED" == "1" ]]; then rm -f "$BIN_PATH"; fi
+    if [[ "$CONFIG_DIR_CREATED" == "1" ]]; then rm -rf "$CONFIG_DIR"; fi
+    if [[ "$ACME_ROOT_CREATED" == "1" ]]; then rm -rf "$ACME_ROOT"; fi
+    printf '[WARNING] App-owned files, database objects and explicitly added firewall rules were rolled back where possible. OS packages and shared services remain installed.\n' >&2
   fi
+  unset ADMIN_PASSWORD SETUP_TOKEN MASTER_KEY DB_PASSWORD API_TOKEN TOKEN_RESPONSE SETUP_RESPONSE SETUP_PAYLOAD CSRF_TOKEN SESSION_COOKIE 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -49,7 +110,7 @@ ask_yes_no() {
 . /etc/os-release
 [[ "${ID:-}" == "ubuntu" && "${VERSION_ID:-}" == "24.04" ]] || die "Only Ubuntu Server 24.04 LTS is supported by this development installer"
 [[ "$(uname -m)" == "x86_64" ]] || die "Only x86_64 is supported by this development installer"
-[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
+[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel && ! -e "$ACME_ROOT" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
 if id luxury-panel >/dev/null 2>&1; then die "The luxury-panel system account already exists; refusing to reuse it"; fi
 
 printf '\nLUXURY PANEL — initial installation\n'
@@ -166,6 +227,7 @@ if [[ "$SSL_ENABLED" == "yes" ]] && ss -H -ltnp 'sport = :80' | grep -q .; then
 fi
 
 log "Building LUXURY PANEL from the main branch"
+INSTALL_DIR_CREATED=1
 git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
 (
   cd "$INSTALL_DIR/web"
@@ -175,6 +237,7 @@ git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
 )
 (
   cd "$INSTALL_DIR"
+  BIN_CREATED=1
   GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$BIN_PATH" ./cmd/server
 )
 
@@ -196,8 +259,12 @@ DB_PASSWORD="$(openssl rand -hex 32)"
 runuser -u postgres -- psql -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
 SQL
+DB_ROLE_CREATED=1
 runuser -u postgres -- createdb --owner="$DB_USER" "$DB_NAME"
+DB_CREATED=1
 useradd --system --user-group --home-dir /var/lib/luxury-panel --create-home --shell /usr/sbin/nologin luxury-panel
+SYSTEM_USER_CREATED=1
+CONFIG_DIR_CREATED=1
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
 install -d -m 0750 -o luxury-panel -g luxury-panel /var/lib/luxury-panel
 SETUP_TOKEN="$(openssl rand -hex 32)"
@@ -216,6 +283,7 @@ EOF
 chmod 0640 "$ENV_FILE"
 chown root:luxury-panel "$ENV_FILE"
 
+SERVICE_UNIT_CREATED=1
 cat > "$SERVICE_FILE" <<EOF
 [Unit]
 Description=LUXURY PANEL API
@@ -244,9 +312,11 @@ RestrictSUIDSGID=true
 WantedBy=multi-user.target
 EOF
 
+ACME_ROOT_CREATED=1
 install -d -m 0755 "$ACME_ROOT"
 install -d -m 0755 /etc/nginx/sites-available /etc/nginx/sites-enabled
 if [[ "$SSL_ENABLED" == "yes" ]]; then
+  NGINX_CONFIG_CREATED=1
   cat > "$NGINX_AVAILABLE" <<EOF
 server {
     listen 80;
@@ -259,16 +329,24 @@ server {
     location / { return 404; }
 }
 EOF
+  NGINX_LINK_CREATED=1
   ln -s "$NGINX_AVAILABLE" "$NGINX_ENABLED"
   nginx -t
   systemctl enable --now nginx
   systemctl reload nginx
-  if [[ "$FIREWALL_ALLOW" == "yes" ]]; then ufw allow 80/tcp; fi
+  if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
+    if ! ufw status | awk '$1 == "80/tcp" && $2 == "ALLOW" && $3 == "IN" { found=1 } END { exit !found }'; then
+      ufw allow 80/tcp
+      UFW_HTTP_RULE_ADDED=1
+    fi
+  fi
+  CERTIFICATE_CREATED=1
   if [[ "$HOST_IS_IP" == "yes" ]]; then
     certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --preferred-profile shortlived --webroot --webroot-path "$ACME_ROOT" --ip-address "$PANEL_HOST"
   else
     certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --webroot -w "$ACME_ROOT" -d "$PANEL_HOST"
   fi
+  CERTBOT_HOOK_CREATED=1
   install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
   cat > /etc/letsencrypt/renewal-hooks/deploy/50-luxury-panel-nginx-reload <<'EOF'
 #!/bin/sh
@@ -278,6 +356,7 @@ EOF
   if systemctl list-unit-files snap.certbot.renew.timer --no-legend | grep -q snap.certbot.renew.timer; then
     systemctl enable --now snap.certbot.renew.timer
   else
+    CERTBOT_TIMER_CREATED=1
     cat > /etc/systemd/system/luxury-panel-certbot-renew.service <<'EOF'
 [Unit]
 Description=Renew LUXURY PANEL TLS certificates
@@ -366,6 +445,7 @@ EOF
   printf '}\n' >> "$NGINX_AVAILABLE"
   PANEL_URL="https://$DISPLAY_HOST$PORT_SUFFIX$WEB_PATH"
 else
+  NGINX_CONFIG_CREATED=1
   cat > "$NGINX_AVAILABLE" <<EOF
 server {
     listen $PANEL_PORT;
@@ -387,6 +467,7 @@ nginx -t
 systemctl reload nginx
 
 systemctl daemon-reload
+SERVICE_UNIT_CREATED=1
 systemctl enable --now luxury-panel
 
 log "Waiting for the local API to become healthy"
@@ -423,8 +504,11 @@ TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS -H "Cookie: $SESSION_
 API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
 
 if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
-  ufw allow "$PANEL_PORT/tcp"
-  log "Added only the explicitly approved UFW allow rules; UFW was not enabled or reset."
+  if ! ufw status | awk -v rule="$PANEL_PORT/tcp" '$1 == rule && $2 == "ALLOW" && $3 == "IN" { found=1 } END { exit !found }'; then
+    ufw allow "$PANEL_PORT/tcp"
+    UFW_PANEL_RULE_ADDED=1
+  fi
+  log "Added only explicitly approved missing UFW allow rules; UFW was not enabled or reset."
 fi
 
 INSTALL_FINISHED=1
