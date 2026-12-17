@@ -333,11 +333,17 @@ func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	if len(scopes) == 0 {
 		scopes = []string{"panel:read"}
 	}
+	seenScopes := make(map[string]struct{}, len(scopes))
 	for _, scope := range scopes {
-		if len(scope) > 80 || strings.ContainsAny(scope, " \r\n\x00") {
-			writeError(w, 400, "invalid_scope")
+		if !validAPIScope(scope) {
+			writeError(w, http.StatusBadRequest, "unsupported_scope")
 			return
 		}
+		if _, exists := seenScopes[scope]; exists {
+			writeError(w, http.StatusBadRequest, "duplicate_scope")
+			return
+		}
+		seenScopes[scope] = struct{}{}
 	}
 	var expires any
 	if req.ExpiresInDays > 0 {
@@ -617,17 +623,41 @@ type bearerIdentity struct {
 	Scopes        []string  `json:"scopes"`
 }
 
-func (s *Server) inspectBearerToken(w http.ResponseWriter, r *http.Request) {
+var supportedAPIScopes = map[string]struct{}{
+	"panel:read": {}, "nodes:read": {}, "nodes:write": {},
+	"accounts:read": {}, "accounts:write": {},
+	"protocols:read": {}, "protocols:write": {},
+}
+
+func validAPIScope(scope string) bool {
+	_, ok := supportedAPIScopes[scope]
+	return ok
+}
+
+func hasAPIScope(scopes []string, required string) bool {
+	for _, scope := range scopes {
+		if scope == required {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) authenticateBearer(w http.ResponseWriter, r *http.Request, requiredScope string) (bearerIdentity, bool) {
+	if s.db == nil {
+		writeError(w, http.StatusServiceUnavailable, "database_unavailable")
+		return bearerIdentity{}, false
+	}
 	const prefix = "Bearer "
 	header := r.Header.Get("Authorization")
 	if !strings.HasPrefix(header, prefix) || len(header) <= len(prefix) {
 		writeError(w, http.StatusUnauthorized, "bearer_token_required")
-		return
+		return bearerIdentity{}, false
 	}
 	raw := strings.TrimSpace(strings.TrimPrefix(header, prefix))
 	if strings.ContainsAny(raw, " \r\n\t") {
 		writeError(w, http.StatusUnauthorized, "invalid_bearer_token")
-		return
+		return bearerIdentity{}, false
 	}
 	var identity bearerIdentity
 	err := s.db.QueryRow(r.Context(), `SELECT a.id::text,a.username,a.role,t.id::text,t.label,t.scopes
@@ -638,13 +668,26 @@ func (s *Server) inspectBearerToken(w http.ResponseWriter, r *http.Request) {
 		&identity.TokenID, &identity.Label, &identity.Scopes)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "invalid_bearer_token")
-		return
+		return bearerIdentity{}, false
+	}
+	if !hasAPIScope(identity.Scopes, requiredScope) {
+		writeError(w, http.StatusForbidden, "api_scope_required")
+		return bearerIdentity{}, false
 	}
 	if _, err = s.db.Exec(r.Context(), "UPDATE api_tokens SET last_used_at=now() WHERE id=$1", identity.TokenID); err != nil {
-		writeError(w, 500, "token_usage_update_failed")
+		s.logger.Error("update API token last-used time", "error", err)
+		writeError(w, http.StatusInternalServerError, "token_usage_update_failed")
+		return bearerIdentity{}, false
+	}
+	return identity, true
+}
+
+func (s *Server) inspectBearerToken(w http.ResponseWriter, r *http.Request) {
+	identity, ok := s.authenticateBearer(w, r, "panel:read")
+	if !ok {
 		return
 	}
-	writeJSON(w, 200, identity)
+	writeJSON(w, http.StatusOK, identity)
 }
 
 func (s *Server) refreshCSRFToken(w http.ResponseWriter, r *http.Request) {
