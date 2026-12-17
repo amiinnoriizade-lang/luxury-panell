@@ -1,0 +1,3 @@
+BEGIN;
+DROP TABLE IF EXISTS login_throttles;
+COMMIT;
