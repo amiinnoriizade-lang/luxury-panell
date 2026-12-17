@@ -53,8 +53,15 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const primaryNavigationRef = useRef<HTMLElement>(null);
+  const loginHeadingRef = useRef<HTMLHeadingElement>(null);
+  const dashboardHeadingRef = useRef<HTMLHeadingElement>(null);
   const [language, setLanguage] = useState<"en" | "fa">("en");
   const isFA = language === "fa";
+
+  useEffect(() => {
+    if (view === "login") loginHeadingRef.current?.focus();
+    if (view === "dashboard") dashboardHeadingRef.current?.focus();
+  }, [view]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -173,7 +180,7 @@ export default function App() {
 
         <div className="login-card">
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
-          <h1>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
+          <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
           <form id="login-form" onSubmit={handleLogin} aria-busy={busy}>
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
@@ -233,7 +240,7 @@ export default function App() {
       <header className="dashboard-header">
         <div>
           <div className="eyebrow"><span />{isFA ? "نمای کلی سیستم" : "SYSTEM OVERVIEW"}</div>
-          <h1>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
+          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
         </div>
         <div className="header-actions">
           <button className="refresh-button" type="button" onClick={() => void refreshStatus()} disabled={refreshing} aria-label={isFA ? "به‌روزرسانی وضعیت" : "Refresh system status"}>
