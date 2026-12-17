@@ -49,6 +49,23 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = store.Migrate(ctx, pool); err != nil {
 		t.Fatalf("second migration run must be idempotent: %v", err)
 	}
+	var hasResellerColumn, hasResellerIndex bool
+	if err = pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='service_accounts'
+		AND column_name='reseller_admin_id'
+	)`).Scan(&hasResellerColumn); err != nil {
+		t.Fatal(err)
+	}
+	if !hasResellerColumn {
+		t.Fatal("reseller ownership column was not created by migrations")
+	}
+	if err = pool.QueryRow(ctx, "SELECT to_regclass('public.idx_accounts_reseller_expiry') IS NOT NULL").Scan(&hasResellerIndex); err != nil {
+		t.Fatal(err)
+	}
+	if !hasResellerIndex {
+		t.Fatal("reseller account lookup index was not created by migrations")
+	}
 
 	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true})
 	setupBody := map[string]any{"setup_token": "one-time-setup-secret", "username": "owner", "password": "a very long test password"}
