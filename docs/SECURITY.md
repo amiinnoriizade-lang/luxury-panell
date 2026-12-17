@@ -20,6 +20,11 @@ Administrator credentials, API/node credentials, VPN credentials, private keys, 
 - API and database operations use parameterized SQL.
 - No arbitrary shell execution endpoint exists.
 
+## TLS certificate lifecycle
+
+- Domain certificates use the standard ACME webroot HTTP-01 flow.
+- IP-address certificates use Certbot 5.4+ with the Let's Encrypt `shortlived` profile; these certificates are valid for 160 hours and require automated renewal plus an Nginx reload deploy hook. See [Let's Encrypt IP certificate availability](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability) and [Certbot IP certificate instructions](https://letsencrypt.org/2026/03/11/shorter-certs-certbot).
+
 ## Required before production
 
 - Complete resource-level RBAC and API-token scope enforcement on every protected endpoint.

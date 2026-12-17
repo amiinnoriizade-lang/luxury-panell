@@ -47,6 +47,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## CI history and current verification
 
+- Run 50018424727 on commit 16800be24e02b94d25a7d577dc76197a2687e9ee: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
+
 - Run 50016125919 on commit 0ff70aa9528c211df7aa88d0915254d119e7bf7f: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 
 - Run 50015724809 on commit 57d55406418dbe4741a10ef7f924f01c559c57db: success (frontend build, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).

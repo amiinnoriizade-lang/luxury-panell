@@ -258,6 +258,7 @@ EOF
   nginx -t
   systemctl enable --now nginx
   systemctl reload nginx
+  if [[ "$FIREWALL_ALLOW" == "yes" ]]; then ufw allow 80/tcp; fi
   if [[ "$HOST_IS_IP" == "yes" ]]; then
     certbot certonly --non-interactive --agree-tos --email "$LE_EMAIL" --preferred-profile shortlived --webroot --webroot-path "$ACME_ROOT" --ip-address "$PANEL_HOST"
   else
@@ -418,7 +419,6 @@ API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(
 
 if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
   ufw allow "$PANEL_PORT/tcp"
-  if [[ "$SSL_ENABLED" == "yes" ]]; then ufw allow 80/tcp; fi
   log "Added only the explicitly approved UFW allow rules; UFW was not enabled or reset."
 fi
 
