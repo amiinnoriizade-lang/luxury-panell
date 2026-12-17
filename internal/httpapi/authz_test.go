@@ -5,7 +5,7 @@ import "testing"
 func TestRolePermissionMatrix(t *testing.T) {
 	tests := []struct {
 		role, permission string
-		want              bool
+		want             bool
 	}{
 		{"owner", "administrators:list", true},
 		{"owner", "administrators:write", true},
