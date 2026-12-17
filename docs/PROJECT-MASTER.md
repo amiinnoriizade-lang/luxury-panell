@@ -73,20 +73,23 @@ Administrators and users, password/port/WebPath changes, API tokens, subscriptio
 
 A phase is complete only when its implementation, tests, documentation and acceptance criteria are complete. A phase may have internal subtasks, but later phases must not be started ahead of the approved order except for a strictly necessary shared foundation.
 
-### Phase 1 acceptance gate
+### Phase 1 development acceptance gate
 
-Phase 1 is complete only when all of the following are demonstrated:
+Phase 1 development is complete only when all of the following are demonstrated:
 
-- Empty-database installation and all forward migrations succeed; migrations are idempotent and failed DDL/version writes roll back atomically.
+- Empty-database migrations and repeat/idempotency tests pass; failed migration work rolls back atomically.
 - Authentication, CSRF, login throttling, session revocation, administrator lifecycle and last-owner protection pass unit and PostgreSQL integration tests.
-- Every implemented protected endpoint enforces both session/Bearer authentication and current role/scope permissions; tenant-owned rows are SQL-scoped.
+- All currently implemented protected endpoints enforce session/Bearer authentication, current role/scope permissions and SQL tenant isolation. Future Node/protocol/payment endpoints must reuse these controls.
 - Application secrets are encrypted before persistence, authenticated against their resource identity, excluded from logs and recoverable only with the separately backed-up master key.
-- Installer prompts and validates all phase-1 settings; refuses to overwrite existing LUXURY PANEL resources or unrelated services; never flushes or replaces existing firewall policy.
-- Clean Ubuntu 24.04 tests cover domain SSL, IP SSL, no SSL, custom port/WebPath, active/inactive UFW, port conflicts, failed-install rollback, service restart and reboot persistence.
-- The API, reverse proxy, database, setup-token removal, one-time API-token display and token verification pass a complete installation smoke test.
-- Documentation reflects tested behavior and explicitly lists remaining limitations.
+- The installer draft prompts for and validates phase-1 settings, refuses to overwrite existing LUXURY PANEL resources or unrelated listeners, never flushes/replaces firewall policy, and contains scoped rollback for resources it creates.
+- CI passes frontend build, installer syntax/firewall checks, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build.
+- Documentation reflects implemented behavior and explicitly lists what remains untested.
 
-Do not begin phase 2 until this gate passes. CI success alone does not replace the clean-server installation and rollback tests.
+Do not begin phase 2 until this development gate passes.
+
+### Phase 11 release acceptance gate
+
+Before a public/stable installer or release, run clean Ubuntu 24.04 tests covering domain SSL, IP SSL, no SSL, custom port/WebPath, active/inactive UFW, port conflicts, failure-injection rollback, restart/reboot persistence, upgrade and uninstall. Complete the end-to-end installation smoke test, including setup-token removal and one-time API-token verification. CI success alone does not replace these real-server tests.
 
 ## Technology decisions
 

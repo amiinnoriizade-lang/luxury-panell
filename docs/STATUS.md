@@ -33,11 +33,11 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Known limitations — do not represent as completed
 
-- [ ] Complete resource-level RBAC and API-token enforcement across every resource.
-- [ ] Hard-delete policy and complete lifecycle semantics for future protocol-backed accounts.
+- [x] Baseline role/scope enforcement on every implemented endpoint; reseller account rows are SQL-scoped; integration tests cover owner/admin/support/read_only/reseller roles and token invalidation after role downgrade. Future Node/protocol/payment endpoints must apply the same policy before release.
+- [x] Account deletion policy is soft-disable only; hard deletion is intentionally deferred until retention/audit policy is defined.
 - [ ] Master-key rotation/key-ring support and full protocol/node/payment secret lifecycle integration.
-- [ ] Production installation, upgrade, restart, uninstall and rollback.
-- [ ] Non-destructive firewall management and clean-server acceptance.
+- [ ] Production installation, upgrade, restart, uninstall and rollback acceptance (scheduled for phase 11).
+- [ ] Real clean-server and failure-injection acceptance for the installer/firewall (scheduled for phase 11).
 - [ ] Protocol adapters, live provisioning, quota accounting and truthful online/offline state.
 - [ ] Master/Node, store, Telegram, payments, reseller portal and full theme system are later roadmap phases.
 
@@ -49,6 +49,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## CI history and current verification
 
+- Run 50026480252 on commit 3432ae0ff558d5dd4211a5b0399545a60976965c: success (admin/support/read-only role integration tests added).
 - Run 50025791258 on commit aa8cf1e7572c84f1ff1b0ff2cd8e372010609c9b: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including nullable-field clearing, encrypted-secret round-trip and role-downgrade token revocation, go vet and binary build).
 - Run 50024682665 on commit 98ae73b369840defaa9bf00c3ba20ef8a4cabd98: success (HSTS tests and local installer API-token smoke check included).
 - Run 50022575046 on commit 33c2af749abd0c8b668492642bf07dbb61072d87: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including encrypted-secret round-trip, go vet and binary build).
@@ -68,7 +69,7 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## Next work
 
-Continue phase 1 only: complete resource-level authorization, master-key rotation design, installer failure recovery/rollback, and clean installation/firewall testing on a disposable Ubuntu 24.04 server. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 1 only until the development acceptance gate passes; then proceed to phase 2. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 

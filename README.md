@@ -48,7 +48,7 @@ Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.e
 
 ## Installation
 
-A development installer draft now includes port preflight, one-time API-token smoke verification and scoped rollback of resources it creates. It has not passed clean-server, upgrade, rollback or firewall lab tests. **Do not use it on a production server; no production installer is released yet.**
+A development installer draft now includes port preflight, one-time API-token smoke verification and scoped rollback of resources it creates. Its rollback and firewall behavior have only passed CI syntax/static checks; it has not passed real clean-server, failure-injection, upgrade or rollback lab tests. **Do not use it on a production server; no production installer is released yet.**
 
 ## Supported platform target
 
