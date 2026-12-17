@@ -236,15 +236,6 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if cleared.Account.QuotaBytes != nil || cleared.Account.ExpiresAt != nil || cleared.Account.DisplayName != nil {
 		t.Fatalf("JSON null must clear nullable account fields: %+v", cleared.Account)
 	}
-	var ownAccountResult struct {
-		Account struct {
-			ID string `json:"id"`
-		} `json:"account"`
-	}
-	if err = json.Unmarshal(ownAccount.Body.Bytes(), &ownAccountResult); err != nil {
-		t.Fatal(err)
-	}
-
 	secondReseller := postJSON(t, handler, "/api/v1/administrators", map[string]any{
 		"username": "reseller-two", "password": "another reseller password", "role": "reseller",
 	}, cookies[0], refreshed.Token)
