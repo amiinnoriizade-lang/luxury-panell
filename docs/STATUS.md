@@ -20,14 +20,15 @@ Stage 1 is architecture, database, security and installation. The existing repos
 - [x] Administrator password rotation with other sessions revoked.
 - [x] Owner-controlled administrator create/list/disable with last-owner protection.
 - [x] API token create/list/revoke; raw token shown once and SHA-256 verifier stored.
-- [x] API-token scope allowlist, Bearer introspection and role-based scope issuance checks.
+- [x] API-token scope allowlist, Bearer introspection, case-insensitive Bearer scheme parsing, and current-role scope enforcement on every request.
 - [x] Persistent login throttling: five failed attempts per normalized username + peer IP trigger a 15-minute lockout.
 - [x] Audit events for session, administrator, password and API-token security actions.
 - [x] Account metadata API: list/create/get/update/renew/soft-disable; reseller session queries are SQL-scoped; nullable display name, expiry and quota can be explicitly cleared with JSON null.
 - [x] AES-256-GCM encrypted-secret vault with random nonces, resource-bound associated data, versioned ciphertext rows and PostgreSQL integration coverage. Installer generates a 32-byte master key; PostgreSQL never stores that key.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
-- [x] Initial interactive installer draft added; it is not production-ready and has not passed clean-server, upgrade, rollback or firewall lab tests.
+- [x] HSTS policy for TLS/Secure-cookie deployments.
+- [x] Interactive installer draft covers administrator/domain/SSL/port/WebPath setup, generated master key and one-time API token; preflights port conflicts, avoids replacing existing Certbot assets, and has scoped rollback for app-owned resources and explicitly added UFW rules. Local API token verification is included. It is still untested on a disposable clean server and is not production-ready.
 - [x] CI workflow configured for frontend build, Go formatting, race tests, PostgreSQL integration tests, go vet and binary build.
 
 ## Known limitations — do not represent as completed
@@ -48,6 +49,8 @@ Stage 1 is architecture, database, security and installation. The existing repos
 
 ## CI history and current verification
 
+- Run 50025791258 on commit aa8cf1e7572c84f1ff1b0ff2cd8e372010609c9b: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including nullable-field clearing, encrypted-secret round-trip and role-downgrade token revocation, go vet and binary build).
+- Run 50024682665 on commit 98ae73b369840defaa9bf00c3ba20ef8a4cabd98: success (HSTS tests and local installer API-token smoke check included).
 - Run 50022575046 on commit 33c2af749abd0c8b668492642bf07dbb61072d87: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests including encrypted-secret round-trip, go vet and binary build).
 - Run 50018424727 on commit 16800be24e02b94d25a7d577dc76197a2687e9ee: success (frontend build, installer syntax/firewall guard, gofmt, race/unit/PostgreSQL integration tests, go vet and binary build).
 
