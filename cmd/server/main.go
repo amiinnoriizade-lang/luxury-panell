@@ -33,6 +33,13 @@ func main() {
 		if err == nil {
 			err = store.Migrate(ctx, pool)
 		}
+		if err == nil && cfg.SetupToken == "" {
+			var administrators int
+			err = pool.QueryRow(ctx, "SELECT count(*) FROM administrators").Scan(&administrators)
+			if err == nil && administrators == 0 {
+				err = errors.New("LUXURY_SETUP_TOKEN is required until the first administrator is created")
+			}
+		}
 		cancel()
 		if err != nil {
 			if pool != nil {
