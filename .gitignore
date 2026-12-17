@@ -15,3 +15,5 @@ vendor/
 *.pem
 *.key
 secrets/
+
+bin/
