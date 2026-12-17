@@ -45,7 +45,7 @@ export default function App(){
     <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
     <header className="login-topbar"><div className="brand-mark">L<span>✦</span></div><div className="brand-copy"><strong>LUXURY PANEL</strong><small>SECURE CONTROL PLANE</small></div><button className="language-toggle" onClick={()=>setLanguage(isFA?"en":"fa")}>{isFA?"EN":"FA"}</button></header>
     <section className="login-content">
-      <div className="login-art" aria-hidden="true"><div className="art-ring ring-a"/><div className="art-ring ring-b"/><div className="art-core"><span>LP</span></div><div className="art-caption"><i/>{isFA?"مرکز کنترل هوشمند":"INTELLIGENT CONTROL CENTER"}</div></div>
+      <div className="login-art" aria-hidden="true"><div className="art-ring ring-a"/><div className="art-ring ring-b"/><img className="mascot-image" src="/abbas-mascot.webp" alt={isFA?"تصویر شخصیت عباس آقا":"Abbas Agha mascot"} /><div className="art-caption"><i/>{isFA?"مرکز کنترل هوشمند":"INTELLIGENT CONTROL CENTER"}</div></div>
       <div className="login-card"><div className="eyebrow"><span/>{isFA?"خوش آمدید":"WELCOME BACK"}</div><h1>{isFA?"ورود مدیر":"Admin Sign In"}</h1><p className="muted">{isFA?"برای ورود به پنل امن خود مشخصات را وارد کنید.":"Enter your credentials to access your secure workspace."}</p>
         <form onSubmit={handleLogin}>
           <label htmlFor="username">{isFA?"نام کاربری":"USERNAME"}</label>
