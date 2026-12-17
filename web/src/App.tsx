@@ -54,6 +54,12 @@ export default function App() {
   const [language, setLanguage] = useState<"en" | "fa">("en");
   const isFA = language === "fa";
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = isFA ? "rtl" : "ltr";
+    document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
+  }, [language, isFA]);
+
   async function refreshStatus() {
     setRefreshing(true);
     setStatusError("");
@@ -132,6 +138,7 @@ export default function App() {
         <button className="language-toggle" type="button" onClick={() => setLanguage(isFA ? "en" : "fa")} aria-label={isFA ? "Switch to English" : "تغییر زبان به فارسی"}>{isFA ? "EN" : "FA"}</button>
       </header>
 
+      <a className="skip-link" href="#login-form">{isFA ? "رفتن به فرم ورود" : "Skip to sign in"}</a>
       <section className="login-content">
         <div className="login-art" aria-hidden="true">
           <div className="art-ring ring-a" />
@@ -144,7 +151,7 @@ export default function App() {
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
-          <form onSubmit={handleLogin}>
+          <form id="login-form" onSubmit={handleLogin}>
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">◎</span>
@@ -197,7 +204,8 @@ export default function App() {
       </div>
     </aside>
 
-    <section className="dashboard-main">
+    <a className="skip-link" href="#dashboard-content">{isFA ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
+    <section className="dashboard-main" id="dashboard-content" tabIndex={-1}>
       <header className="dashboard-header">
         <div>
           <div className="eyebrow"><span />{isFA ? "نمای کلی سیستم" : "SYSTEM OVERVIEW"}</div>
