@@ -96,11 +96,13 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatal("new API token was not returned once")
 	}
 
-	inspect:=httptest.NewRecorder()
-	inspectReq:=httptest.NewRequest(http.MethodGet,"/api/v1/integrations/whoami",nil)
-	inspectReq.Header.Set("Authorization","Bearer "+token.Token)
-	handler.ServeHTTP(inspect,inspectReq)
-	if inspect.Code!=http.StatusOK{t.Fatalf("Bearer token inspection status=%d body=%s",inspect.Code,inspect.Body.String())}
+	inspect := httptest.NewRecorder()
+	inspectReq := httptest.NewRequest(http.MethodGet, "/api/v1/integrations/whoami", nil)
+	inspectReq.Header.Set("Authorization", "Bearer "+token.Token)
+	handler.ServeHTTP(inspect, inspectReq)
+	if inspect.Code != http.StatusOK {
+		t.Fatalf("Bearer token inspection status=%d body=%s", inspect.Code, inspect.Body.String())
+	}
 	var stored []byte
 	if err = pool.QueryRow(ctx, "SELECT token_hash FROM api_tokens WHERE id=$1", token.ID).Scan(&stored); err != nil {
 		t.Fatal(err)
