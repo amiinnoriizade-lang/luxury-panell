@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
