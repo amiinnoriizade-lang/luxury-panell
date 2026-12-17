@@ -208,7 +208,9 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("reseller account create status=%d body=%s", ownAccount.Code, ownAccount.Body.String())
 	}
 	var ownAccountResult struct {
-		Account struct { ID string `json:"id"` } `json:"account"`
+		Account struct {
+			ID string `json:"id"`
+		} `json:"account"`
 	}
 	if err = json.Unmarshal(ownAccount.Body.Bytes(), &ownAccountResult); err != nil {
 		t.Fatal(err)
@@ -220,25 +222,27 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if secondReseller.Code != http.StatusCreated {
 		t.Fatalf("second reseller create status=%d body=%s", secondReseller.Code, secondReseller.Body.String())
 	}
-	secondLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
+	secondResellerLogin := postJSON(t, handler, "/api/v1/auth/login", map[string]any{
 		"username": "reseller-two", "password": "another reseller password",
 	}, nil, "")
-	if secondLogin.Code != http.StatusOK {
-		t.Fatalf("second reseller login status=%d body=%s", secondLogin.Code, secondLogin.Body.String())
+	if secondResellerLogin.Code != http.StatusOK {
+		t.Fatalf("second reseller login status=%d body=%s", secondResellerLogin.Code, secondResellerLogin.Body.String())
 	}
 	var secondSession authResponse
-	if err = json.Unmarshal(secondLogin.Body.Bytes(), &secondSession); err != nil {
+	if err = json.Unmarshal(secondResellerLogin.Body.Bytes(), &secondSession); err != nil {
 		t.Fatal(err)
 	}
-	secondCookies := secondLogin.Result().Cookies()
+	secondResellerCookies := secondResellerLogin.Result().Cookies()
 	secondAccount := postJSON(t, handler, "/api/v1/accounts", map[string]any{
 		"username": "other-reseller-owned",
-	}, secondCookies[0], secondSession.CSRFToken)
+	}, secondResellerCookies[0], secondSession.CSRFToken)
 	if secondAccount.Code != http.StatusCreated {
 		t.Fatalf("second reseller account create status=%d body=%s", secondAccount.Code, secondAccount.Body.String())
 	}
 	var secondAccountResult struct {
-		Account struct { ID string `json:"id"` } `json:"account"`
+		Account struct {
+			ID string `json:"id"`
+		} `json:"account"`
 	}
 	if err = json.Unmarshal(secondAccount.Body.Bytes(), &secondAccountResult); err != nil {
 		t.Fatal(err)
