@@ -216,7 +216,9 @@ func loginThrottleKey(r *http.Request, username string) string {
 }
 
 func (s *Server) cookiePath() string {
-	if s.webPath == "" { return "/" }
+	if s.webPath == "" {
+		return "/"
+	}
 	return s.webPath
 }
 
