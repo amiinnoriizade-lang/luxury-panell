@@ -101,3 +101,19 @@ func TestWebPathMountsDashboardAndAPI(t *testing.T) {
 		t.Fatalf("web path redirect status=%d location=%q", redirect.Code, redirect.Header().Get("Location"))
 	}
 }
+
+func TestHSTSIsEnabledOnlyForSecureCookieDeployment(t *testing.T) {
+	secureHandler := New(nil, Dependencies{SecureCookies: true})
+	secureResponse := httptest.NewRecorder()
+	secureHandler.ServeHTTP(secureResponse, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if got := secureResponse.Header().Get("Strict-Transport-Security"); got != "max-age=31536000" {
+		t.Fatalf("secure deployment HSTS=%q", got)
+	}
+
+	plainHandler := New(nil, Dependencies{SecureCookies: false})
+	plainResponse := httptest.NewRecorder()
+	plainHandler.ServeHTTP(plainResponse, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if got := plainResponse.Header().Get("Strict-Transport-Security"); got != "" {
+		t.Fatalf("non-TLS deployment must not emit HSTS, got %q", got)
+	}
+}

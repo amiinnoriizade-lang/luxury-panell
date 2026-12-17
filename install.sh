@@ -517,6 +517,7 @@ TOKEN_PAYLOAD='{"label":"installation-owner","expires_in_days":0,"scopes":["pane
 # The Secure cookie is sent explicitly only over loopback during this bootstrap call.
 TOKEN_RESPONSE="$(printf '%s' "$TOKEN_PAYLOAD" | curl -fsS -H "Cookie: $SESSION_COOKIE" -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF_TOKEN" --data-binary @- "$API_BASE/api-tokens")"
 API_TOKEN="$(printf '%s' "$TOKEN_RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+curl -fsS -H "Authorization: Bearer $API_TOKEN" "$API_BASE/integrations/whoami" >/dev/null || die "New API token failed its local verification request"
 
 if [[ "$FIREWALL_ALLOW" == "yes" ]]; then
   if ! ufw status | awk -v rule="$PANEL_PORT/tcp" '$1 == rule && $2 == "ALLOW" && $3 == "IN" { found=1 } END { exit !found }'; then
@@ -537,6 +538,7 @@ printf 'Admin password: %s\n' "$ADMIN_PASSWORD"
 printf 'API Token:       %s\n' "$API_TOKEN"
 printf '\nCopy the API Token now. It is stored as a hash and cannot be displayed again.\n'
 printf 'The initial setup token has been removed from the service environment.\n'
+printf 'Secret master key: stored in %s; back up this file securely and never share it.\n' "$ENV_FILE"
 if [[ "$SSL_ENABLED" != "yes" ]]; then
   printf 'WARNING: SSL is disabled. Do not expose administrator credentials over an untrusted network.\n'
 fi
