@@ -5,11 +5,13 @@ package httpapi
 // resource handlers; a role grant alone never bypasses row-level scoping.
 var rolePermissions = map[string]map[string]bool{
 	"owner": {
-		"administrators:list": true, "administrators:write": true,
-		"api_tokens:write": true,
+		"administrators:list":  true,
+		"administrators:write": true,
+		"api_tokens:write":     true,
 	},
 	"admin": {
-		"administrators:list": true, "api_tokens:write": true,
+		"administrators:list": true,
+		"api_tokens:write":    true,
 	},
 	"reseller": {},
 	"support": {},
