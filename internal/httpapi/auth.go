@@ -195,6 +195,7 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, p principa
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: session, Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, Expires: expires, MaxAge: int(sessionLifetime.Seconds())})
+	s.audit(r, p.ID, "admin.session_created", "session", id, "success")
 	writeJSON(w, http.StatusOK, authResponse{Administrator: p, CSRFToken: csrf})
 }
 
@@ -204,6 +205,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	cookie, _ := r.Cookie(sessionCookieName)
 	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE token_hash=$1", tokenHash(cookie.Value))
+	s.audit(r, p.ID, "admin.session_revoked", "session", "", "success")
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: "/", HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -302,6 +304,7 @@ func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, "token_creation_failed")
 		return
 	}
+	s.audit(r, p.ID, "api_token.created", "api_token", id, "success")
 	writeJSON(w, 201, map[string]any{"id": id, "label": req.Label, "token": raw, "scopes": scopes, "expires_at": expires, "warning": "Copy this token now. It will not be shown again."})
 }
 
@@ -352,6 +355,7 @@ func (s *Server) revokeAPIToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "token_not_found")
 		return
 	}
+	s.audit(r, p.ID, "api_token.revoked", "api_token", id, "success")
 	w.WriteHeader(http.StatusNoContent)
 }
 
