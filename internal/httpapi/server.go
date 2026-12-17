@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/webui"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -39,6 +40,7 @@ func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.health)
+	s.mux.Handle("GET /", webui.Handler())
 	s.mux.HandleFunc("GET /api/v1/status", s.status)
 	s.mux.HandleFunc("POST /api/v1/setup", s.setup)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.login)
@@ -87,7 +89,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'")
 		next.ServeHTTP(w, r)
 	})
 }
