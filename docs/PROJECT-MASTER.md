@@ -4,92 +4,89 @@ Last updated: 2026-12-17
 Repository: https://github.com/amiinnoriizade-lang/luxury-panell
 Default branch: main
 
-This is the single source of truth for project requirements, engineering choices, constraints and current status. Update this document in place as work progresses; do not create a new progress/history document for every session. Git commits preserve code history. Source files remain separate, normal repository files.
+This is the single source of truth for project requirements, engineering decisions and current status. Update this document in place; do not create a new progress/history document for every session. Git commits preserve code history.
 
 ## Owner's non-negotiable requirements
 
-1. Build only in `amiinnoriizade-lang/luxury-panell`.
-2. Deliver a real, production-oriented multi-protocol and multi-node VPN control panel, not decorative UI or nonfunctional buttons.
-3. Target protocols: Xray and its supported protocols, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard; keep adapters extensible.
-4. One-command installer. Prompt for administrator username/password; do not impose arbitrary password length limits. Respect actual protocol constraints and explain security implications for unusual credentials.
-5. Panel reachable by IP or domain. Optional TLS/ACME, configurable port and WebPath.
-6. At install completion, display full panel URL, port, WebPath, administrator username and API token. Generate secure tokens; reveal raw token only at creation/rotation.
-7. Attractive pink/turquoise login page with login box and Abbas Agha character/art. Colorful animated dashboard with country/flag, CPU, RAM, disk, network, total/online/expired accounts and protocol logos.
-8. At least eight light/dark themes; Persian and English; RTL; responsive mobile and desktop UI.
-9. Separate menus for Inbounds, Outbounds, each protocol, nodes, store, Telegram bot, resellers, subscriptions, settings, security, backups and logs.
-10. Real account lifecycle: expiry, quota or unlimited, enable/disable, supported simultaneous-connection limits, truthful online/offline state and reliable usage accounting.
-11. Real Master/Node architecture. A new Node install enrolls using endpoint/IP/domain, port, WebPath and token. Master manages users/services. Use TLS, scoped/revocable/rotatable credentials; never expose arbitrary remote shell execution.
-12. Store and Telegram sales bot: card transfer with receipt upload and manager approval, payment providers such as ZarinPal, cryptocurrency wallet address and payment flow. Mark providers operational only after real implementation and tests.
+1. Build only in this repository.
+2. Deliver a real multi-protocol, multi-node VPN control panel, not decorative UI or nonfunctional buttons.
+3. Target Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard; keep adapters extensible.
+4. One-command installer. Prompt for administrator username/password; do not impose arbitrary password length limits. Respect actual protocol constraints.
+5. Support IP/domain access, optional TLS/ACME, configurable port and WebPath.
+6. At install completion, display panel URL, port, WebPath, administrator username and API token. Reveal generated secrets only once.
+7. Requested visual design: pink/turquoise login with Abbas Agha art; colorful dashboard with country/flag, CPU/RAM/disk/network, account counts and protocol logos.
+8. At least eight themes; Persian/English, RTL and responsive mobile/desktop.
+9. Independent menus for Inbounds, Outbounds, protocols, nodes, store, Telegram, resellers, subscriptions, settings, security, backups and logs.
+10. Real account lifecycle: expiry, quota/unlimited, enable/disable, connection limits, truthful online/offline and reliable accounting.
+11. Real Master/Node architecture with secure enrollment, TLS, scoped/revocable tokens; no arbitrary remote shell execution.
+12. Store and Telegram: card transfer with receipt and manager approval, ZarinPal and crypto payment flows. Never mark a provider operational before tests.
 13. Reseller roles and configurable permissions.
-14. Settings for admin username/password, panel port, WebPath, API token, security, subscription and themes.
-15. Complete Persian and English documentation.
-16. Never alter previous/live servers or other projects, especially the live VPN-UI host. Only modify this repository and explicitly designated LUXURY PANEL test servers.
-17. Installer must never flush or silently overwrite existing firewall policy. Back up, validate, log and support rollback for changes.
-18. Never claim incomplete, experimental or untested features are complete. Do not publish a public installer until clean-server testing passes.
-19. Work in cohesive batches; avoid repeatedly asking for approval on trivial implementation details. Ask only for genuinely blocking or destructive decisions.
-20. Choose the most reliable extensible technology; document tradeoffs and use safe alternatives when blocked.
+14. Settings for credentials, port, WebPath, API tokens, security, subscriptions and themes.
+15. Persian and English documentation.
+16. Never alter previous/live servers or other projects, especially the live VPN-UI host. Only this repo and explicitly designated LUXURY PANEL lab servers.
+17. Installer must never flush/overwrite existing firewall policy. Back up, validate, log and support rollback.
+18. Never claim incomplete/untested features complete. No public installer until clean-server tests pass.
+19. Work continuously in cohesive batches; don't ask for continue confirmation. Ask only when a genuinely blocking or destructive decision is needed.
+20. Prefer reliable extensible technology and avoid dead ends.
 
 ## Technology decisions
 
-- **Backend and Node Agent: Go.** Use for Linux services, concurrency, efficient resource use, standalone binaries and straightforward deployment. Core control plane and privileged host operations should be Go.
-- **Frontend: TypeScript + React**, with a modern build tool such as Vite.
-- **Database: PostgreSQL** for production and multi-node deployments, with versioned migrations.
-- **Python** may be used for development tooling, test helpers or analysis when it has a clear advantage, but not as the primary backend or Node Agent.
-- Modular architecture: protocol adapters, payment-provider interfaces and Telegram integration boundaries. Avoid premature microservices and unnecessary complexity.
+- Go: backend, Node Agent and host/service integration.
+- TypeScript + React: web interface.
+- PostgreSQL: production persistence and migrations.
+- Python: optional tooling/testing only where it has a clear advantage, not the primary backend.
+- Modular protocol/payment adapters; avoid premature microservices.
 
-## Repository state at bootstrap
+## Current repository implementation
 
-The repository was initially empty. Bootstrap files committed to main:
-- English README and README.fa.md.
-- docs/ARCHITECTURE.md, docs/SECURITY.md and docs/STATUS.md.
-- Go module and HTTP API bootstrap: GET /healthz and GET /api/v1/status.
-- Initial environment configuration with validated listen host/port and loopback default.
-- Basic API and configuration tests.
-- Initial PostgreSQL schema and down migration.
-- GitHub Actions for gofmt, go test and go build.
-- .gitignore, .env.example and Makefile.
-
-GitHub Actions run 6 passed formatting, unit tests and build for commit `4b37a061df297ea2330d38369def400d25f44fa1`. Recheck CI for subsequent commits before claiming the latest revision passes.
+- Go HTTP service, graceful shutdown, health and capability endpoints.
+- PostgreSQL connection pool and embedded versioned migrations.
+- One-time first-owner setup protected by a setup secret and transaction-level advisory lock.
+- Argon2id password hashing.
+- Login/logout, server-side 12-hour sessions, HttpOnly/SameSite cookie and CSRF validation.
+- Administrator password change with revocation of other sessions.
+- Owner-controlled administrator creation/list/disable with initial role checks and last-owner protection.
+- API-token create/list/revoke; SHA-256 hash stored, raw token displayed only once.
+- Audit events for security-sensitive administrator/token actions.
+- Unit tests and PostgreSQL lifecycle integration test.
+- CI configured for formatting, race tests, PostgreSQL 16 integration and build.
 
 ## Not implemented yet
 
-- Administrator authentication, sessions, password changes and RBAC.
-- Real PostgreSQL connection and migration runner.
-- Web UI, login, dashboard, themes and localization.
-- Operational adapters for Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard.
-- Reliable usage/expiry accounting and live connection detection.
-- Master/Node agent and secure enrollment.
-- Subscription, store, Telegram, ZarinPal and crypto payment flows.
-- Resellers, complete settings and backup/restore.
-- Installer, upgrade, rollback and clean-server validation.
+- Login throttling, full resource-scoped RBAC and API-token Bearer authentication.
+- Frontend, login UI, dashboard, eight themes and localization.
+- Operational protocol adapters and service apply/rollback.
+- Account expiry, quota, accounting and online detection.
+- Master/Node agent, enrollment and remote operations.
+- Subscription, store, Telegram, payment providers and reseller portal.
+- Production installer, upgrade/rollback and clean-server validation.
 
-No VPN protocol is operational in the bootstrap. Do not create or advertise a public installation command yet.
+No VPN protocol is operational yet. No public installation command is available.
 
 ## Development order
 
-1. Inspect current GitHub state and CI; stabilize project architecture.
-2. Implement PostgreSQL, migrations, administrator model, password hashing, secure sessions, RBAC, API tokens and audit log.
-3. Build base web UI and requested login/dashboard experience.
-4. Define protocol adapter contracts and safe configuration lifecycle; implement and integration-test Xray.
-5. Implement OpenVPN, then L2TP/IPsec, IKEv2 and WireGuard, with dedicated integration tests.
-6. Implement quota accounting, expiry, truthful online state and subscriptions.
-7. Implement secure Node enrollment and remote operations; test with two independent servers.
-8. Implement store, Telegram and payment providers; then reseller system.
-9. Complete settings, eight themes, Persian/English and backup/restore.
-10. Build idempotent, non-destructive installer; test clean install, upgrade and rollback.
-11. Publish bilingual documentation and release only after acceptance criteria pass.
+1. Complete backend authentication/RBAC and PostgreSQL integration tests.
+2. Build login and dashboard UI in React/TypeScript.
+3. Define safe protocol adapter contract; implement and integration-test Xray.
+4. Implement OpenVPN, L2TP/IPsec, IKEv2 and WireGuard.
+5. Implement quota/expiry/accounting and accurate online status.
+6. Build secure Node enrollment and Master/Node control; test two servers.
+7. Implement subscription, store, Telegram, payment and reseller flows.
+8. Complete themes, Persian/English, settings and backup/restore.
+9. Build idempotent non-destructive installer and test clean install/upgrade/rollback.
+10. Release only after acceptance criteria pass.
 
 ## Release acceptance criteria
 
-- Green CI and unit/integration tests for released functionality.
+- Green CI for the exact release commit.
 - Clean install and upgrade tested on Ubuntu Server 24.04 LTS x86_64 in a lab.
 - No secrets in logs or repository.
 - Firewall changes are scoped, owned and reversible.
-- For every released protocol: test create, renew, expiry, delete, quota and connection status.
+- Every released protocol tested for create, renew, expiry, delete, quota and connection status.
 - Master and at least one independent Node tested end-to-end.
 - No UI feature represented as operational without a real backend implementation.
-- State network compatibility limits honestly; never guarantee operation on every ISP/network.
+- Network compatibility limits documented honestly.
 
-## Reporting to owner
+## Reporting
 
-For each substantial update, report actual committed work, commit SHA/link, tests actually run and their result, remaining work and risks. Explicitly disclose tests not run or unavailable real-server access. Keep reports concise and avoid repeating old details.
+Report actual commits, commit links, tests actually run and their result, remaining work and risks. Disclose tests not run or unavailable real-server access. Keep reports concise.
