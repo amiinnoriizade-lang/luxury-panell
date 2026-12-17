@@ -5,18 +5,32 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type Dependencies struct {
+	DB *pgxpool.Pool
+	SetupToken string
+	SecureCookies bool
+}
 
 type Server struct {
 	logger *slog.Logger
-	mux    *http.ServeMux
+	mux *http.ServeMux
+	db *pgxpool.Pool
+	setupToken string
+	secureCookies bool
 }
 
-func New(logger *slog.Logger) http.Handler {
-	if logger == nil {
-		logger = slog.Default()
+func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
+	if logger == nil { logger = slog.Default() }
+	s := &Server{logger:logger,mux:http.NewServeMux()}
+	if len(dependencies)>0 {
+		s.db=dependencies[0].DB
+		s.setupToken=dependencies[0].SetupToken
+		s.secureCookies=dependencies[0].SecureCookies
 	}
-	s := &Server{logger: logger, mux: http.NewServeMux()}
 	s.routes()
 	return s.securityHeaders(s.mux)
 }
@@ -24,37 +38,44 @@ func New(logger *slog.Logger) http.Handler {
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("GET /api/v1/status", s.status)
+	s.mux.HandleFunc("POST /api/v1/setup", s.setup)
+	s.mux.HandleFunc("POST /api/v1/auth/login", s.login)
+	s.mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
+	s.mux.HandleFunc("GET /api/v1/auth/me", s.me)
+	s.mux.HandleFunc("GET /api/v1/api-tokens", s.listAPITokens)
+	s.mux.HandleFunc("POST /api/v1/api-tokens", s.createAPIToken)
+	s.mux.HandleFunc("DELETE /api/v1/api-tokens/{id}", s.revokeAPIToken)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	status:="ok"
+	if s.db!=nil { if err:=s.db.Ping(w.Context());err!=nil {status="degraded"} }
+	writeJSON(w, http.StatusOK, map[string]string{"status":status})
 }
 
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+	dbStatus:="not_configured"
+	if s.db!=nil {if err:=s.db.Ping(w.Context());err==nil{dbStatus="connected"}else{dbStatus="unavailable"}}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name":      "LUXURY PANEL",
-		"status":    "bootstrap",
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-		"capabilities": map[string]bool{
-			"xray": false, "openvpn": false, "l2tp_ipsec": false,
-			"ikev2": false, "wireguard": false, "multi_node": false,
-		},
+		"name":"LUXURY PANEL","status":"development","database":dbStatus,
+		"timestamp":time.Now().UTC().Format(time.RFC3339),
+		"capabilities":map[string]bool{"xray":false,"openvpn":false,"l2tp_ipsec":false,"ikev2":false,"wireguard":false,"multi_node":false},
 	})
 }
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-		next.ServeHTTP(w, r)
+	return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
+		w.Header().Set("X-Content-Type-Options","nosniff")
+		w.Header().Set("X-Frame-Options","DENY")
+		w.Header().Set("Referrer-Policy","no-referrer")
+		w.Header().Set("Cache-Control","no-store")
+		w.Header().Set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w,r)
 	})
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+func writeJSON(w http.ResponseWriter,status int,value any) {
+	w.Header().Set("Content-Type","application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
