@@ -1,10 +1,10 @@
 # Security model
 
-## Assets
+## Sensitive assets
 
 Administrator credentials, API/node credentials, VPN credentials, private keys, TLS private keys, payment-provider secrets, customer usage records and node configuration are sensitive assets.
 
-## Implemented controls in the current development branch
+## Implemented controls
 
 - Administrator passwords are hashed with Argon2id (64 MiB memory, 3 iterations, parallelism 2).
 - Initial owner creation requires a one-time setup token and is serialized with a PostgreSQL advisory lock.
@@ -15,26 +15,27 @@ Administrator credentials, API/node credentials, VPN credentials, private keys, 
 - Password changes revoke the administrator's other active sessions.
 - Owner-only administrator creation/disable checks include protection against disabling the last owner.
 - Security-sensitive session, administrator, password and token operations write audit events.
+- Persistent login throttling: five failed attempts per normalized username and peer IP trigger a 15-minute lockout; successful login clears the bucket.
 - The API binds to loopback by default and sets same-origin security headers.
 - API and database operations use parameterized SQL.
 - No arbitrary shell execution endpoint exists.
 
 ## Required before production
 
-- Login throttling and abuse monitoring are not implemented yet.
-- Complete resource-scoped RBAC and API-token scope enforcement on each protected resource endpoint.
+- Complete resource-level RBAC and API-token scope enforcement on every protected endpoint.
+- Secure storage, rotation and redaction for protocol, node and payment secrets.
 - TLS termination, strict Secure cookies and trusted-proxy configuration must be reviewed in the installer.
 - Node enrollment, per-node token rotation and mutual trust boundaries.
-- Secret redaction review for logs, errors and support bundles.
 - Signed/versioned configuration plans, backups and rollback.
 - Least-privilege service accounts and narrowly scoped privileged helpers.
 - Payment callback signature verification and replay protection.
 - Dependency vulnerability checks and reproducible release artifacts.
 - Security review of installer behavior and firewall ownership.
+- Audit coverage for all administrator, reseller, node, account, protocol and payment actions.
 
 ## Threat assumptions
 
-A compromised administrator account can control the services explicitly delegated to that account. A compromised node must not automatically compromise every other node. Node credentials must be independently revocable. The system cannot guarantee VPN reachability through every ISP, firewall, NAT or national network policy.
+A compromised administrator account can control only the services explicitly delegated to that account. A compromised node must not automatically compromise every other node. Node credentials must be independently revocable. The system cannot guarantee VPN reachability through every ISP, firewall, NAT or national network policy.
 
 ## Operational requirements
 
