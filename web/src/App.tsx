@@ -66,6 +66,8 @@ export default function App() {
     try {
       setStatus(await api.status());
     } catch (err) {
+      // Never keep presenting an earlier successful response as current health.
+      setStatus(null);
       setStatusError(friendlyError(err, isFA, "status"));
     } finally {
       setRefreshing(false);
