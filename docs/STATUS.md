@@ -2,13 +2,13 @@
 
 Last updated: 2026-12-17
 
-Latest verified CI: run 50005632628 on commit 6080fb08915f9f31bc4128a78a06eb0e7e4fdceb — success (frontend build, gofmt, Go/PostgreSQL tests, go vet and binary build). Newer changes must be rechecked against their own CI run.
+Latest verified CI: run 50007052983 on commit c17c92d3fe39a7cbdcb11de0f5e0ad1b2958073d — success (frontend build, gofmt, Go/PostgreSQL tests, go vet and binary build). Account API commits added afterward still require CI verification.
 
 ## Implemented in the repository
 
 - [x] English and Persian project documentation, architecture and security baseline.
 - [x] Go HTTP service with graceful shutdown, health/status endpoints and embedded static UI serving.
-- [x] PostgreSQL connection pool and version-driven, concurrency-safe embedded migrations. Migration 000004 adds nullable `service_accounts.reseller_admin_id` and an indexed lookup path as the database foundation for tenant isolation; API enforcement is not yet implemented.
+- [x] PostgreSQL connection pool and version-driven, concurrency-safe embedded migrations. Migration 000004 adds nullable `service_accounts.reseller_admin_id` and an indexed lookup path. Initial account list/create/get APIs now enforce reseller ownership in SQL for session-authenticated requests.
 - [x] First-run owner bootstrap protected by a one-time setup token and database advisory lock.
 - [x] Argon2id administrator password hashing; no arbitrary password length restriction in the panel layer.
 - [x] Login/logout, 12-hour server-side sessions, HttpOnly/SameSite cookies and CSRF validation/refresh.
@@ -27,10 +27,10 @@ Latest verified CI: run 50005632628 on commit 6080fb08915f9f31bc4128a78a06eb0e7e
 
 ## Not implemented yet
 
-- [ ] Full resource-scoped RBAC and enforcement of `nodes:*`, `accounts:*` and `protocols:*` scopes on their future resource APIs. The reseller ownership column exists, but account APIs must still enforce it in every query before reseller access can be enabled.
+- [ ] Complete account lifecycle APIs (update, disable, delete, renew), protocol-instance ownership enforcement and broader resource-scoped RBAC. Current account read/create routes enforce row ownership; reseller Bearer tokens remain deliberately unavailable.
 - [ ] Real system hardware metrics, country detection and live account counters.
 - [ ] Operational Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard adapters.
-- [ ] Account lifecycle, quotas, usage accounting and reliable online status.
+- [ ] Account updates/renewals, quota enforcement and usage accounting, credential secret storage, and reliable online status.
 - [ ] Master/node agent, secure enrollment and remote operations.
 - [ ] Full eight-theme system and complete localization/accessibility review.
 - [ ] Subscription service, store, Telegram, payment providers and reseller portal.
