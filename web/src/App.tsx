@@ -19,6 +19,8 @@ function friendlyError(error: unknown, isFA: boolean, context: "login" | "status
   const messages: Record<string, [string, string]> = {
     invalid_credentials: ["نام کاربری یا رمز عبور صحیح نیست.", "The username or password is incorrect."],
     login_locked: ["به دلیل تلاش‌های ناموفق، ورود موقتاً قفل شده است.", "Login is temporarily locked after repeated failed attempts."],
+    login_temporarily_locked: ["به دلیل تلاش‌های ناموفق، ورود موقتاً قفل شده است.", "Login is temporarily locked after repeated failed attempts."],
+    authentication_temporarily_unavailable: ["سرویس احراز هویت موقتاً در دسترس نیست.", "Authentication is temporarily unavailable."],
     authentication_required: ["نشست شما منقضی شده است؛ دوباره وارد شوید.", "Your session has expired. Please sign in again."],
     csrf_validation_failed: ["درخواست امنیتی منقضی شده است؛ صفحه را تازه‌سازی کنید.", "The security token expired. Refresh the page and try again."],
   };
@@ -172,7 +174,7 @@ export default function App() {
   const capabilities = status?.capabilities ?? {};
   const enabledCount = Object.entries(capabilities).filter(([key, enabled]) => key !== "multi_node" && enabled).length;
   const protocolCount = Object.keys(capabilities).filter(key => key !== "multi_node").length;
-  const apiHealthy = status?.status === "ok";
+  const apiHealthy = status !== null;
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
