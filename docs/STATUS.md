@@ -65,6 +65,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 - Run 50454403802 on commit `39304da09f521e898adf26208a2a8e9a6bcca15e`: success (frontend build, npm audit, installer/firewall checks, Go race/PostgreSQL integration tests, vet and binary build).
 
+- Run 50522973101 on commit `4b92719160f1eaa253564a466831d4bad02dc4d5`: success (Playwright browser E2E with screenshot evidence, frontend build, installer/firewall checks, Go race/PostgreSQL integration tests, vet and binary build).
 - Run for latest HEAD `9cc83c0f65e769b298492786e3b50ba332884ed8`: success (run 50452657889).
 
 - Run 50028037100 on commit 8c80fb0f7b4815aa77eae4085938220f7ae93ca6: success (final responsive/RTL CSS pass and stable protocol readiness counts; frontend build, installer checks, Go race/PostgreSQL tests, vet and binary build).
@@ -87,9 +88,16 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - Run 50010988815 on prior HEAD 80a06cc552418a48618d7b45e7d786c24cf9f7e0: failure at Go format check; the next commit corrected it.
 - Run 50010982939 and earlier concurrent runs: cancelled.
 
+## Visual browser evidence — 2026-12-19
+
+- [x] Playwright screenshots captured and reviewed for login and dashboard at desktop, tablet and mobile viewport projects; the dashboard was also captured at desktop and mobile dimensions within each project.
+- [x] Visual review found no blocking overflow, clipped controls, or overlapping dashboard cards in the reviewed screenshots. Mobile dashboard cards reflow into two columns and the navigation collapses behind the menu control.
+- [x] Browser E2E, frontend build, installer syntax/firewall safety, Go formatting, race/PostgreSQL integration tests, static analysis and binary build all passed on commit `4b92719160f1eaa253564a466831d4bad02dc4d5` (CI run `50522973101`). Artifact `luxury-panel-browser-test-evidence` contains the screenshot set and Playwright report.
+- [ ] This is automated-browser evidence plus screenshot review, not production acceptance. Installer clean-server/upgrade/rollback/restart/uninstall and firewall non-destructiveness remain phase 11 gates.
+
 ## Next work
 
-Continue phase 2 only: complete visual polish and responsive/RTL review of the login and dashboard, including verification that API health is not confused with development release maturity. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 2 only: finish any remaining visual polish and review the language-toggle screenshots at both desktop and mobile sizes. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 
