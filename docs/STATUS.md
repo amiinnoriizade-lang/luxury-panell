@@ -49,6 +49,8 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 - [x] Login credential fields expose `aria-invalid` only after an explicit invalid-credentials response; network/server failures remain announced without falsely marking the entered username and password as invalid.
 
+- [x] Both login and dashboard application roots explicitly pin layout direction to LTR, independently of document language; Persian/English changes therefore cannot mirror the shell even if the app is embedded under a differently directed host page.
+
 ## Xray work already present (not yet operational)
 
 - [x] Initial VLESS JSON config-builder groundwork for TLS and REALITY, with validation and unit tests.

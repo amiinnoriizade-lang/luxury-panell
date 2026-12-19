@@ -223,7 +223,7 @@ export default function App() {
   }
 
   if (view === "login") {
-    return <main className="login-shell">
+    return <main className="login-shell" dir="ltr">
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <header className="login-topbar">
@@ -280,7 +280,7 @@ export default function App() {
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
-  return <main className="dashboard-shell">
+  return <main className="dashboard-shell" dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
