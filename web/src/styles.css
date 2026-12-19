@@ -190,3 +190,10 @@ button:disabled{cursor:not-allowed}
   .sidebar{z-index:9}
   .sidebar.open{box-shadow:0 18px 60px #0009}
 }
+
+
+/* Keep the mobile navigation above its dismissible backdrop. */
+@media(max-width:760px){
+  .sidebar{position:relative;z-index:9}
+  .mobile-nav-backdrop{z-index:8}
+}

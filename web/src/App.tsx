@@ -35,6 +35,19 @@ function friendlyError(error: unknown, isFA: boolean, context: "login" | "status
   return isFA ? "ورود انجام نشد. اطلاعات را بررسی و دوباره تلاش کنید." : "Sign-in failed. Check your credentials and try again.";
 }
 
+function formatRole(value: string | undefined, isFA: boolean) {
+  if (!value) return "—";
+  if (!isFA) return value.replaceAll("_", " ");
+  const labels: Record<string, string> = {
+    owner: "مالک سامانه",
+    admin: "مدیر",
+    support: "پشتیبانی",
+    read_only: "فقط مشاهده",
+    reseller: "نماینده فروش",
+  };
+  return labels[value] ?? value.replaceAll("_", " ");
+}
+
 function formatTimestamp(value: string | undefined, isFA: boolean) {
   if (!value) return "—";
   const date = new Date(value);
@@ -269,7 +282,7 @@ export default function App() {
           <button className="language-toggle" type="button" onClick={() => setLanguage(isFA ? "en" : "fa")} aria-label={isFA ? "Switch to English" : "تغییر زبان به فارسی"}>{isFA ? "EN" : "FA"}</button>
           <div className="admin-chip">
             <div className="admin-avatar">{admin?.username.slice(0, 1).toUpperCase() ?? "A"}</div>
-            <div><strong>{admin?.username}</strong><small>{admin?.role}</small></div>
+            <div><strong>{admin?.username}</strong><small>{formatRole(admin?.role, isFA)}</small></div>
           </div>
           <button className="logout-button" type="button" onClick={handleLogout} disabled={busy}>{isFA ? "خروج" : "Sign out"}</button>
         </div>
@@ -309,7 +322,7 @@ export default function App() {
         <article className="stat-card">
           <div className="stat-icon violet">⌘</div>
           <small>{isFA ? "مدیر واردشده" : "SIGNED-IN ADMIN"}</small>
-          <strong>{admin?.role ?? "—"}</strong>
+          <strong>{formatRole(admin?.role, isFA)}</strong>
           <span className="stat-note">{admin?.username ?? ""}</span>
         </article>
       </section>
