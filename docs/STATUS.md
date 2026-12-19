@@ -102,7 +102,7 @@ Development only. No VPN protocol is operational. No public install command or s
 - [x] Persian/English selection is restored across reloads when browser storage is available; storage failures do not block language switching. The document and application layout direction remain fixed to LTR.
 
 ## Logout reliability
-- A successful CSRF-protected logout clears the local session and returns to sign-in.
+- A successful CSRF-protected logout clears the local session and returns to sign-in. The server now checks that session revocation actually succeeds before clearing the cookie, with PostgreSQL failure-injection coverage.
 - If the server confirms the session is already expired or revoked (`authentication_required` / `invalid_session`), the UI also returns to sign-in.
 - If the server rejects an outdated CSRF token, the UI obtains a fresh token and retries logout once; it does not loop indefinitely.
 - If logout fails because of a network, timeout, or server error, the dashboard remains visible and an accessible retry action is shown; the UI does not claim the server session ended.

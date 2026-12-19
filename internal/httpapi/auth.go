@@ -261,7 +261,11 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cookie, _ := r.Cookie(sessionCookieName)
-	_, _ = s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE token_hash=$1", tokenHash(cookie.Value))
+	if _, err := s.db.Exec(r.Context(), "DELETE FROM admin_sessions WHERE token_hash=$1", tokenHash(cookie.Value)); err != nil {
+		s.logger.Error("revoke admin session during logout", "error", err)
+		writeError(w, http.StatusInternalServerError, "logout_failed")
+		return
+	}
 	s.audit(r, p.ID, "admin.session_revoked", "session", "", "success")
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: "", Path: s.cookiePath(), HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	w.WriteHeader(http.StatusNoContent)

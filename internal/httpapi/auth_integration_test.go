@@ -505,6 +505,36 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatalf("revoked Bearer token status=%d", revokedInspect.Code)
 	}
 
+	if _, err = pool.Exec(ctx, `
+		CREATE FUNCTION public.reject_session_delete() RETURNS trigger LANGUAGE plpgsql AS $
+		BEGIN RAISE EXCEPTION 'simulated session-store failure'; END; $;
+		CREATE TRIGGER reject_session_delete BEFORE DELETE ON admin_sessions
+		FOR EACH ROW EXECUTE FUNCTION public.reject_session_delete();
+	`); err != nil {
+		t.Fatal(err)
+	}
+	failedLogout := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	req.AddCookie(cookies[0])
+	req.Header.Set("X-CSRF-Token", refreshed.Token)
+	handler.ServeHTTP(failedLogout, req)
+	if failedLogout.Code != http.StatusInternalServerError {
+		t.Fatalf("failed logout status=%d body=%s", failedLogout.Code, failedLogout.Body.String())
+	}
+	if len(failedLogout.Result().Cookies()) != 0 {
+		t.Fatal("failed logout must not clear the browser session cookie")
+	}
+	stillAuthenticated := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.AddCookie(cookies[0])
+	handler.ServeHTTP(stillAuthenticated, req)
+	if stillAuthenticated.Code != http.StatusOK {
+		t.Fatalf("session should remain valid after failed revocation: status=%d body=%s", stillAuthenticated.Code, stillAuthenticated.Body.String())
+	}
+	if _, err = pool.Exec(ctx, "DROP TRIGGER reject_session_delete ON admin_sessions; DROP FUNCTION public.reject_session_delete()"); err != nil {
+		t.Fatal(err)
+	}
+
 	logout := httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
 	req.AddCookie(cookies[0])
