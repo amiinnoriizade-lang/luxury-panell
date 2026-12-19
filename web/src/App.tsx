@@ -80,6 +80,7 @@ export default function App() {
   const [credentialsRejected, setCredentialsRejected] = useState(false);
   const [sessionNotice, setSessionNotice] = useState("");
   const [statusError, setStatusError] = useState("");
+  const [logoutError, setLogoutError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -217,19 +218,31 @@ export default function App() {
     }
   }
 
+  function finishLogout() {
+    setAdmin(null);
+    setCsrf("");
+    setStatus(null);
+    setStatusError("");
+    setLogoutError("");
+    setPassword("");
+    setView("login");
+    setMobileNavOpen(false);
+  }
+
   async function handleLogout() {
+    if (busy) return;
     setBusy(true);
+    setLogoutError("");
     try {
       await api.logout(csrf);
-    } catch {
-      // The session may already have expired.
+      finishLogout();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "network_error";
+      // Only a confirmed expired session is equivalent to a completed logout.
+      // Otherwise retain the dashboard because the server cookie may still work.
+      if (code === "authentication_required") finishLogout();
+      else setLogoutError(friendlyError(err, isFA));
     } finally {
-      setAdmin(null);
-      setCsrf("");
-      setStatus(null);
-      setStatusError("");
-      setView("login");
-      setMobileNavOpen(false);
       setBusy(false);
     }
   }
@@ -353,6 +366,7 @@ export default function App() {
         <div className="strip-glow" aria-hidden="true">✦</div>
       </div>
 
+      {logoutError && <div className="dashboard-alert logout-alert" role="alert"><span>{logoutError}</span><button type="button" onClick={() => void handleLogout()} disabled={busy}>{busy ? (isFA ? "در حال خروج..." : "Signing out...") : (isFA ? "تلاش دوباره برای خروج" : "Retry sign out")}</button></div>}
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
 
       <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"} aria-busy={refreshing}>

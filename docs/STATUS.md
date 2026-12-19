@@ -29,6 +29,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
 - [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API health from release maturity, and labels capability flags as implemented adapters rather than live tunnel connectivity.
 - [x] Responsive mobile navigation with Escape/backdrop dismissal and correct stacking above the backdrop; keyboard focus indicators, accessible control labels, inline login-error recovery, localized administrator roles and RTL-aware layout adjustments.
+- [x] Logout only clears the local authenticated view after server-confirmed logout or a confirmed expired session; network/server failures retain the dashboard and expose a retry action.
 - [x] Login validation errors are programmatically associated with both credential fields; initial session-check screen exposes its busy state. Dashboard metrics expose refresh activity, and cards receive a restrained visual hierarchy/hover treatment with reduced-motion support.
 - [x] Mobile navigation traps keyboard focus within its open sidebar and cycles focus correctly with Tab/Shift+Tab; protocol readiness totals count only the five explicitly supported protocol adapters, ignoring unknown capability keys. The dashboard metric is explicitly labelled as implemented adapters, not active VPN tunnels.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
@@ -98,6 +99,11 @@ Development only. No VPN protocol is operational. No public install command or s
 
 
 - [x] Persian/English selection is restored across reloads when browser storage is available; storage failures do not block language switching. The document and application layout direction remain fixed to LTR.
+
+## Logout reliability
+- A successful CSRF-protected logout clears the local session and returns to sign-in.
+- If the server confirms the session is already expired, the UI also returns to sign-in.
+- If logout fails because of a network, timeout, or server error, the dashboard remains visible and an accessible retry action is shown; the UI does not claim the server session ended.
 
 ## Session restoration feedback
 - If the initial session check fails because the user is signed out or the session expired, the login screen is shown normally without a false error.
