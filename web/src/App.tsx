@@ -334,7 +334,7 @@ export default function App() {
         </article>
         <article className="stat-card">
           <div className="stat-icon gold">◇</div>
-          <small>{isFA ? "پروتکل‌های فعال" : "ACTIVE PROTOCOLS"}</small>
+          <small>{isFA ? "آداپتورهای پیاده‌سازی‌شده" : "IMPLEMENTED ADAPTERS"}</small>
           <strong>{enabledCount} / {protocolCount}</strong>
           <span className="stat-note">{isFA ? "آداپتورهای تأییدشده" : "Verified adapters only"}</span>
         </article>
