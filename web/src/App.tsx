@@ -182,7 +182,7 @@ export default function App() {
   }
 
   if (view === "checking") {
-    return <main className="loading-screen" aria-live="polite">
+    return <main className="loading-screen" dir={isFA ? "rtl" : "ltr"} aria-live="polite" aria-busy="true">
       <div className="loader-orbit" />
       <span>LUXURY PANEL</span>
       <small>{isFA ? "در حال بررسی نشست امن" : "Checking secure session"}</small>
@@ -216,7 +216,7 @@ export default function App() {
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">◎</span>
-              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => { setUsername(event.target.value); if (error) setError(""); }} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} required />
+              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => { setUsername(event.target.value); if (error) setError(""); }} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
             </div>
 
             <label htmlFor="password">{isFA ? "رمز عبور" : "PASSWORD"}</label>
@@ -226,7 +226,7 @@ export default function App() {
               <button className="show-password" type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? (isFA ? "مخفی کردن رمز عبور" : "Hide password") : (isFA ? "نمایش رمز عبور" : "Show password")}>{showPassword ? (isFA ? "مخفی" : "Hide") : (isFA ? "نمایش" : "Show")}</button>
             </div>
 
-            {error && <div className="error-message" id="login-error" role="alert">{error}</div>}
+            {error && <div className="error-message" id="login-error" role="alert" aria-live="assertive">{error}</div>}
             <button className="primary-button" type="submit" disabled={busy}>
               {busy ? (isFA ? "در حال ورود..." : "Signing in...") : (isFA ? "ورود امن به پنل" : "Sign in securely")}
               <span aria-hidden="true">↗</span>
@@ -300,7 +300,7 @@ export default function App() {
 
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
 
-      <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"}>
+      <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"} aria-busy={refreshing}>
         <article className="stat-card">
           <div className="stat-icon cyan">⌁</div>
           <small>{isFA ? "وضعیت API" : "API STATUS"}</small>

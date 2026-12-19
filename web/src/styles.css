@@ -197,3 +197,29 @@ button:disabled{cursor:not-allowed}
   .sidebar{position:relative;z-index:9}
   .mobile-nav-backdrop{z-index:8}
 }
+
+
+/* Phase-two visual finish: stronger hierarchy, tactile cards and compact-screen clarity. */
+.stat-card,.panel-card{border:1px solid #ffffff14;box-shadow:0 12px 34px #00000024;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.stat-card:hover,.panel-card:hover{transform:translateY(-2px);border-color:#31d9ce55;box-shadow:0 16px 38px #00000035,0 0 22px #20d8c50b}
+.stat-card{position:relative;overflow:hidden}
+.stat-card:after{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(180deg,#24d9ce,#bd69db,#ed6aa7);opacity:.65}
+[dir="rtl"] .stat-card:after{inset:0 0 0 auto}
+.panel-heading{gap:12px;flex-wrap:wrap}
+.status-pill{white-space:nowrap}
+.protocol-row{min-width:0}
+.protocol-row strong{min-width:0;overflow-wrap:anywhere}
+.protocol-state{white-space:nowrap}
+.admin-chip{min-width:0}
+.admin-chip>div:last-child{min-width:0}
+.admin-chip strong,.admin-chip small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.login-card{border:1px solid #ffffff20;box-shadow:0 24px 80px #0008,0 0 45px #a95bd014}
+.field-wrap:focus-within{border-color:#24d9ceaa;box-shadow:0 0 0 3px #24d9ce18,0 8px 24px #0003}
+@media(max-width:760px){
+  .stat-card:hover,.panel-card:hover{transform:none}
+  .protocol-row{gap:8px}
+  .protocol-state{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .stat-card,.panel-card{transition:none}
+}

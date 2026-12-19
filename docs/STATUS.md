@@ -1,6 +1,6 @@
 # Development status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 Repository: amiinnoriizade-lang/luxury-panell
 Owner-approved roadmap: docs/PROJECT-MASTER.md (12 phases; exact order is mandatory).
 
@@ -29,6 +29,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
 - [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API health from release maturity, and labels capability flags as implemented adapters rather than live tunnel connectivity.
 - [x] Responsive mobile navigation with Escape/backdrop dismissal and correct stacking above the backdrop; keyboard focus indicators, accessible control labels, inline login-error recovery, localized administrator roles and RTL-aware layout adjustments.
+- [x] Login validation errors are programmatically associated with both credential fields; initial session-check screen follows the selected RTL/LTR direction and exposes its busy state. Dashboard metrics expose refresh activity, and cards receive a restrained visual hierarchy/hover treatment with reduced-motion support.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.
 - [x] Interactive installer draft covers administrator/domain/SSL/port/WebPath setup, generated master key and one-time API token; preflights port conflicts, avoids replacing existing Certbot assets, and has scoped rollback for app-owned resources and explicitly added UFW rules. Local API token verification is included. It is still untested on a disposable clean server and is not production-ready.
@@ -52,6 +53,8 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [ ] Xray is phase 3 of the owner's approved roadmap, not phase 1. Do not advance it ahead of phases 1 and 2.
 
 ## CI history and current verification
+
+- Run for latest HEAD `9cc83c0f65e769b298492786e3b50ba332884ed8`: success (run 50452657889).
 
 - Run 50028037100 on commit 8c80fb0f7b4815aa77eae4085938220f7ae93ca6: success (final responsive/RTL CSS pass and stable protocol readiness counts; frontend build, installer checks, Go race/PostgreSQL tests, vet and binary build).
 - Run 50027400236 on commit 4a2e4f729323b0703ddef7140afbc910a3f7870c: success (frontend TypeScript/Vite build plus all backend, installer and security checks).
