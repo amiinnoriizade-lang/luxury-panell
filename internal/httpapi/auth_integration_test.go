@@ -506,10 +506,18 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	}
 
 	if _, err = pool.Exec(ctx, `
-		CREATE FUNCTION public.reject_session_delete() RETURNS trigger LANGUAGE plpgsql AS $
-		BEGIN RAISE EXCEPTION 'simulated session-store failure'; END; $;
+		CREATE FUNCTION public.reject_session_delete() RETURNS trigger
+		LANGUAGE plpgsql AS $
+		BEGIN
+			RAISE EXCEPTION 'simulated session-store failure';
+		END;
+		$
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `
 		CREATE TRIGGER reject_session_delete BEFORE DELETE ON admin_sessions
-		FOR EACH ROW EXECUTE FUNCTION public.reject_session_delete();
+		FOR EACH ROW EXECUTE FUNCTION public.reject_session_delete()
 	`); err != nil {
 		t.Fatal(err)
 	}
