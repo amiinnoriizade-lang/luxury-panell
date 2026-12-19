@@ -82,6 +82,7 @@ export default function App() {
   const [sessionNotice, setSessionNotice] = useState("");
   const [statusError, setStatusError] = useState("");
   const [logoutError, setLogoutError] = useState("");
+  const sessionCheckStartedRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -177,11 +178,15 @@ export default function App() {
   }
 
   useEffect(() => {
+    // React StrictMode replays mount effects in development. Session bootstrap
+    // rotates the CSRF verifier, so it must never run twice concurrently.
+    if (sessionCheckStartedRef.current) return;
+    sessionCheckStartedRef.current = true;
     void loadDashboard().catch(err => {
       setView("login");
       const code = err instanceof Error ? err.message : "network_error";
       // A missing/expired session is the normal signed-out state, not an error.
-      if (code !== "authentication_required") setSessionNotice(code);
+      if (code !== "authentication_required" && code !== "invalid_session") setSessionNotice(code);
     });
   }, []);
 
