@@ -82,6 +82,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const primaryNavigationRef = useRef<HTMLElement>(null);
   const loginHeadingRef = useRef<HTMLHeadingElement>(null);
   const dashboardHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -107,7 +108,24 @@ export default function App() {
   useEffect(() => {
     if (!mobileNavOpen) return;
     function handleNavigationKeydown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeMobileNavigation();
+      if (event.key === "Escape") {
+        closeMobileNavigation();
+        return;
+      }
+      if (event.key === "Tab") {
+        const focusable = sidebarRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [];
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !sidebarRef.current?.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !sidebarRef.current?.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     }
     document.addEventListener("keydown", handleNavigationKeydown);
     return () => document.removeEventListener("keydown", handleNavigationKeydown);
@@ -240,15 +258,16 @@ export default function App() {
   }
 
   const capabilities = status?.capabilities ?? {};
-  const enabledCount = Object.entries(capabilities).filter(([key, enabled]) => key !== "multi_node" && enabled).length;
-  const protocolCount = Object.keys(protocolLabels).filter(key => key !== "multi_node").length;
+  const managedProtocolKeys = Object.keys(protocolLabels).filter(key => key !== "multi_node");
+  const enabledCount = managedProtocolKeys.filter(key => capabilities[key] === true).length;
+  const protocolCount = managedProtocolKeys.length;
   const apiReachable = status !== null;
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
   return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
-    <aside className={mobileNavOpen ? "sidebar open" : "sidebar"}>
+    <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
         <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>
         <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
