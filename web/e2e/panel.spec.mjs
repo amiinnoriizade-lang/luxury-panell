@@ -112,6 +112,16 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.setViewportSize({ width: 393, height: 852 });
   await page.screenshot({ path: testInfo.outputPath("login-mobile.png"), fullPage: true });
 
+  await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+  await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fa");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: testInfo.outputPath("login-fa-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.screenshot({ path: testInfo.outputPath("login-fa-mobile.png"), fullPage: true });
+  await page.getByRole("button", { name: "Switch to English" }).click();
+
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ administrator }),
@@ -129,5 +139,13 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: testInfo.outputPath("dashboard-desktop.png"), fullPage: true });
+
+  await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+  await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fa");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.screenshot({ path: testInfo.outputPath("dashboard-fa-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.screenshot({ path: testInfo.outputPath("dashboard-fa-mobile.png"), fullPage: true });
 });
 
