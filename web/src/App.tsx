@@ -330,6 +330,7 @@ export default function App() {
   const managedProtocolKeys = Object.keys(protocolLabels).filter(key => key !== "multi_node");
   const enabledCount = managedProtocolKeys.filter(key => capabilities[key] === true).length;
   const protocolCount = managedProtocolKeys.length;
+  const capabilitiesComplete = managedProtocolKeys.every(key => typeof capabilities[key] === "boolean");
   const apiReachable = status !== null;
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
@@ -405,7 +406,7 @@ export default function App() {
         <article className="stat-card">
           <div className="stat-icon gold">◇</div>
           <small>{isFA ? "آداپتورهای پیاده‌سازی‌شده" : "IMPLEMENTED ADAPTERS"}</small>
-          <strong>{status ? `${enabledCount} / ${protocolCount}` : `— / ${protocolCount}`}</strong>
+          <strong>{status && capabilitiesComplete ? `${enabledCount} / ${protocolCount}` : `— / ${protocolCount}`}</strong>
           <span className="stat-note">{isFA ? "آداپتورهای تأییدشده" : "Verified adapters only"}</span>
         </article>
         <article className="stat-card">
@@ -424,11 +425,13 @@ export default function App() {
           </div>
           <div className="protocol-list">
             {Object.entries(protocolLabels).map(([key, label]) => {
-              const connected = Boolean(capabilities[key]);
+              const capability = capabilities[key];
+              const connected = capability === true;
+              const unknown = !status || typeof capability !== "boolean";
               return <div className="protocol-row" key={key}>
                 <div className="protocol-symbol">{label.slice(0, 1)}</div>
                 <strong>{label}</strong>
-                <span className="protocol-state"><i className={status && connected ? "implemented" : ""} />{!status ? (isFA ? "نامشخص" : "Unknown") : connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
+                <span className="protocol-state"><i className={connected ? "implemented" : ""} />{unknown ? (isFA ? "نامشخص" : "Unknown") : connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
               </div>;
             })}
           </div>
