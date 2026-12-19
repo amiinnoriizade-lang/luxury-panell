@@ -54,7 +54,7 @@ test("login displays a clear invalid-credentials error", async ({ page }) => {
   }));
   await page.goto("/");
   await page.getByLabel("USERNAME").fill("wrong-user");
-  await page.getByLabel("PASSWORD").fill("wrong-password");
+  await page.locator("#password").fill("wrong-password");
   await page.getByRole("button", { name: /Sign in securely/ }).click();
   await expect(page.getByRole("alert")).toContainText("username or password", { ignoreCase: true });
 });
@@ -72,7 +72,7 @@ test("successful login opens the dashboard with honest protocol states", async (
   }));
   await page.goto("/");
   await page.getByLabel("USERNAME").fill("qa-owner");
-  await page.getByLabel("PASSWORD").fill("test-password");
+  await page.locator("#password").fill("test-password");
   await page.getByRole("button", { name: /Sign in securely/ }).click();
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.getByText("Not implemented").first()).toBeVisible();
