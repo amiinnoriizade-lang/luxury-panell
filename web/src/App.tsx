@@ -450,6 +450,16 @@ export default function App() {
         </article>
       </section>
 
+      <section className="protocol-showcase" aria-label={isFA ? "خانواده پروتکل‌ها" : "Protocol ecosystem"}>
+        <div className="showcase-heading"><div><small>{isFA ? "اکوسیستم اتصال" : "CONNECTIVITY ECOSYSTEM"}</small><h2>{isFA ? "پروتکل‌های در نقشه راه" : "Protocol ecosystem"}</h2></div><span>{isFA ? "۵ خانواده پروتکل" : "5 PROTOCOL FAMILIES"}</span></div>
+        <div className="protocol-marquee">
+          {[[ "XR","Xray","xray" ],[ "OV","OpenVPN","openvpn" ],[ "L2","L2TP / IPsec","l2tp_ipsec" ],[ "I2","IKEv2","ikev2" ],[ "WG","WireGuard","wireguard" ]].map(([mark,label,key]) => <div className={"protocol-tile " + key} key={key}>
+            <span className="protocol-tile-mark">{mark}</span><strong>{label}</strong>
+            <small>{capabilities[key] === true ? (isFA ? "آداپتور موجود" : "ADAPTER READY") : (isFA ? "در نقشه راه" : "ROADMAP")}</small>
+          </div>)}
+        </div>
+      </section>
+
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
   </main>;
