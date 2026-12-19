@@ -507,11 +507,10 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 
 	if _, err = pool.Exec(ctx, `
 		CREATE FUNCTION public.reject_session_delete() RETURNS trigger
-		LANGUAGE plpgsql AS $
-		BEGIN
-			RAISE EXCEPTION 'simulated session-store failure';
-		END;
-		$
+		LANGUAGE plpgsql
+		AS 'BEGIN
+			RAISE EXCEPTION ''simulated session-store failure'';
+		END;'
 	`); err != nil {
 		t.Fatal(err)
 	}
