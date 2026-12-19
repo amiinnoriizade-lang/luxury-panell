@@ -123,3 +123,13 @@ Development only. No VPN protocol is operational. No public install command or s
 - The alert includes an in-place retry action; a successful retry restores the dashboard without requiring a full page reload. The action exposes its busy state and can be retried after another failure.
 
 - [x] Final small-text contrast pass: login input placeholders and the dashboard capability honesty note now use the verified readable secondary-text color (`#91899f`) against the dark page background. This is a CSS readability correction only; it does not imply protocol operation or visual browser acceptance.
+
+
+## Visual polish follow-up — 2026-12-19
+
+- [x] Added a colorful rose/turquoise glass treatment to the login and dashboard, with restrained mascot motion and reduced-motion support.
+- [x] Added a dedicated five-protocol ecosystem strip; labels remain roadmap/readiness indicators and do not imply live VPN functionality.
+- [x] Added explicit Persian desktop/mobile screenshot evidence for login and dashboard; browser tests assert Persian document language and unchanged LTR direction.
+- [ ] Review the new Persian screenshots and confirm final visual acceptance before closing phase 2.
+- Latest visual polish commits: `1a705475859fea4942737f81ad4b6ec8726a4422`, `edccd93ef9990754a80f3b9c388c237c1122bbe4`.
+- CI run `50524805462` for `edccd93ef9990754a80f3b9c388c237c1122bbe4`: success (frontend build, Playwright, installer/firewall checks, Go race/PostgreSQL integration tests, static analysis and build).
