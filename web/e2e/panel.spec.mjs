@@ -99,3 +99,35 @@ test("dashboard remains within narrow mobile viewport", async ({ page }) => {
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+test("capture reviewable login and dashboard screenshots at desktop and mobile sizes", async ({ page }, testInfo) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("login-desktop.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.screenshot({ path: testInfo.outputPath("login-mobile.png"), fullPage: true });
+
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ administrator }),
+  }));
+  await page.route("**/api/v1/auth/csrf", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ csrf_token: "test-csrf-token" }),
+  }));
+  await page.route("**/api/v1/status", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(status),
+  }));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("dashboard-mobile.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: testInfo.outputPath("dashboard-desktop.png"), fullPage: true });
+});
+
