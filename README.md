@@ -1,3 +1,10 @@
+> [!CAUTION]
+> **در حال اقدام و بازسازی — لطفاً فعلاً نصب نکنید.** این پروژه در حال بازسازی و تکمیل است؛ تا اعلام انتشار نسخه پایدار، آن را نصب یا روی سرور عملیاتی اجرا نکنید.
+>
+> **UNDER RECONSTRUCTION — PLEASE DO NOT INSTALL.** This project is being rebuilt. Do not install or deploy it on a production server until a stable release is explicitly announced.
+
+---
+
 # LUXURY PANEL
 
 **A modular, multi-node VPN control plane** — Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard, with an extensible architecture.
