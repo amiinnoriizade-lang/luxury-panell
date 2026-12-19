@@ -183,6 +183,19 @@ export default function App() {
     });
   }, []);
 
+  async function retrySession() {
+    setBusy(true);
+    setSessionNotice("");
+    try {
+      await loadDashboard();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "network_error";
+      setSessionNotice(code);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -252,7 +265,7 @@ export default function App() {
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
-          {sessionNotice && <div className="error-message session-notice" role="alert">{friendlyError(new Error(sessionNotice), isFA, "status")}</div>}
+          {sessionNotice && <div className="error-message session-notice" role="alert"><span>{friendlyError(new Error(sessionNotice), isFA, "status")}</span><button type="button" onClick={() => void retrySession()} disabled={busy}>{busy ? (isFA ? "در حال بررسی..." : "Checking...") : (isFA ? "تلاش دوباره" : "Retry")}</button></div>}
           <form id="login-form" onSubmit={handleLogin} aria-busy={busy}>
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">

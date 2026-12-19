@@ -101,4 +101,5 @@ Development only. No VPN protocol is operational. No public install command or s
 
 ## Session restoration feedback
 - If the initial session check fails because the user is signed out or the session expired, the login screen is shown normally without a false error.
-- If session restoration fails for a network, timeout, server, or invalid-response reason, the login screen now displays a localized alert instead of silently appearing as an ordinary signed-out state. The notice follows the selected language.
+- If session restoration fails for a network, timeout, server, or invalid-response reason, the login screen displays a localized alert instead of silently appearing as an ordinary signed-out state.
+- The alert includes an in-place retry action; a successful retry restores the dashboard without requiring a full page reload. The action exposes its busy state and can be retried after another failure.

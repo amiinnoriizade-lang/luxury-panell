@@ -223,3 +223,14 @@ button:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){
   .stat-card,.panel-card{transition:none}
 }
+
+
+/* Allow an interrupted session check to be retried without reloading the page. */
+.session-notice{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.session-notice span{min-width:0}
+.session-notice button{flex:0 0 auto;border:1px solid #ff9bad66;border-radius:8px;background:#ff537c16;color:#ffc0cc;padding:7px 10px;font-size:10px;font-weight:700}
+.session-notice button:disabled{opacity:.55;cursor:wait}
+@media(max-width:480px){
+  .session-notice{align-items:flex-start;flex-direction:column}
+  .session-notice button{align-self:flex-end}
+}
