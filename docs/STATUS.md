@@ -91,3 +91,6 @@ Development only. No VPN protocol is operational. No public install command or s
 ## Language and layout direction
 - Changing Persian/English updates translated text, the document language, and page title only.
 - The application shell, dashboard, charts/graphs, navigation, cards, and controls retain a fixed left-to-right layout in both languages; changing language must not mirror or reposition the interface.
+
+
+- [x] Persian/English selection is restored across reloads when browser storage is available; storage failures do not block language switching. The document and application layout direction remain fixed to LTR.

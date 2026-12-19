@@ -86,7 +86,13 @@ export default function App() {
   const primaryNavigationRef = useRef<HTMLElement>(null);
   const loginHeadingRef = useRef<HTMLHeadingElement>(null);
   const dashboardHeadingRef = useRef<HTMLHeadingElement>(null);
-  const [language, setLanguage] = useState<"en" | "fa">("en");
+  const [language, setLanguage] = useState<"en" | "fa">(() => {
+    try {
+      return window.localStorage.getItem("luxury-panel-language") === "fa" ? "fa" : "en";
+    } catch {
+      return "en";
+    }
+  });
   const isFA = language === "fa";
 
   useEffect(() => {
@@ -99,6 +105,11 @@ export default function App() {
     document.documentElement.lang = language;
     document.documentElement.dir = "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
+    try {
+      window.localStorage.setItem("luxury-panel-language", language);
+    } catch {
+      // Language switching remains available when browser storage is disabled.
+    }
   }, [language, isFA]);
 
   function closeMobileNavigation() {
