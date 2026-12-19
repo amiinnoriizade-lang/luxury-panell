@@ -78,6 +78,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [credentialsRejected, setCredentialsRejected] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState("");
   const [statusError, setStatusError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -174,12 +175,18 @@ export default function App() {
   }
 
   useEffect(() => {
-    void loadDashboard().catch(() => setView("login"));
+    void loadDashboard().catch(err => {
+      setView("login");
+      const code = err instanceof Error ? err.message : "network_error";
+      // A missing/expired session is the normal signed-out state, not an error.
+      if (code !== "authentication_required") setSessionNotice(code);
+    });
   }, []);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setSessionNotice("");
     setCredentialsRejected(false);
     setBusy(true);
     try {
@@ -245,6 +252,7 @@ export default function App() {
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
+          {sessionNotice && <div className="error-message session-notice" role="alert">{friendlyError(new Error(sessionNotice), isFA, "status")}</div>}
           <form id="login-form" onSubmit={handleLogin} aria-busy={busy}>
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">

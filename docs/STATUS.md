@@ -98,3 +98,7 @@ Development only. No VPN protocol is operational. No public install command or s
 
 
 - [x] Persian/English selection is restored across reloads when browser storage is available; storage failures do not block language switching. The document and application layout direction remain fixed to LTR.
+
+## Session restoration feedback
+- If the initial session check fails because the user is signed out or the session expired, the login screen is shown normally without a false error.
+- If session restoration fails for a network, timeout, server, or invalid-response reason, the login screen now displays a localized alert instead of silently appearing as an ordinary signed-out state. The notice follows the selected language.
