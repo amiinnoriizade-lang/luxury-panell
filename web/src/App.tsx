@@ -22,6 +22,7 @@ function friendlyError(error: unknown, isFA: boolean, context: "login" | "status
     login_temporarily_locked: ["به دلیل تلاش‌های ناموفق، ورود موقتاً قفل شده است.", "Login is temporarily locked after repeated failed attempts."],
     authentication_temporarily_unavailable: ["سرویس احراز هویت موقتاً در دسترس نیست.", "Authentication is temporarily unavailable."],
     authentication_required: ["نشست شما منقضی شده است؛ دوباره وارد شوید.", "Your session has expired. Please sign in again."],
+    invalid_session: ["نشست شما دیگر معتبر نیست؛ دوباره وارد شوید.", "Your session is no longer valid. Please sign in again."],
     csrf_validation_failed: ["درخواست امنیتی منقضی شده است؛ صفحه را تازه‌سازی کنید.", "The security token expired. Refresh the page and try again."],
     network_error: ["ارتباط با سرور برقرار نشد. اتصال شبکه را بررسی کنید.", "Could not reach the server. Check your network connection."],
     request_timeout: ["پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.", "The server took too long to respond. Please try again."],
@@ -237,11 +238,24 @@ export default function App() {
       await api.logout(csrf);
       finishLogout();
     } catch (err) {
-      const code = err instanceof Error ? err.message : "network_error";
-      // Only a confirmed expired session is equivalent to a completed logout.
-      // Otherwise retain the dashboard because the server cookie may still work.
-      if (code === "authentication_required") finishLogout();
-      else setLogoutError(friendlyError(err, isFA));
+      let code = err instanceof Error ? err.message : "network_error";
+      if (code === "authentication_required" || code === "invalid_session") {
+        finishLogout();
+      } else if (code === "csrf_validation_failed") {
+        // Refresh the one-time CSRF verifier and retry logout exactly once.
+        try {
+          const refreshed = await api.csrf();
+          setCsrf(refreshed.csrf_token);
+          await api.logout(refreshed.csrf_token);
+          finishLogout();
+        } catch (retryError) {
+          code = retryError instanceof Error ? retryError.message : "network_error";
+          if (code === "authentication_required" || code === "invalid_session") finishLogout();
+          else setLogoutError(friendlyError(retryError, isFA));
+        }
+      } else {
+        setLogoutError(friendlyError(err, isFA));
+      }
     } finally {
       setBusy(false);
     }
