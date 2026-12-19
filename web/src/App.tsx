@@ -405,7 +405,7 @@ export default function App() {
         <article className="stat-card">
           <div className="stat-icon gold">◇</div>
           <small>{isFA ? "آداپتورهای پیاده‌سازی‌شده" : "IMPLEMENTED ADAPTERS"}</small>
-          <strong>{enabledCount} / {protocolCount}</strong>
+          <strong>{status ? `${enabledCount} / ${protocolCount}` : `— / ${protocolCount}`}</strong>
           <span className="stat-note">{isFA ? "آداپتورهای تأییدشده" : "Verified adapters only"}</span>
         </article>
         <article className="stat-card">
@@ -428,7 +428,7 @@ export default function App() {
               return <div className="protocol-row" key={key}>
                 <div className="protocol-symbol">{label.slice(0, 1)}</div>
                 <strong>{label}</strong>
-                <span className="protocol-state"><i className={connected ? "implemented" : ""} />{connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
+                <span className="protocol-state"><i className={status && connected ? "implemented" : ""} />{!status ? (isFA ? "نامشخص" : "Unknown") : connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
               </div>;
             })}
           </div>

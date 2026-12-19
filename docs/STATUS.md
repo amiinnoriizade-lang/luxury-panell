@@ -53,6 +53,8 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 - [x] Both login and dashboard application roots explicitly pin layout direction to LTR, independently of document language; Persian/English changes therefore cannot mirror the shell even if the app is embedded under a differently directed host page.
 
+- [x] Dashboard capability presentation now distinguishes an unavailable status response from a verified `false` capability: when status cannot be fetched, protocol rows show Unknown and the adapter total is unavailable rather than incorrectly reporting zero implemented adapters.
+
 ## Xray work already present (not yet operational)
 
 - [x] Initial VLESS JSON config-builder groundwork for TLS and REALITY, with validation and unit tests.
