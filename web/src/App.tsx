@@ -95,8 +95,9 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
+    // Language changes translate copy only; the control-plane layout remains LTR.
     document.documentElement.lang = language;
-    document.documentElement.dir = isFA ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
   }, [language, isFA]);
 
@@ -200,7 +201,7 @@ export default function App() {
   }
 
   if (view === "checking") {
-    return <main className="loading-screen" dir={isFA ? "rtl" : "ltr"} aria-live="polite" aria-busy="true">
+    return <main className="loading-screen" aria-live="polite" aria-busy="true">
       <div className="loader-orbit" />
       <span>LUXURY PANEL</span>
       <small>{isFA ? "در حال بررسی نشست امن" : "Checking secure session"}</small>
@@ -208,7 +209,7 @@ export default function App() {
   }
 
   if (view === "login") {
-    return <main className="login-shell" dir={isFA ? "rtl" : "ltr"}>
+    return <main className="login-shell">
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <header className="login-topbar">
@@ -265,7 +266,7 @@ export default function App() {
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
-  return <main className="dashboard-shell" dir={isFA ? "rtl" : "ltr"}>
+  return <main className="dashboard-shell">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">

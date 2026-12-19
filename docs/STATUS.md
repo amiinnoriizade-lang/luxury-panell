@@ -29,7 +29,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
 - [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API health from release maturity, and labels capability flags as implemented adapters rather than live tunnel connectivity.
 - [x] Responsive mobile navigation with Escape/backdrop dismissal and correct stacking above the backdrop; keyboard focus indicators, accessible control labels, inline login-error recovery, localized administrator roles and RTL-aware layout adjustments.
-- [x] Login validation errors are programmatically associated with both credential fields; initial session-check screen follows the selected RTL/LTR direction and exposes its busy state. Dashboard metrics expose refresh activity, and cards receive a restrained visual hierarchy/hover treatment with reduced-motion support.
+- [x] Login validation errors are programmatically associated with both credential fields; initial session-check screen exposes its busy state. Dashboard metrics expose refresh activity, and cards receive a restrained visual hierarchy/hover treatment with reduced-motion support.
 - [x] Mobile navigation traps keyboard focus within its open sidebar and cycles focus correctly with Tab/Shift+Tab; protocol readiness totals count only the five explicitly supported protocol adapters, ignoring unknown capability keys. The dashboard metric is explicitly labelled as implemented adapters, not active VPN tunnels.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.
@@ -86,3 +86,8 @@ Continue phase 2 only: complete visual polish and responsive/RTL review of the l
 ## Release status
 
 Development only. No VPN protocol is operational. No public install command or stable release is available.
+
+
+## Language and layout direction
+- Changing Persian/English updates translated text, the document language, and page title only.
+- The application shell, dashboard, charts/graphs, navigation, cards, and controls retain a fixed left-to-right layout in both languages; changing language must not mirror or reposition the interface.
