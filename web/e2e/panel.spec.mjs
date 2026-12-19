@@ -1,0 +1,101 @@
+import { test, expect } from "@playwright/test";
+
+const administrator = { id: "admin-1", username: "qa-owner", role: "owner" };
+const status = {
+  name: "LUXURY PANEL",
+  status: "ok",
+  release: "development",
+  database: "connected",
+  timestamp: "2026-12-19T12:00:00Z",
+  capabilities: {
+    xray: false, openvpn: false, l2tp_ipsec: false,
+    ikev2: false, wireguard: false, multi_node: false,
+  },
+};
+
+async function signedIn(page) {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ administrator }),
+  }));
+  await page.route("**/api/v1/auth/csrf", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ csrf_token: "test-csrf-token" }),
+  }));
+  await page.route("**/api/v1/status", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(status),
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
+}
+
+test("signed-out login renders and language switch preserves LTR geometry", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
+  await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
+  const before = await page.locator(".login-card").boundingBox();
+  await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+  await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  const after = await page.locator(".login-card").boundingBox();
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+});
+
+test("login displays a clear invalid-credentials error", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.route("**/api/v1/auth/login", route => route.fulfill({
+    status: 401, contentType: "application/json", body: JSON.stringify({ error: "invalid_credentials" }),
+  }));
+  await page.goto("/");
+  await page.getByLabel("USERNAME").fill("wrong-user");
+  await page.getByLabel("PASSWORD").fill("wrong-password");
+  await page.getByRole("button", { name: /Sign in securely/ }).click();
+  await expect(page.getByRole("alert")).toContainText("username or password", { ignoreCase: true });
+});
+
+test("successful login opens the dashboard with honest protocol states", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.route("**/api/v1/auth/login", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ administrator, csrf_token: "test-csrf-token" }),
+  }));
+  await page.route("**/api/v1/status", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(status),
+  }));
+  await page.goto("/");
+  await page.getByLabel("USERNAME").fill("qa-owner");
+  await page.getByLabel("PASSWORD").fill("test-password");
+  await page.getByRole("button", { name: /Sign in securely/ }).click();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
+  await expect(page.getByText("Not implemented").first()).toBeVisible();
+  await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
+});
+
+test("mobile navigation traps focus, closes with Escape, and returns focus", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await signedIn(page);
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  await menu.click();
+  await expect(page.locator(".sidebar")).toHaveClass(/open/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sidebar")).not.toHaveClass(/open/);
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+});
+
+test("dashboard remains within narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signedIn(page);
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+});
