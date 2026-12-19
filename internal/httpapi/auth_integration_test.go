@@ -531,7 +531,10 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if stillAuthenticated.Code != http.StatusOK {
 		t.Fatalf("session should remain valid after failed revocation: status=%d body=%s", stillAuthenticated.Code, stillAuthenticated.Body.String())
 	}
-	if _, err = pool.Exec(ctx, "DROP TRIGGER reject_session_delete ON admin_sessions; DROP FUNCTION public.reject_session_delete()"); err != nil {
+	if _, err = pool.Exec(ctx, "DROP TRIGGER reject_session_delete ON admin_sessions"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "DROP FUNCTION public.reject_session_delete()"); err != nil {
 		t.Fatal(err)
 	}
 
