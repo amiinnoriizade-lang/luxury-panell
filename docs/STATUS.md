@@ -47,6 +47,8 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [ ] Protocol adapters, live provisioning, quota accounting and truthful online/offline state.
 - [ ] Master/Node, store, Telegram, payments, reseller portal and full theme system are later roadmap phases.
 
+- [x] Login credential fields expose `aria-invalid` only after an explicit invalid-credentials response; network/server failures remain announced without falsely marking the entered username and password as invalid.
+
 ## Xray work already present (not yet operational)
 
 - [x] Initial VLESS JSON config-builder groundwork for TLS and REALITY, with validation and unit tests.

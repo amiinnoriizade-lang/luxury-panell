@@ -77,6 +77,7 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [credentialsRejected, setCredentialsRejected] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -179,6 +180,7 @@ export default function App() {
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setCredentialsRejected(false);
     setBusy(true);
     try {
       const result = await api.login(username, password);
@@ -188,6 +190,7 @@ export default function App() {
       setPassword("");
       await refreshStatus();
     } catch (err) {
+      setCredentialsRejected(err instanceof Error && err.message === "invalid_credentials");
       setError(friendlyError(err, isFA));
     } finally {
       setBusy(false);
@@ -246,13 +249,13 @@ export default function App() {
             <label htmlFor="username">{isFA ? "نام کاربری" : "USERNAME"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">◎</span>
-              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => { setUsername(event.target.value); if (error) setError(""); }} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
+              <input id="username" dir="ltr" autoCapitalize="none" spellCheck={false} autoComplete="username" value={username} onChange={event => { setUsername(event.target.value); if (error) setError(""); setCredentialsRejected(false); }} placeholder={isFA ? "نام کاربری مدیر" : "Your administrator username"} aria-invalid={credentialsRejected} aria-describedby={error ? "login-error" : undefined} required />
             </div>
 
             <label htmlFor="password">{isFA ? "رمز عبور" : "PASSWORD"}</label>
             <div className="field-wrap">
               <span className="field-icon" aria-hidden="true">⌑</span>
-              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => { setPassword(event.target.value); if (error) setError(""); }} placeholder="••••••••••••" aria-invalid={Boolean(error)} aria-describedby={error ? "login-error" : undefined} required />
+              <input id="password" dir="ltr" type={showPassword ? "text" : "password"} autoCapitalize="none" autoComplete="current-password" value={password} onChange={event => { setPassword(event.target.value); if (error) setError(""); setCredentialsRejected(false); }} placeholder="••••••••••••" aria-invalid={credentialsRejected} aria-describedby={error ? "login-error" : undefined} required />
               <button className="show-password" type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? (isFA ? "مخفی کردن رمز عبور" : "Hide password") : (isFA ? "نمایش رمز عبور" : "Show password")}>{showPassword ? (isFA ? "مخفی" : "Hide") : (isFA ? "نمایش" : "Show")}</button>
             </div>
 
