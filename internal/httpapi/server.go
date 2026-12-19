@@ -111,7 +111,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name": "LUXURY PANEL", "status": "development", "database": dbStatus,
+		"name": "LUXURY PANEL", "status": "ok", "release": "development", "database": dbStatus,
 		"timestamp":    time.Now().UTC().Format(time.RFC3339),
 		"capabilities": map[string]bool{"xray": false, "openvpn": false, "l2tp_ipsec": false, "ikev2": false, "wireguard": false, "multi_node": false},
 	})

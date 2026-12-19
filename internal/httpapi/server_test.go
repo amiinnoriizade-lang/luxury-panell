@@ -35,10 +35,22 @@ func TestStatusDoesNotClaimUnimplementedProtocols(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	var body struct {
+		Status       string          `json:"status"`
+		Release      string          `json:"release"`
+		Database     string          `json:"database"`
 		Capabilities map[string]bool `json:"capabilities"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
+	}
+	if body.Status != "ok" {
+		t.Errorf("API status = %q, want ok", body.Status)
+	}
+	if body.Release != "development" {
+		t.Errorf("release = %q, want development", body.Release)
+	}
+	if body.Database != "not_configured" {
+		t.Errorf("database = %q, want not_configured without a database", body.Database)
 	}
 	for name, enabled := range body.Capabilities {
 		if enabled {

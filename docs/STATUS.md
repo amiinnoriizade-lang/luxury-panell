@@ -27,7 +27,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 - [x] AES-256-GCM encrypted-secret vault with random nonces, resource-bound associated data, versioned ciphertext rows and PostgreSQL integration coverage. Installer generates a 32-byte master key; PostgreSQL never stores that key.
 - [x] React/TypeScript login and dashboard shell embedded into the Go server.
 - [x] Phase 2 login UX improvements: friendly authentication errors, show/hide password control, LTR credential inputs under RTL layout, session restoration and logout flow.
-- [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API reachability from API health, and labels capability flags as implemented adapters rather than live tunnel connectivity.
+- [x] Dashboard reads live API/database/capability status, supports manual refresh, reports status-fetch failures without forcing logout, distinguishes API health from release maturity, and labels capability flags as implemented adapters rather than live tunnel connectivity.
 - [x] Responsive mobile navigation with Escape/backdrop dismissal, keyboard focus indicators, accessible control labels, inline login-error recovery and RTL-aware layout adjustments.
 - [x] Validated configurable WebPath across UI assets, API routing and session-cookie scope.
 - [x] HSTS policy for TLS/Secure-cookie deployments.
@@ -75,7 +75,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 ## Next work
 
-Continue phase 2 only: complete visual polish and responsive/RTL review of the login and dashboard. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 2 only: complete visual polish and responsive/RTL review of the login and dashboard, including verification that API health is not confused with development release maturity. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 

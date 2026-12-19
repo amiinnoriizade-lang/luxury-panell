@@ -1,5 +1,5 @@
 export type Administrator={id:string;username:string;role:string};
-export type PanelStatus={name:string;status:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
+export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
 type LoginResponse={administrator:Administrator;csrf_token:string};
 
 export class ApiError extends Error {
@@ -57,6 +57,7 @@ async function fetchPanelStatus(): Promise<PanelStatus> {
   if (
     typeof candidate.name !== "string" ||
     typeof candidate.status !== "string" ||
+    typeof candidate.release !== "string" ||
     typeof candidate.database !== "string" ||
     typeof candidate.timestamp !== "string" ||
     Number.isNaN(Date.parse(candidate.timestamp)) ||

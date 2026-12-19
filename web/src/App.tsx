@@ -292,7 +292,7 @@ export default function App() {
           <div className="stat-icon cyan">⌁</div>
           <small>{isFA ? "وضعیت API" : "API STATUS"}</small>
           <strong className={apiHealthy ? "status-value good" : "status-value warning"}>{formatServiceState(status?.status, isFA)}</strong>
-          <span className="stat-note">{isFA ? "سرویس مرکزی" : "Control plane"}</span>
+          <span className="stat-note">{formatServiceState(status?.release, isFA)}</span>
         </article>
         <article className="stat-card">
           <div className="stat-icon pink">▤</div>
