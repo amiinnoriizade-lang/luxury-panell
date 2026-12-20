@@ -308,3 +308,47 @@ button:disabled{cursor:not-allowed}
   .honesty-note{line-height:1.75}
   .health-line{line-height:1.5}
 }
+
+
+/* Crystal navigation: opaque faceted surfaces, not neon or translucent glass. */
+.sidebar nav{gap:10px;padding:2px 0}
+.nav-item{
+  position:relative;isolation:isolate;overflow:hidden;min-height:49px;height:auto;
+  padding:0 13px;border:1px solid transparent;border-radius:13px;
+  color:#fff!important;font-size:12px;font-weight:650;letter-spacing:.05px;
+  box-shadow:inset 0 1px 0 #ffffff9c,inset 0 -2px 0 #17203330,0 5px 12px #02081735;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.nav-item::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(132deg,#ffffff55 0%,#ffffff12 26%,transparent 27%,transparent 70%,#07142624 71%,#07142610 100%);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);
+}
+.nav-item::after{
+  content:"";position:absolute;inset:5px 6px auto auto;width:22px;height:7px;
+  border-radius:50%;background:#ffffff55;transform:rotate(-25deg);pointer-events:none;
+}
+.nav-item>span{position:relative;z-index:1;flex:0 0 23px;width:23px;height:23px;display:grid;place-items:center;border-radius:7px;background:#ffffff35;color:#fff!important;font-size:15px}
+.nav-item i{position:relative;z-index:1;margin-inline-start:auto;padding:4px 6px;border-radius:6px;background:#08152625;color:#fff!important;font-size:8px;letter-spacing:.35px}
+.nav-item.nav-tone-rose{background:linear-gradient(128deg,#e77eae 0%,#c95f9a 48%,#934b83 100%);border-color:#ffd1e7}
+.nav-item.nav-tone-cyan{background:linear-gradient(128deg,#65c9d1 0%,#319eae 52%,#267d9b 100%);border-color:#b9f4f3}
+.nav-item.nav-tone-violet{background:linear-gradient(128deg,#b39be9 0%,#8870c9 52%,#6554a5 100%);border-color:#e0d4ff}
+.nav-item.nav-tone-amber{background:linear-gradient(128deg,#e9bd73 0%,#ca934c 52%,#a56e3b 100%);border-color:#ffe4ad}
+.nav-item.nav-tone-mint{background:linear-gradient(128deg,#83cba8 0%,#4eaa91 52%,#327e7b 100%);border-color:#d0f7df}
+.nav-item.active{outline:2px solid #fff;outline-offset:2px;box-shadow:inset 0 1px 0 #ffffffb8,inset 0 -2px 0 #17203330,0 7px 16px #02081745}
+.nav-item.disabled{opacity:1;cursor:not-allowed;filter:saturate(.88)}
+.nav-item:not(:disabled):hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 #ffffffb8,0 9px 18px #02081750}
+.nav-item:disabled:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.sidebar{background:#101827;border-inline-end:1px solid #34445a}
+.nav-caption{color:#d1d9e8;font-weight:800;letter-spacing:1.2px}
+
+/* Original vector Cyberlink character: sharp at every DPI with no image download. */
+.mascot-image{display:none!important}
+.mascot-illustration{position:relative;z-index:1;width:min(100%,285px);height:auto;max-height:405px;overflow:visible;filter:drop-shadow(0 16px 14px #06101d45);animation:cyberlink-hover 6s ease-in-out infinite}
+@keyframes cyberlink-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.login-card{backdrop-filter:none!important}
+.ambient{filter:none!important;opacity:.22}
+.mobile-nav-backdrop{backdrop-filter:none!important;background:#050914c9}
+@media(max-width:760px){.mascot-illustration{width:178px;max-height:205px}}
+@media(max-width:480px){.mascot-illustration{width:148px;max-height:165px}}
+@media(prefers-reduced-motion:reduce){.mascot-illustration{animation:none}}
