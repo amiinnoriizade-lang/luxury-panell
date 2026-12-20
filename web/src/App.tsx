@@ -356,14 +356,17 @@ export default function App() {
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
-  return <main className="dashboard-shell" dir="ltr">
+  const unavailable = isFA ? "داده هنوز دریافت نشده" : "Awaiting live telemetry";
+  const stateLabel = apiHealthy ? (isFA ? "عملیاتی" : "Operational") : apiReachable ? (isFA ? "نیازمند بررسی" : "Needs attention") : (isFA ? "بدون اتصال" : "Offline");
+
+  return <main className="dashboard-shell pro-dashboard" dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
-        <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY</strong><small>PANEL</small></div></div>
+        <div className="brand-lockup"><div className="brand-mark">A<span>✦</span></div><div><strong>AMIN PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
-      <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
+      <div className="nav-caption">{isFA ? "فضای مدیریت" : "WORKSPACE"}</div>
       <nav ref={primaryNavigationRef} id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
         <button className="nav-item nav-tone-rose active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item nav-tone-cyan disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
@@ -371,6 +374,12 @@ export default function App() {
         <button className="nav-item nav-tone-amber disabled" type="button" disabled><span aria-hidden="true">⇄</span>Inbounds / Outbounds<i>PHASE 3</i></button>
         <button className="nav-item nav-tone-mint disabled" type="button" disabled><span aria-hidden="true">◇</span>{isFA ? "اشتراک‌ها" : "Subscriptions"}<i>PLANNED</i></button>
       </nav>
+      <div className="sidebar-section-label">{isFA ? "مدیریت سامانه" : "CONTROL PLANE"}</div>
+      <div className="sidebar-shortcuts">
+        <div><span className="shortcut-dot pink-dot"/> {isFA ? "پروتکل‌ها" : "Protocols"}</div>
+        <div><span className="shortcut-dot aqua-dot"/> {isFA ? "امنیت و دسترسی" : "Security & Access"}</div>
+        <div><span className="shortcut-dot violet-dot"/> {isFA ? "گزارش‌ها" : "Analytics"}</div>
+      </div>
       <div className="sidebar-bottom">
         <div className="secure-indicator"><span />{isFA ? "محیط امن مدیریت" : "Secure workspace"}</div>
         <small>BUILD 0.1 · DEVELOPMENT</small>
@@ -378,97 +387,99 @@ export default function App() {
     </aside>
 
     <a className="skip-link" href="#dashboard-content">{isFA ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
-    <section className="dashboard-main" id="dashboard-content" tabIndex={-1}>
-      <header className="dashboard-header">
-        <div>
-          <div className="eyebrow"><span />{isFA ? "نمای کلی سیستم" : "SYSTEM OVERVIEW"}</div>
-          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
+    <section className="dashboard-main pro-dashboard-main" id="dashboard-content" tabIndex={-1}>
+      <header className="pro-topbar">
+        <div className="topbar-title">
+          <div className="eyebrow"><span />{isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER"}</div>
+          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Dashboard Overview"}</h1>
+          <p>{isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance"}</p>
         </div>
         <div className="header-actions">
+          <div className={apiHealthy && databaseHealthy ? "live-status live-ok" : "live-status live-warn"}><i />{stateLabel}</div>
           <button className="refresh-button" type="button" onClick={() => void refreshStatus()} disabled={refreshing} aria-label={isFA ? "به‌روزرسانی وضعیت" : "Refresh system status"}>
             <span className={refreshing ? "refresh-symbol spinning" : "refresh-symbol"} aria-hidden="true">↻</span>
             <span>{refreshing ? (isFA ? "در حال بررسی" : "Refreshing") : (isFA ? "به‌روزرسانی" : "Refresh")}</span>
           </button>
           <button className="language-toggle" type="button" onClick={() => setLanguage(isFA ? "en" : "fa")} aria-label={isFA ? "Switch to English" : "تغییر زبان به فارسی"}>{isFA ? "EN" : "FA"}</button>
-          <div className="admin-chip">
-            <div className="admin-avatar">{admin?.username.slice(0, 1).toUpperCase() ?? "A"}</div>
-            <div><strong>{admin?.username}</strong><small>{formatRole(admin?.role, isFA)}</small></div>
-          </div>
+          <div className="admin-chip"><div className="admin-avatar">{admin?.username.slice(0, 1).toUpperCase() ?? "A"}</div><div><strong>{admin?.username}</strong><small>{formatRole(admin?.role, isFA)}</small></div></div>
           <button className="logout-button" type="button" onClick={handleLogout} disabled={busy}>{isFA ? "خروج" : "Sign out"}</button>
         </div>
       </header>
 
-      <div className="welcome-strip">
-        <div>
-          <strong>{isFA ? "خوش آمدی، " + (admin?.username ?? "") : "Welcome, " + (admin?.username ?? "Admin")}</strong>
-          <p>{apiReachable
-            ? (isFA ? "ارتباط با API برقرار است؛ سلامت سرویس‌ها جداگانه و بر اساس پاسخ واقعی سرور نمایش داده می‌شود." : "The API is reachable. Individual service health is shown separately from the live server response.")
-            : (isFA ? "ارتباط با API برقرار نیست؛ تا دریافت پاسخ معتبر، سلامت سرویس‌ها تأیید نمی‌شود." : "The API is unreachable. Service health cannot be confirmed until a valid response is received.")}</p>
-        </div>
-        <div className="strip-glow" aria-hidden="true">✦</div>
-      </div>
-
       {logoutError && <div className="dashboard-alert logout-alert" role="alert"><span>{logoutError}</span><button type="button" onClick={() => void handleLogout()} disabled={busy}>{busy ? (isFA ? "در حال خروج..." : "Signing out...") : (isFA ? "تلاش دوباره برای خروج" : "Retry sign out")}</button></div>}
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
 
-      <section className="stat-grid" aria-label={isFA ? "آمار سامانه" : "System metrics"} aria-busy={refreshing}>
-        <article className="stat-card">
-          <div className="stat-icon cyan">⌁</div>
-          <small>{isFA ? "وضعیت API" : "API STATUS"}</small>
-          <strong className={apiHealthy ? "status-value good" : "status-value warning"}>{formatServiceState(status?.status, isFA)}</strong>
-          <span className="stat-note">{formatServiceState(status?.release, isFA)}</span>
+      <section className="server-hero">
+        <div className="server-hero-copy">
+          <div className="hero-kicker">{isFA ? "نمای کلی سرور اصلی" : "PRIMARY SERVER OVERVIEW"} <span className="hero-live"><i/>{apiReachable ? (isFA ? "API متصل" : "API CONNECTED") : (isFA ? "API قطع" : "API OFFLINE")}</span></div>
+          <h2>{isFA ? "زیرساخت شما، یک نگاه" : "Your infrastructure. One view."}</h2>
+          <p>{isFA ? "وضعیت واقعی سرور پس از اتصال عامل مانیتورینگ در این بخش نمایش داده می‌شود." : "Live host metrics will appear here when the server telemetry agent is connected."}</p>
+          <div className="server-meta-grid">
+            <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>—</strong><em>{isFA ? "در انتظار داده واقعی" : "Awaiting verified data"}</em></div>
+            <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل" : "OPERATING SYSTEM"}</small><strong>—</strong><em>{isFA ? "شناسایی نشده" : "Not detected"}</em></div>
+            <div><span className="meta-icon">◉</span><small>{isFA ? "آدرس عمومی" : "PUBLIC ADDRESS"}</small><strong>—</strong><em>{isFA ? "دریافت نشده" : "Not available"}</em></div>
+          </div>
+        </div>
+        <div className="world-visual" aria-label={isFA ? "نقشه تزئینی جهان؛ موقعیت سرور هنوز تأیید نشده" : "Decorative world map; server location is not yet verified"}>
+          <div className="world-grid-lines"/>
+          <svg viewBox="0 0 640 330" role="img" aria-hidden="true" className="world-map-svg">
+            <defs><linearGradient id="landGlow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#28d9d0" stopOpacity=".72"/><stop offset="1" stopColor="#9b62f5" stopOpacity=".55"/></linearGradient><radialGradient id="mapHalo"><stop stopColor="#29d9d0" stopOpacity=".23"/><stop offset="1" stopColor="#29d9d0" stopOpacity="0"/></radialGradient></defs>
+            <ellipse cx="320" cy="165" rx="270" ry="140" fill="url(#mapHalo)"/>
+            <g fill="url(#landGlow)" stroke="#77e9e3" strokeOpacity=".35" strokeWidth="1.2">
+              <path d="m75 83 27-21 36 7 15 20 35 5 15 19-17 16-9 25-28 9-12 30-22 8-17-20-26-7-10-25-28-14 3-27-15-16Z"/>
+              <path d="m186 202 20 12 13 27-8 26-15 17-8 34-17-15-3-31-16-26 5-24Z"/>
+              <path d="m281 82 22-18 40 4 22-12 35 12 10 23 31 8 19 24-12 19-28 3-13 22-29 1-15-20-24-5-13-24-31-8-17-19Z"/>
+              <path d="m337 178 23-10 34 8 20 28-7 32-19 31-18 37-19-7-11-34-18-26-1-30Z"/>
+              <path d="m445 91 37-18 40 9 23 20-9 18-34 2-23 17-27-8-19-18Z"/>
+              <path d="m520 216 27-12 30 14-8 24-29 11-22-15Z"/>
+            </g>
+            <g fill="none" stroke="#38ded4" strokeOpacity=".32" strokeDasharray="3 7"><ellipse cx="320" cy="165" rx="245" ry="112"/><ellipse cx="320" cy="165" rx="170" ry="112"/><path d="M75 165h490M320 45v240"/></g>
+            <circle cx="372" cy="122" r="52" fill="url(#mapHalo)"/><circle cx="372" cy="122" r="7" fill="#ff75bd"/><circle cx="372" cy="122" r="16" fill="none" stroke="#ff75bd" strokeOpacity=".8"><animate attributeName="r" values="10;27;10" dur="3s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;.9" dur="3s" repeatCount="indefinite"/></circle>
+          </svg>
+          <div className="map-legend"><span/><small>{isFA ? "نمای گرافیکی جهان · بدون موقعیت جعلی" : "World visualization · no assumed location"}</small></div>
+        </div>
+      </section>
+
+      <section className="overview-stats" aria-label={isFA ? "آمار کاربران" : "Account overview"}>
+        <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card node-card"><div className="overview-card-top"><span className="overview-icon">⌘</span><span className="overview-trend">{isFA ? "زیرساخت" : "INFRASTRUCTURE"}</span></div><small>{isFA ? "نودهای متصل" : "CONNECTED NODES"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+      </section>
+
+      <section className="dashboard-lower-grid">
+        <article className="pro-panel resource-panel">
+          <div className="pro-panel-heading"><div><small>{isFA ? "مانیتورینگ لحظه‌ای" : "LIVE MONITORING"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{isFA ? "داده واقعی" : "LIVE DATA"}</span></div>
+          <div className="resource-grid">
+            <div className="resource-meter cpu-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>CPU</strong><small>{unavailable}</small></div>
+            <div className="resource-meter ram-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>RAM</strong><small>{unavailable}</small></div>
+            <div className="resource-meter disk-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>{isFA ? "حافظه" : "STORAGE"}</strong><small>{unavailable}</small></div>
+          </div>
+          <div className="network-chart">
+            <div className="chart-caption"><strong>{isFA ? "ترافیک شبکه" : "NETWORK TRAFFIC"}</strong><span>{isFA ? "پس از اتصال مانیتورینگ" : "Awaiting telemetry"}</span></div>
+            <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#35d8d0" stopOpacity=".28"/><stop offset="1" stopColor="#35d8d0" stopOpacity="0"/></linearGradient></defs><path d="M0 80H600M0 50H600M0 20H600" stroke="currentColor" strokeOpacity=".1" strokeDasharray="4 7"/><path d="M0 82H600V100H0Z" fill="url(#chartFill)" opacity=".2"/></svg>
+          </div>
         </article>
-        <article className="stat-card">
-          <div className="stat-icon pink">▤</div>
-          <small>{isFA ? "پایگاه داده" : "DATABASE"}</small>
-          <strong className={databaseHealthy ? "status-value good" : "status-value warning"}>{formatServiceState(status?.database, isFA)}</strong>
-          <span className="stat-note">{isFA ? "اتصال PostgreSQL" : "PostgreSQL connection"}</span>
-        </article>
-        <article className="stat-card">
-          <div className="stat-icon gold">◇</div>
-          <small>{isFA ? "آداپتورهای پیاده‌سازی‌شده" : "IMPLEMENTED ADAPTERS"}</small>
-          <strong>{status && capabilitiesComplete ? `${enabledCount} / ${protocolCount}` : `— / ${protocolCount}`}</strong>
-          <span className="stat-note">{isFA ? "آداپتورهای تأییدشده" : "Verified adapters only"}</span>
-        </article>
-        <article className="stat-card">
-          <div className="stat-icon violet">⌘</div>
-          <small>{isFA ? "مدیر واردشده" : "SIGNED-IN ADMIN"}</small>
-          <strong>{formatRole(admin?.role, isFA)}</strong>
-          <span className="stat-note">{admin?.username ?? ""}</span>
+
+        <article className="pro-panel service-panel">
+          <div className="pro-panel-heading"><div><small>{isFA ? "لایه سرویس" : "SERVICE LAYER"}</small><h2>{isFA ? "وضعیت پروتکل‌ها" : "Protocol Status"}</h2></div><span className="panel-tag">{enabledCount}/{protocolCount}</span></div>
+          <div className="pro-protocol-list">
+            {Object.entries(protocolLabels).filter(([key]) => key !== "multi_node").map(([key,label]) => {
+              const capability=capabilities[key];
+              const known=typeof capability==="boolean" && Boolean(status);
+              return <div className="pro-protocol-row" key={key}><span className={"protocol-logo logo-"+key}>{label==="L2TP / IPsec"?"L2":label.slice(0,2).toUpperCase()}</span><div><strong>{label}</strong><small>{known ? (capability ? (isFA?"آداپتور پیاده‌سازی شده":"Adapter implemented") : (isFA?"هنوز پیاده‌سازی نشده":"Not implemented")) : (isFA?"وضعیت نامشخص":"Status unknown")}</small></div><i className={known && capability ? "protocol-indicator ready" : "protocol-indicator"} /></div>;
+            })}
+          </div>
+          <p className="honesty-note">{isFA ? "وضعیت پروتکل‌ها فقط بر اساس قابلیت‌های تأییدشده سرور نمایش داده می‌شود؛ این وضعیت به معنی اتصال VPN فعال نیست." : "Protocol readiness reflects verified server capabilities, not active VPN client sessions."}</p>
         </article>
       </section>
 
-      <section className="content-grid">
-        <article className="panel-card protocol-panel" aria-live="polite" aria-busy={refreshing}>
-          <div className="panel-heading">
-            <div><small>{isFA ? "وضعیت سرویس‌ها" : "SERVICE LAYER"}</small><h2>{isFA ? "پروتکل‌ها و نودها" : "Protocols & Nodes"}</h2></div>
-            <span className="status-pill pending">{isFA ? "در حال توسعه" : "IN DEVELOPMENT"}</span>
-          </div>
-          <div className="protocol-list">
-            {Object.entries(protocolLabels).map(([key, label]) => {
-              const capability = capabilities[key];
-              const connected = capability === true;
-              const unknown = !status || typeof capability !== "boolean";
-              return <div className="protocol-row" key={key}>
-                <div className="protocol-symbol">{label.slice(0, 1)}</div>
-                <strong>{label}</strong>
-                <span className="protocol-state"><i className={connected ? "implemented" : ""} />{unknown ? (isFA ? "نامشخص" : "Unknown") : connected ? (isFA ? "پیاده‌سازی شده" : "Implemented") : (isFA ? "پیاده‌سازی نشده" : "Not implemented")}</span>
-              </div>;
-            })}
-          </div>
-          <p className="honesty-note">{isFA ? "هیچ پروتکلی تا زمان پیاده‌سازی آداپتور واقعی و تست یکپارچه فعال اعلام نمی‌شود." : "No protocol is marked active until its real adapter is implemented and integration-tested."}</p>
-        </article>
-
-        <article className="panel-card system-panel">
-          <div className="panel-heading">
-            <div><small>{isFA ? "زیرساخت" : "INFRASTRUCTURE"}</small><h2>{isFA ? "سلامت پنل" : "Control Plane Health"}</h2></div>
-            <span className={apiHealthy && databaseHealthy ? "health-dot" : "health-dot warn"} role="img" aria-label={apiHealthy && databaseHealthy ? (isFA ? "همه سرویس‌های پایه سالم هستند" : "Core services healthy") : (isFA ? "سلامت کامل تأیید نشده است" : "Full health is not confirmed")} />
-          </div>
-          <div className="health-visual"><div className="health-orbit"><div className="health-core">LP</div></div></div>
-          <div className="health-line"><span>{isFA ? "آخرین بررسی" : "Last status check"}</span><time dateTime={status?.timestamp}>{formatTimestamp(status?.timestamp, isFA)}</time></div>
-          <div className="health-line"><span>{isFA ? "احراز هویت" : "Authentication"}</span><strong className="good-text">Argon2id · Session</strong></div>
-          <div className="health-line"><span>{isFA ? "امنیت API" : "API security"}</span><strong className="good-text">CSRF · Hashed tokens</strong></div>
-        </article>
+      <section className="pro-panel health-strip">
+        <div className="health-title"><span className="health-orb">✦</span><div><small>{isFA ? "امنیت و سلامت" : "SECURITY & HEALTH"}</small><h2>{isFA ? "وضعیت هسته مدیریتی" : "Control Plane Health"}</h2></div></div>
+        <div className="health-fact"><small>{isFA ? "API" : "API SERVICE"}</small><strong className={apiHealthy?"fact-good":"fact-warn"}>{formatServiceState(status?.status,isFA)}</strong></div>
+        <div className="health-fact"><small>{isFA ? "پایگاه داده" : "DATABASE"}</small><strong className={databaseHealthy?"fact-good":"fact-warn"}>{formatServiceState(status?.database,isFA)}</strong></div>
+        <div className="health-fact"><small>{isFA ? "آخرین بررسی" : "LAST CHECK"}</small><strong>{formatTimestamp(status?.timestamp,isFA)}</strong></div>
+        <div className="health-fact"><small>{isFA ? "احراز هویت" : "AUTHENTICATION"}</small><strong>Argon2id · CSRF</strong></div>
       </section>
 
       <section className="protocol-showcase" aria-label={isFA ? "خانواده پروتکل‌ها" : "Protocol ecosystem"}>
@@ -481,7 +492,7 @@ export default function App() {
         </div>
       </section>
 
-      <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
+      <footer className="dashboard-footer">AMIN PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
   </main>;
 }
