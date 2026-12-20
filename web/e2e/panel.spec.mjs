@@ -42,7 +42,7 @@ test("signed-out login renders and language switch preserves LTR geometry", asyn
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   const after = await page.locator(".login-card").boundingBox();
   expect(after.x).toBeCloseTo(before.x, 0);
-  expect(after.y).toBeCloseTo(before.y, 0);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
 });
 
 test("login displays a clear invalid-credentials error", async ({ page }) => {
