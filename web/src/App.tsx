@@ -290,7 +290,28 @@ export default function App() {
         <div className="login-art" aria-hidden="true">
           <div className="art-ring ring-a" />
           <div className="art-ring ring-b" />
-          <img className="mascot-image" src={import.meta.env.BASE_URL + "abbas-mascot.webp"} alt="" />
+          <svg className="mascot-illustration" viewBox="0 0 320 390" role="img" aria-label={isFA ? "شخصیت سایبرلینک" : "Cyberlink character"} xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="cyberShell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ff8bc8"/><stop offset=".48" stopColor="#a96be8"/><stop offset="1" stopColor="#35d8d0"/></linearGradient>
+              <linearGradient id="cyberFace" x1="0" y1="0" x2="0.9" y2="1"><stop stopColor="#29364d"/><stop offset="1" stopColor="#111c30"/></linearGradient>
+              <linearGradient id="cyberSuit" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f36bb5"/><stop offset=".52" stopColor="#6559b9"/><stop offset="1" stopColor="#21bdbb"/></linearGradient>
+              <linearGradient id="cyberVisor" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ffc2e4"/><stop offset=".5" stopColor="#7cebe5"/><stop offset="1" stopColor="#9b8cff"/></linearGradient>
+            </defs>
+            <ellipse cx="160" cy="365" rx="105" ry="15" fill="#06101d" opacity=".28"/>
+            <path d="M75 354c4-62 28-103 85-112 57 9 81 50 85 112-47 27-123 27-170 0Z" fill="url(#cyberSuit)" stroke="#f8b8e4" strokeWidth="3"/>
+            <path d="m122 251 38 35 38-35 22 22-24 78h-72l-24-78 22-22Z" fill="#17283c" stroke="#77e9e2" strokeWidth="3"/>
+            <path d="m160 284 15 31-15 28-15-28 15-31Z" fill="url(#cyberShell)"/>
+            <path d="M95 133c0-64 28-102 65-102s65 38 65 102v36c0 52-29 86-65 86s-65-34-65-86v-36Z" fill="url(#cyberShell)" stroke="#ffd0ed" strokeWidth="4"/>
+            <path d="M112 123c0-43 19-69 48-69s48 26 48 69v49c0 38-21 62-48 62s-48-24-48-62v-49Z" fill="url(#cyberFace)" stroke="#5fe4df" strokeWidth="3"/>
+            <path d="M108 139c16-18 33-27 52-27s36 9 52 27l-8 36c-15 13-29 19-44 19s-29-6-44-19l-8-36Z" fill="#101d32" stroke="url(#cyberVisor)" strokeWidth="4"/>
+            <path d="m124 151 25-8-7 16-18 5m72-13-25-8 7 16 18 5" fill="none" stroke="#8ff8ee" strokeWidth="7" strokeLinecap="round"/>
+            <path d="M145 202h30" stroke="#ff9bcf" strokeWidth="4" strokeLinecap="round"/>
+            <path d="M85 131 58 154l19 15m158-38 27 23-19 15" fill="none" stroke="#75e8e2" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="m125 79 35-31 35 31" fill="none" stroke="#fff0fa" strokeWidth="5" strokeLinecap="round" opacity=".9"/>
+            <circle cx="160" cy="28" r="9" fill="#ffb5df" stroke="#fff" strokeWidth="3"/>
+            <path d="M82 314h-25m181 0h-25" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".7"/>
+            <path d="m95 340 22-9m108 9-22-9" stroke="#bafbf2" strokeWidth="4" strokeLinecap="round"/>
+          </svg>
           <div className="art-caption"><i />{isFA ? "مرکز کنترل هوشمند" : "INTELLIGENT CONTROL CENTER"}</div>
         </div>
 
@@ -344,11 +365,11 @@ export default function App() {
       </div>
       <div className="nav-caption">{isFA ? "مدیریت اصلی" : "WORKSPACE"}</div>
       <nav ref={primaryNavigationRef} id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
-        <button className="nav-item active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
-        <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
-        <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
-        <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">⇄</span>Inbounds / Outbounds<i>PHASE 3</i></button>
-        <button className="nav-item disabled" type="button" disabled><span aria-hidden="true">◇</span>{isFA ? "اشتراک‌ها" : "Subscriptions"}<i>PLANNED</i></button>
+        <button className="nav-item nav-tone-rose active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
+        <button className="nav-item nav-tone-cyan disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
+        <button className="nav-item nav-tone-violet disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
+        <button className="nav-item nav-tone-amber disabled" type="button" disabled><span aria-hidden="true">⇄</span>Inbounds / Outbounds<i>PHASE 3</i></button>
+        <button className="nav-item nav-tone-mint disabled" type="button" disabled><span aria-hidden="true">◇</span>{isFA ? "اشتراک‌ها" : "Subscriptions"}<i>PLANNED</i></button>
       </nav>
       <div className="sidebar-bottom">
         <div className="secure-indicator"><span />{isFA ? "محیط امن مدیریت" : "Secure workspace"}</div>
