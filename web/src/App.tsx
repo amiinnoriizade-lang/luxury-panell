@@ -351,7 +351,6 @@ export default function App() {
   const managedProtocolKeys = Object.keys(protocolLabels).filter(key => key !== "multi_node");
   const enabledCount = managedProtocolKeys.filter(key => capabilities[key] === true).length;
   const protocolCount = managedProtocolKeys.length;
-  const capabilitiesComplete = managedProtocolKeys.every(key => typeof capabilities[key] === "boolean");
   const apiReachable = status !== null;
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
