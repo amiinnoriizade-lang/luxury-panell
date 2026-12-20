@@ -142,3 +142,13 @@ Development only. No VPN protocol is operational. No public install command or s
 - [x] CI run `50596287618` passed on commit `8e4510385a51dc0b722c82e7cd31e71ccf89637e`, including browser E2E, frontend build, installer/firewall checks, Go formatting, PostgreSQL integration tests, static analysis and binary build.
 - [ ] The newest caption-size adjustment is pending its own CI run; do not mark it verified until that run completes successfully.
 - [ ] Dashboard host telemetry (CPU, memory, disk, network and server location) still needs a real authenticated backend data source and integration tests. Do not populate those fields with fabricated values.
+
+
+## User-directed visual and footprint pass — 2026-12-20
+
+- [x] Sidebar navigation now uses five distinct, opaque faceted/crystal color surfaces (rose, cyan, violet, amber and mint); labels remain high-contrast and planned entries are no longer faded out.
+- [x] Replaced the low-resolution external mascot image element with an original inline SVG Cyberlink character. It scales cleanly at all viewport densities and adds no image request or runtime package.
+- [x] Removed backdrop blur from the login card and mobile navigation backdrop; ambient effects use gradients without blur filters. No charting, icon, animation or image library was added.
+- [x] Added browser assertions for all five crystal navigation variants, full-opacity readable navigation, absence of backdrop blur, and the vector login character.
+- [ ] The web UI is intentionally dependency-light, but whole-server low-resource compatibility is not yet proven. The current installer still provisions local PostgreSQL, Nginx, Node.js and build tooling; minimum RAM/CPU/disk targets and clean-server measurements must be established before claiming broad server compatibility. Do not describe the installer as lightweight or universally installable yet.
+- [ ] Desktop/mobile screenshots and the latest CI run for this visual pass are pending review. Keep phase 2 open.
