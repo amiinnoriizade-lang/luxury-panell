@@ -133,3 +133,12 @@ Development only. No VPN protocol is operational. No public install command or s
 - [ ] Review the new Persian screenshots and confirm final visual acceptance before closing phase 2.
 - Latest visual polish commits: `1a705475859fea4942737f81ad4b6ec8726a4422`, `edccd93ef9990754a80f3b9c388c237c1122bbe4`.
 - CI run `50524805462` for `edccd93ef9990754a80f3b9c388c237c1122bbe4`: success (frontend build, Playwright, installer/firewall checks, Go race/PostgreSQL integration tests, static analysis and build).
+
+
+## Visual review follow-up — 2026-12-20
+
+- [x] Reviewed the Persian login and dashboard Playwright screenshots from CI artifact `luxury-panel-browser-test-evidence` at desktop and mobile dimensions. The reviewed captures show no blocking clipping, overlap, or horizontal overflow.
+- [x] Increased secondary dashboard caption and status text sizing for improved mobile readability. This is a presentation-only change; it does not add simulated host metrics or claim live VPN activity.
+- [x] CI run `50596287618` passed on commit `8e4510385a51dc0b722c82e7cd31e71ccf89637e`, including browser E2E, frontend build, installer/firewall checks, Go formatting, PostgreSQL integration tests, static analysis and binary build.
+- [ ] The newest caption-size adjustment is pending its own CI run; do not mark it verified until that run completes successfully.
+- [ ] Dashboard host telemetry (CPU, memory, disk, network and server location) still needs a real authenticated backend data source and integration tests. Do not populate those fields with fabricated values.
