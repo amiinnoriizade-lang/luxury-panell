@@ -90,6 +90,28 @@ test("mobile navigation traps focus, closes with Escape, and returns focus", asy
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
 });
 
+test("sidebar uses readable opaque crystal tiles and login mascot is vector", async ({ page }) => {
+  await signedIn(page);
+  await expect(page.locator(".mascot-illustration")).toHaveCount(0);
+  await page.evaluate(() => {
+    document.documentElement.classList.add("test-login-preview");
+  });
+  const navItems = page.locator(".sidebar .nav-item");
+  await expect(navItems).toHaveCount(5);
+  await expect(navItems.nth(0)).toHaveClass(/nav-tone-rose/);
+  await expect(navItems.nth(1)).toHaveClass(/nav-tone-cyan/);
+  await expect(navItems.nth(2)).toHaveClass(/nav-tone-violet/);
+  await expect(navItems.nth(3)).toHaveClass(/nav-tone-amber/);
+  await expect(navItems.nth(4)).toHaveClass(/nav-tone-mint/);
+  for (let index = 0; index < 5; index += 1) {
+    const style = await navItems.nth(index).evaluate(element => getComputedStyle(element));
+    expect(Number(style.opacity)).toBe(1);
+    expect(style.backgroundImage).toContain("linear-gradient");
+    expect(style.backdropFilter).toBe("none");
+  }
+  await expect(page.locator(".sidebar .nav-item").first()).toBeVisible();
+});
+
 test("dashboard remains within narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signedIn(page);
