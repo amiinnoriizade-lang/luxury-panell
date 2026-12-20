@@ -280,3 +280,31 @@ button:disabled{cursor:not-allowed}
 @media(max-width:1000px){.protocol-marquee{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.protocol-showcase{padding:16px 13px}.protocol-marquee{grid-template-columns:repeat(2,minmax(0,1fr))}.showcase-heading h2{font-size:13px}.showcase-heading>span{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.mascot-image{animation:none}}
+
+
+/* Readability correction: secondary dashboard copy remains legible on compact screens. */
+.stat-card small,.stat-note,.panel-heading small,.health-line,.health-line strong,
+.protocol-state,.honesty-note,.showcase-heading small,.protocol-tile small,
+.dashboard-footer,.sidebar-bottom small,.nav-caption {
+  color:#a9a2b5;
+}
+.stat-card small,.panel-heading small,.showcase-heading small,.nav-caption {
+  font-size:10px;
+}
+.stat-note,.honesty-note,.health-line,.protocol-state,.dashboard-footer {
+  font-size:10px;
+}
+.health-line strong,.protocol-tile small,.sidebar-bottom small {
+  font-size:9px;
+}
+@media(max-width:760px){
+  .stat-card small,.stat-note,.panel-heading small,.health-line,.protocol-state,
+  .honesty-note,.showcase-heading small,.dashboard-footer,.nav-caption {
+    font-size:10px;
+  }
+  .health-line strong,.protocol-tile small,.sidebar-bottom small {
+    font-size:9px;
+  }
+  .honesty-note{line-height:1.75}
+  .health-line{line-height:1.5}
+}
