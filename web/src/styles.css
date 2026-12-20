@@ -468,3 +468,112 @@ button:disabled{cursor:not-allowed}
 @media(max-width:760px){.pro-dashboard{display:block}.pro-dashboard .sidebar{min-height:0;padding:14px 18px}.pro-dashboard .sidebar nav,.pro-dashboard .nav-caption,.pro-dashboard .sidebar-bottom,.sidebar-section-label,.sidebar-shortcuts{display:none}.pro-dashboard .sidebar.open nav{display:flex;margin-top:18px}.pro-dashboard .sidebar.open .nav-caption{display:block;margin-top:18px}.pro-dashboard .sidebar.open .sidebar-bottom{display:flex;margin-top:18px}.pro-dashboard .sidebar.open .sidebar-section-label,.pro-dashboard .sidebar.open .sidebar-shortcuts{display:grid}.pro-dashboard .sidebar-brand{padding:0;justify-content:space-between}.pro-dashboard .mobile-menu-toggle{display:inline-grid;place-items:center}.pro-dashboard .dashboard-main{padding:20px 14px}.pro-topbar{gap:15px;margin-bottom:17px}.topbar-title h1{font-size:23px}.topbar-title p{font-size:10px}.pro-topbar .header-actions{gap:7px}.live-status{padding:8px 9px}.server-hero{min-height:0}.server-hero-copy{padding:20px 17px 8px}.server-hero h2{font-size:20px}.server-meta-grid{gap:6px;margin-top:18px}.server-meta-grid>div{padding:9px 7px 8px 27px}.meta-icon{left:7px;font-size:12px}.server-meta-grid small{font-size:7px}.server-meta-grid strong{font-size:12px}.server-meta-grid em{font-size:7px}.world-visual{min-height:160px}.map-legend{bottom:8px;right:10px}.overview-stats{gap:9px}.overview-card{padding:13px;min-height:135px}.overview-card>strong{font-size:23px}.overview-trend{font-size:6px}.pro-panel{padding:15px}.resource-grid{gap:5px}.meter-ring{width:70px;height:70px}.health-strip{gap:15px}.health-title{width:100%}.health-fact{min-width:calc(50% - 10px)}.pro-dashboard .protocol-showcase{padding:15px}.pro-dashboard .protocol-marquee{gap:8px}.pro-dashboard .protocol-tile{min-width:115px;padding:11px}}
 @media(max-width:390px){.pro-dashboard .dashboard-main{padding-inline:10px}.topbar-title h1{font-size:20px}.server-meta-grid{grid-template-columns:1fr}.server-meta-grid>div{padding-left:37px}.meta-icon{left:12px}.overview-card{padding:11px}.overview-card>small{font-size:8px}.overview-card>strong{font-size:20px}.overview-trend{display:none}.health-fact{min-width:100%}.resource-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.meter-ring{width:62px;height:62px}}
 @media(prefers-reduced-motion:reduce){.world-map-svg animate{display:none}.mini-bars i{animation:none!important}}
+
+
+/* Luxury login refresh — gold-on-obsidian, responsive, with the real auth form kept interactive. */
+.login-shell{
+  min-height:100svh;
+  background:
+    radial-gradient(ellipse at 18% 48%,#b58a3424 0,transparent 34%),
+    radial-gradient(ellipse at 78% 78%,#e0449820 0,transparent 35%),
+    radial-gradient(ellipse at 70% 12%,#1bd5d01a 0,transparent 32%),
+    linear-gradient(128deg,#05070d 0%,#0b1019 48%,#120b16 100%);
+}
+.login-shell:after{
+  opacity:.09;
+  background-image:linear-gradient(#d5b66b12 1px,transparent 1px),linear-gradient(90deg,#d5b66b12 1px,transparent 1px);
+  background-size:46px 46px;
+  mask-image:radial-gradient(ellipse at center,#000 15%,transparent 82%);
+}
+.login-topbar{padding:24px clamp(18px,5vw,76px)}
+.login-topbar .brand-mark{
+  background:linear-gradient(145deg,#f5d98b,#a97726 55%,#5b3b13);
+  color:#17100a;border:1px solid #ffe7a0;
+  box-shadow:0 8px 32px #c99a3b45,inset 0 1px #fff8;
+}
+.login-topbar .brand-mark span{color:#fff2c2}
+.brand-copy strong{color:#f4dfaa;letter-spacing:2.4px}
+.brand-copy small{color:#9e8a61}
+.language-toggle{
+  border-color:#c8a75c66;
+  background:linear-gradient(135deg,#d2ad571c,#ffffff08);
+  color:#f2dca3;
+}
+.login-content{
+  max-width:1260px;
+  min-height:calc(100svh - 125px);
+  grid-template-columns:minmax(0,1.08fr) minmax(360px,460px);
+  gap:clamp(28px,5vw,84px);
+  padding:12px clamp(20px,4vw,54px) 36px;
+}
+.login-art{height:clamp(390px,58vh,560px)}
+.art-ring{border-color:#d6ad5b55;box-shadow:0 0 44px #c79a3b20,inset 0 0 35px #c79a3b0d}
+.ring-a{width:min(35vw,430px);height:min(35vw,430px)}
+.ring-b{width:min(27vw,340px);height:min(43vw,500px);border-color:#20d4cd55}
+.mascot-illustration{
+  width:min(100%,340px);max-height:470px;
+  filter:drop-shadow(0 20px 30px #000b) drop-shadow(0 0 20px #c99c4b35);
+}
+.art-caption{color:#d2bd8c;letter-spacing:2.1px;font-weight:700}
+.art-caption i{background:#d9b45e;box-shadow:0 0 14px #d9b45e}
+.login-card{
+  padding:clamp(28px,3.2vw,44px);
+  border:1px solid #d5b15e8c;
+  border-radius:24px;
+  background:linear-gradient(145deg,#171b23f5,#0b0e16f5 76%);
+  box-shadow:0 30px 100px #000b,0 0 0 1px #f1d78b12 inset,0 0 48px #c99a3b19;
+  backdrop-filter:blur(18px);
+}
+.login-card:before{height:3px;background:linear-gradient(90deg,#6b4b1b,#f2d58a 42%,#19d8ce 75%,#e35a9c)}
+.eyebrow{color:#d7bd80;letter-spacing:1.8px}
+.eyebrow span{background:#dcb85e;box-shadow:0 0 13px #dcb85e}
+.login-card h1{color:#fff1cb;font-size:clamp(27px,3vw,34px);letter-spacing:-.4px}
+.muted{color:#a7a5ae;line-height:1.9}
+.login-card label{color:#e5d7b6;letter-spacing:.7px;font-size:11px}
+.field-wrap{
+  height:56px;border:1px solid #b8944d55;border-radius:13px;
+  background:linear-gradient(110deg,#05080dcc,#101722dd);
+  margin-bottom:21px;
+}
+.field-wrap:focus-within{border-color:#e4c16e;box-shadow:0 0 0 3px #d5ae571c,0 8px 25px #0005}
+.field-icon{color:#e1bd69}
+.field-wrap input{font-size:14px}
+.field-wrap input::placeholder{color:#797b84}
+.show-password{color:#e7c477;font-weight:700}
+.primary-button{
+  height:56px;border:1px solid #f5dc9a;color:#1b1308;
+  background:linear-gradient(105deg,#f2d88e 0%,#c99a42 52%,#9e7028 100%);
+  box-shadow:0 12px 30px #bd8c342e,inset 0 1px #fff9;
+  font-size:13px;font-weight:900;
+}
+.primary-button:hover{filter:brightness(1.09);box-shadow:0 15px 34px #bd8c3444,inset 0 1px #fff}
+.primary-button span{color:#211708}
+.login-foot{border-top-color:#d5b15e28;color:#a6a0a0;line-height:1.8}
+.lock-icon{color:#e4c16e}
+.login-footer{color:#9b8b68;letter-spacing:2px}
+.login-footer span{color:#e4c16e}
+.error-message{border-color:#ff718466;background:#ff537c18;color:#ffb1bc}
+@media(max-width:900px){
+  .login-content{grid-template-columns:minmax(0,.9fr) minmax(340px,440px);gap:24px}
+  .login-art{height:390px}
+  .mascot-illustration{width:min(100%,290px);max-height:390px}
+}
+@media(max-width:760px){
+  .login-content{display:flex;flex-direction:column;gap:12px;padding:8px 18px 30px}
+  .login-art{height:190px;max-width:380px}
+  .ring-a{width:170px;height:170px}
+  .ring-b{width:140px;height:190px}
+  .mascot-illustration{width:170px;max-height:190px}
+  .login-card{width:100%;max-width:460px;padding:28px 24px}
+  .login-card h1{font-size:28px}
+  .login-footer{padding-bottom:18px}
+}
+@media(max-width:390px){
+  .login-topbar{padding:14px 15px}
+  .login-content{padding-inline:13px}
+  .login-art{height:155px}
+  .mascot-illustration{width:145px;max-height:155px}
+  .login-card{padding:23px 18px}
+  .field-wrap,.primary-button{height:51px}
+}
+@media(prefers-reduced-motion:reduce){.mascot-illustration{animation:none}}
