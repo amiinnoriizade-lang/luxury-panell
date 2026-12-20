@@ -391,7 +391,7 @@ export default function App() {
       <header className="pro-topbar">
         <div className="topbar-title">
           <div className="eyebrow"><span />{isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER"}</div>
-          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Dashboard Overview"}</h1>
+          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
           <p>{isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance"}</p>
         </div>
         <div className="header-actions">
