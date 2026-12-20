@@ -91,11 +91,13 @@ test("mobile navigation traps focus, closes with Escape, and returns focus", asy
 });
 
 test("sidebar uses readable opaque crystal tiles and login mascot is vector", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.goto("/");
+  await expect(page.locator(".mascot-illustration")).toBeVisible();
+  await expect(page.locator(".mascot-image")).toHaveCount(0);
   await signedIn(page);
-  await expect(page.locator(".mascot-illustration")).toHaveCount(0);
-  await page.evaluate(() => {
-    document.documentElement.classList.add("test-login-preview");
-  });
   const navItems = page.locator(".sidebar .nav-item");
   await expect(navItems).toHaveCount(5);
   await expect(navItems.nth(0)).toHaveClass(/nav-tone-rose/);
