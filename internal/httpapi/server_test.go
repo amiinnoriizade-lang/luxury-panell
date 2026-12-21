@@ -59,6 +59,16 @@ func TestStatusDoesNotClaimUnimplementedProtocols(t *testing.T) {
 	}
 }
 
+func TestDashboardRequiresConfiguredDatabase(t *testing.T) {
+	h := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("dashboard status=%d, want 503 without database", rec.Code)
+	}
+}
+
 func TestSetupUnavailableWithoutDatabase(t *testing.T) {
 	h := New(slog.New(slog.NewTextHandler(io.Discard, nil)), Dependencies{SetupToken: "secret"})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/setup", nil)
