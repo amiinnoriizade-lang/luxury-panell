@@ -10,9 +10,15 @@ import (
 
 type Security string
 
+type Transport string
+
 const (
 	SecurityTLS     Security = "tls"
 	SecurityReality Security = "reality"
+
+	TransportRaw  Transport = "raw"
+	TransportWS   Transport = "ws"
+	TransportGRPC Transport = "grpc"
 )
 
 type Client struct {
@@ -26,6 +32,10 @@ type Inbound struct {
 	Listen      string
 	Port        int
 	Security    Security
+	Transport   Transport
+	Path        string
+	Host        string
+	ServiceName string
 	Clients     []Client
 	Certificate string
 	PrivateKey  string
@@ -46,7 +56,28 @@ func BuildConfig(in Inbound) ([]byte, error) {
 	if listen == "" {
 		listen = "0.0.0.0"
 	}
-	stream := map[string]any{"network": "raw", "security": string(in.Security)}
+	transport := in.Transport
+	if transport == "" {
+		transport = TransportRaw
+	}
+	stream := map[string]any{"network": string(transport), "security": string(in.Security)}
+	switch transport {
+	case TransportWS:
+		ws := map[string]any{}
+		if in.Path != "" {
+			ws["path"] = in.Path
+		}
+		if in.Host != "" {
+			ws["headers"] = map[string]string{"Host": in.Host}
+		}
+		stream["wsSettings"] = ws
+	case TransportGRPC:
+		grpc := map[string]any{"multiMode": false}
+		if in.ServiceName != "" {
+			grpc["serviceName"] = in.ServiceName
+		}
+		stream["grpcSettings"] = grpc
+	}
 	if in.Security == SecurityTLS {
 		stream["tlsSettings"] = map[string]any{"certificates": []any{map[string]any{"usage": "encipherment", "certificateFile": []string{in.Certificate}, "keyFile": in.PrivateKey}}}
 	} else {
@@ -88,6 +119,35 @@ func Validate(in Inbound) error {
 	}
 	if in.Listen != "" && net.ParseIP(strings.TrimSpace(in.Listen)) == nil {
 		return fmt.Errorf("listen must be an IP address")
+	}
+	transport := in.Transport
+	if transport == "" {
+		transport = TransportRaw
+	}
+	switch transport {
+	case TransportRaw:
+		if in.Path != "" || in.Host != "" || in.ServiceName != "" {
+			return fmt.Errorf("raw transport does not accept path, host or service name")
+		}
+	case TransportWS:
+		if in.ServiceName != "" {
+			return fmt.Errorf("WebSocket transport does not accept a gRPC service name")
+		}
+		if in.Path != "" && (!strings.HasPrefix(in.Path, "/") || strings.ContainsAny(in.Path, "\\r\\n\\x00")) {
+			return fmt.Errorf("WebSocket path must begin with / and contain no control characters")
+		}
+		if strings.ContainsAny(in.Host, " /\\\\\\r\\n\\x00") {
+			return fmt.Errorf("invalid WebSocket Host header")
+		}
+	case TransportGRPC:
+		if in.Path != "" || in.Host != "" {
+			return fmt.Errorf("gRPC transport does not accept WebSocket path or Host")
+		}
+		if strings.ContainsAny(in.ServiceName, "/\\\\\\r\\n\\x00") {
+			return fmt.Errorf("invalid gRPC service name")
+		}
+	default:
+		return fmt.Errorf("unsupported Xray transport")
 	}
 	if len(in.Clients) == 0 {
 		return fmt.Errorf("at least one VLESS client is required")
