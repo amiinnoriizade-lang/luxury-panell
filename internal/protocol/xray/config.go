@@ -133,17 +133,17 @@ func Validate(in Inbound) error {
 		if in.ServiceName != "" {
 			return fmt.Errorf("WebSocket transport does not accept a gRPC service name")
 		}
-		if in.Path != "" && (!strings.HasPrefix(in.Path, "/") || strings.ContainsAny(in.Path, "\\r\\n\\x00")) {
+		if in.Path != "" && (!strings.HasPrefix(in.Path, "/") || strings.ContainsAny(in.Path, "\r\n\x00")) {
 			return fmt.Errorf("WebSocket path must begin with / and contain no control characters")
 		}
-		if strings.ContainsAny(in.Host, " /\\\\\\r\\n\\x00") {
+		if strings.ContainsAny(in.Host, " /\\\r\n\x00") {
 			return fmt.Errorf("invalid WebSocket Host header")
 		}
 	case TransportGRPC:
 		if in.Path != "" || in.Host != "" {
 			return fmt.Errorf("gRPC transport does not accept WebSocket path or Host")
 		}
-		if strings.ContainsAny(in.ServiceName, "/\\\\\\r\\n\\x00") {
+		if strings.ContainsAny(in.ServiceName, "/\\\r\n\x00") {
 			return fmt.Errorf("invalid gRPC service name")
 		}
 	default:
