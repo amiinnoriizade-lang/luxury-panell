@@ -362,7 +362,7 @@ export default function App() {
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
-        <div className="brand-lockup"><div className="brand-mark">A<span>✦</span></div><div><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
+        <div className="brand-lockup"><div className="brand-mark">L<span>✦</span></div><div><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
       <div className="nav-caption">{isFA ? "فضای مدیریت" : "WORKSPACE"}</div>
@@ -388,6 +388,7 @@ export default function App() {
     <a className="skip-link" href="#dashboard-content">{isFA ? "رفتن به محتوای اصلی" : "Skip to main content"}</a>
     <section className="dashboard-main pro-dashboard-main" id="dashboard-content" tabIndex={-1}>
       <header className="pro-topbar">
+        <div className="topbar-brand"><div className="brand-mark">L<span>✦</span></div><div className="brand-copy"><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <div className="topbar-title">
           <div className="eyebrow"><span />{isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER"}</div>
           <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
@@ -443,7 +444,7 @@ export default function App() {
         <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
         <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
         <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card node-card"><div className="overview-card-top"><span className="overview-icon">⌘</span><span className="overview-trend">{isFA ? "زیرساخت" : "INFRASTRUCTURE"}</span></div><small>{isFA ? "نودهای متصل" : "CONNECTED NODES"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        
       </section>
 
       <section className="dashboard-lower-grid">
