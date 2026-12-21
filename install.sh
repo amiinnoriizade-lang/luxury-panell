@@ -165,7 +165,18 @@ RANDOM_ADMIN="admin-$(random_hex 3)"
 read -r -p "Administrator username [$RANDOM_ADMIN]: " ADMIN_USERNAME
 ADMIN_USERNAME="${ADMIN_USERNAME:-$RANDOM_ADMIN}"
 (( ${#ADMIN_USERNAME} >= 1 && ${#ADMIN_USERNAME} <= 128 )) || die "Administrator username must be 1–128 characters"
-[[ "$ADMIN_USERNAME" != *
+[[ "$ADMIN_USERNAME" != *$'\n'* && "$ADMIN_USERNAME" != *$'\r'* ]] || die "Administrator username cannot contain a newline"
+RANDOM_PASSWORD="$(random_hex 18)"
+read -r -s -p "Administrator password (leave blank to generate a secure random password): " ADMIN_PASSWORD
+printf '\n'
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-$RANDOM_PASSWORD}"
+[[ -n "$ADMIN_PASSWORD" ]] || die "Administrator password cannot be empty"
+
+LE_EMAIL=""
+if [[ "$SSL_ENABLED" == "yes" ]]; then
+  read -r -p "Let's Encrypt email: " LE_EMAIL
+  [[ "$LE_EMAIL" == *@*.* ]] || die "A valid email address is required for certificate issuance"
+fi
 
 FIREWALL_ALLOW="no"
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
