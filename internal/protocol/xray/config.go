@@ -168,6 +168,9 @@ func Validate(in Inbound) error {
 		if c.Flow != "" && c.Flow != "xtls-rprx-vision" {
 			return fmt.Errorf("unsupported VLESS flow")
 		}
+		if c.Flow == "xtls-rprx-vision" && transport != TransportRaw {
+			return fmt.Errorf("xtls-rprx-vision flow requires raw TCP transport")
+		}
 	}
 	switch in.Security {
 	case SecurityTLS:
