@@ -12,6 +12,7 @@ readonly CONFIG_DIR="/etc/luxury-panel"
 readonly ENV_FILE="${CONFIG_DIR}/panel.env"
 readonly SERVICE_FILE="/etc/systemd/system/luxury-panel.service"
 readonly XRAY_SERVICE_FILE="/etc/systemd/system/luxury-panel-xray.service"
+readonly XRAY_SUDOERS_FILE="/etc/sudoers.d/luxury-panel-xray"
 readonly XRAY_BIN_DIR="/usr/local/lib/luxury-panel"
 readonly XRAY_BIN_PATH="${XRAY_BIN_DIR}/xray"
 readonly XRAY_STATE_DIR="/var/lib/luxury-panel/xray"
@@ -35,6 +36,7 @@ CONFIG_DIR_CREATED=0
 ACME_ROOT_CREATED=0
 SERVICE_UNIT_CREATED=0
 XRAY_SERVICE_CREATED=0
+XRAY_SUDOERS_CREATED=0
 XRAY_BIN_DIR_CREATED=0
 XRAY_BIN_CREATED=0
 XRAY_STATE_DIR_CREATED=0
@@ -60,6 +62,7 @@ cleanup() {
       systemctl disable --now luxury-panel-xray >/dev/null 2>&1 || true
       rm -f "$XRAY_SERVICE_FILE"
     fi
+    if [[ "$XRAY_SUDOERS_CREATED" == "1" ]]; then rm -f "$XRAY_SUDOERS_FILE"; fi
     if [[ "$SERVICE_UNIT_CREATED" == "1" ]]; then
       systemctl disable --now luxury-panel >/dev/null 2>&1 || true
       rm -f "$SERVICE_FILE"
@@ -136,7 +139,7 @@ ask_yes_no() {
 . /etc/os-release
 [[ "${ID:-}" == "ubuntu" && "${VERSION_ID:-}" == "24.04" ]] || die "Only Ubuntu Server 24.04 LTS is supported by this development installer"
 [[ "$(uname -m)" == "x86_64" ]] || die "Only x86_64 is supported by this development installer"
-[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$MENU_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$XRAY_SERVICE_FILE" && ! -e "$XRAY_BIN_DIR" && ! -e "$XRAY_STATE_DIR" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel && ! -e "$ACME_ROOT" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
+[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$MENU_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$XRAY_SERVICE_FILE" && ! -e "$XRAY_SUDOERS_FILE" && ! -e "$XRAY_BIN_DIR" && ! -e "$XRAY_STATE_DIR" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel && ! -e "$ACME_ROOT" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
 if id luxury-panel >/dev/null 2>&1; then die "The luxury-panel system account already exists; refusing to reuse it"; fi
 
 printf '\nLUXURY PANEL — initial installation\n'
@@ -253,7 +256,7 @@ fi
 log "Installing operating-system dependencies"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git build-essential golang-go nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux snapd
+apt-get install -y ca-certificates curl git build-essential golang-go nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux snapd sudo
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
 if [[ "$SSL_ENABLED" == "yes" ]]; then
@@ -356,6 +359,12 @@ chmod 0640 "$ENV_FILE"
 chown root:luxury-panel "$ENV_FILE"
 
 XRAY_SERVICE_CREATED=1
+XRAY_SUDOERS_CREATED=1
+cat > "$XRAY_SUDOERS_FILE" <<'SUDOERS'
+luxury-panel ALL=(root) NOPASSWD: /usr/bin/systemctl restart luxury-panel-xray.service, /usr/bin/systemctl is-active --quiet luxury-panel-xray.service
+SUDOERS
+chmod 0440 "$XRAY_SUDOERS_FILE"
+visudo -cf "$XRAY_SUDOERS_FILE" >/dev/null || die "Invalid restricted Xray sudoers policy"
 cat > "$XRAY_SERVICE_FILE" <<EOF
 [Unit]
 Description=LUXURY PANEL Xray Core
