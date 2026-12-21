@@ -132,9 +132,13 @@ test("sidebar uses readable opaque crystal tiles and login mascot is vector", as
     const style = await navItems.nth(index).evaluate(element => getComputedStyle(element));
     expect(Number(style.opacity)).toBe(1);
     expect(style.backgroundImage).toContain("linear-gradient");
-    expect(style.backdropFilter).toBe("none");
+    expect(style.backdropFilter).toContain("blur");
   }
   await expect(page.locator(".sidebar .nav-item").first()).toBeVisible();
+  await expect(page.locator(".topbar-brand")).toContainText("LUXURY PANEL");
+  await expect(page.locator(".node-card")).toHaveCount(0);
+  const sidebarColumn = await page.locator(".sidebar").evaluate(element => getComputedStyle(element).gridColumnStart);
+  expect(sidebarColumn).toBe("2");
 });
 
 test("dashboard remains within narrow mobile viewport", async ({ page }) => {
