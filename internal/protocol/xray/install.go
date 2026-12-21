@@ -27,9 +27,9 @@ const (
 // Installer downloads one pinned official release, verifies its digest, and
 // installs only the Xray executable. Existing targets are never overwritten.
 type Installer struct {
-	URL      string
-	SHA256   string
-	Client   *http.Client
+	URL    string
+	SHA256 string
+	Client *http.Client
 }
 
 func (i Installer) Install(ctx context.Context, target string) error {
@@ -72,11 +72,26 @@ func (i Installer) Install(ctx context.Context, target string) error {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
+	// Never allow a release download to downgrade from HTTPS during redirects.
+	secureClient := *client
+	previousRedirect := secureClient.CheckRedirect
+	secureClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" {
+			return errors.New("refusing non-HTTPS Xray download redirect")
+		}
+		if len(via) >= 10 {
+			return errors.New("too many Xray download redirects")
+		}
+		if previousRedirect != nil {
+			return previousRedirect(req, via)
+		}
+		return nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return fmt.Errorf("create Xray download request: %w", err)
 	}
-	resp, err := client.Do(req)
+	resp, err := secureClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("download Xray release: %w", err)
 	}
@@ -152,8 +167,12 @@ func (i Installer) Install(ctx context.Context, target string) error {
 	syncErr := directory.Sync()
 	closeErr = directory.Close()
 	if syncErr != nil || closeErr != nil {
-		_ = os.Remove(target)
-		return errors.Join(fmt.Errorf("sync Xray install directory: %w", syncErr), closeErr)
+		cleanupErr := os.Remove(target)
+		var syncFailure error
+		if syncErr != nil {
+			syncFailure = fmt.Errorf("sync Xray install directory: %w", syncErr)
+		}
+		return errors.Join(syncFailure, closeErr, cleanupErr)
 	}
 	return nil
 }
