@@ -1,5 +1,11 @@
 export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
+export type XrayInbound={id:string;tag:string;port:number;transport:string;security:string;enabled:boolean;created_at:string;updated_at:string};
+export type XrayInboundCreate={
+  tag:string;listen?:string;port:number;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";
+  path?:string;host?:string;service_name?:string;clients:{id:string;email:string;flow?:string}[];
+  certificate?:string;private_key?:string;reality_dest?:string;server_names?:string[];reality_key?:string;short_ids?:string[];
+};
 export type DashboardData={
   accounts:{total:number;online:number|null;expired:number};
   telemetry:{
@@ -85,4 +91,7 @@ export const api={
   csrf:()=>request<{csrf_token:string}>("/api/v1/auth/csrf"),
   login:(username:string,password:string)=>request<LoginResponse>("/api/v1/auth/login",{method:"POST",body:JSON.stringify({username,password})}),
   logout:(csrf:string)=>request<void>("/api/v1/auth/logout",{method:"POST",headers:{"X-CSRF-Token":csrf}}),
+  xrayInbounds:()=>request<{inbounds:XrayInbound[]}>("/api/v1/protocols/xray/inbounds"),
+  createXrayInbound:(csrf:string,body:XrayInboundCreate)=>request<{inbound:XrayInbound}>("/api/v1/protocols/xray/inbounds",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(body)}),
+  deleteXrayInbound:(id:string,csrf:string)=>request<void>("/api/v1/protocols/xray/inbounds/"+encodeURIComponent(id),{method:"DELETE",headers:{"X-CSRF-Token":csrf}}),
 };

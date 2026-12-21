@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./api";
-import type { Administrator, DashboardData, PanelStatus } from "./api";
+import type { Administrator, DashboardData, PanelStatus, XrayInbound, XrayInboundCreate } from "./api";
 
-type View = "checking" | "login" | "dashboard";
+type View = "checking" | "login" | "dashboard" | "xray";
+type XrayForm = {tag:string;port:string;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";path:string;host:string;serviceName:string;certificate:string;privateKey:string;realityDest:string;serverNames:string;realityKey:string;shortIDs:string;clientID:string;clientEmail:string};
 
 const protocolLabels: Record<string, string> = {
   xray: "Xray",
@@ -99,6 +100,10 @@ export default function App() {
   const [sessionNotice, setSessionNotice] = useState("");
   const [statusError, setStatusError] = useState("");
   const [logoutError, setLogoutError] = useState("");
+  const [xrayInbounds, setXrayInbounds] = useState<XrayInbound[]>([]);
+  const [xrayError, setXrayError] = useState("");
+  const [xrayBusy, setXrayBusy] = useState(false);
+  const [xrayForm, setXrayForm] = useState<XrayForm>({tag:"vless-main",port:"443",security:"tls",transport:"raw",path:"/vless",host:"",serviceName:"",certificate:"/etc/letsencrypt/live/DOMAIN/fullchain.pem",privateKey:"/etc/letsencrypt/live/DOMAIN/privkey.pem",realityDest:"www.example.com:443",serverNames:"www.example.com",realityKey:"",shortIDs:"",clientID:"123e4567-e89b-12d3-a456-426614174000",clientEmail:"client-1"});
   const sessionCheckStartedRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -187,6 +192,65 @@ export default function App() {
       setDashboardError(friendlyError(dashboardResult.reason, isFA, "status"));
     }
     setRefreshing(false);
+  }
+
+  async function loadXrayInbounds() {
+    setXrayError("");
+    try {
+      const result = await api.xrayInbounds();
+      setXrayInbounds(result.inbounds);
+    } catch (err) {
+      setXrayError(err instanceof Error ? err.message : "xray_inbound_list_failed");
+    }
+  }
+
+  function updateXrayForm<K extends keyof XrayForm>(field: K, value: XrayForm[K]) {
+    setXrayForm(current => ({ ...current, [field]: value }));
+  }
+
+  async function handleCreateXrayInbound(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (xrayBusy) return;
+    setXrayBusy(true);
+    setXrayError("");
+    const body: XrayInboundCreate = {
+      tag: xrayForm.tag.trim(),
+      port: Number(xrayForm.port),
+      security: xrayForm.security,
+      transport: xrayForm.transport,
+      path: xrayForm.transport === "ws" ? xrayForm.path : "",
+      host: xrayForm.transport === "ws" ? xrayForm.host : "",
+      service_name: xrayForm.transport === "grpc" ? xrayForm.serviceName : "",
+      clients: [{ id: xrayForm.clientID.trim(), email: xrayForm.clientEmail.trim() }],
+      certificate: xrayForm.security === "tls" ? xrayForm.certificate.trim() : "",
+      private_key: xrayForm.security === "tls" ? xrayForm.privateKey.trim() : "",
+      reality_dest: xrayForm.security === "reality" ? xrayForm.realityDest.trim() : "",
+      server_names: xrayForm.security === "reality" ? xrayForm.serverNames.split(",").map(value => value.trim()).filter(Boolean) : [],
+      reality_key: xrayForm.security === "reality" ? xrayForm.realityKey.trim() : "",
+      short_ids: xrayForm.security === "reality" ? xrayForm.shortIDs.split(",").map(value => value.trim()).filter(Boolean) : [],
+    };
+    try {
+      await api.createXrayInbound(csrf, body);
+      await loadXrayInbounds();
+    } catch (err) {
+      setXrayError(err instanceof Error ? err.message : "xray_inbound_create_failed");
+    } finally {
+      setXrayBusy(false);
+    }
+  }
+
+  async function handleDeleteXrayInbound(id: string) {
+    if (xrayBusy) return;
+    setXrayBusy(true);
+    setXrayError("");
+    try {
+      await api.deleteXrayInbound(id, csrf);
+      await loadXrayInbounds();
+    } catch (err) {
+      setXrayError(err instanceof Error ? err.message : "xray_inbound_delete_failed");
+    } finally {
+      setXrayBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -395,10 +459,10 @@ export default function App() {
       </div>
       <div className="nav-caption">{isFA ? "فضای مدیریت" : "WORKSPACE"}</div>
       <nav ref={primaryNavigationRef} id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
-        <button className="nav-item nav-tone-rose active" type="button" aria-current="page" onClick={closeMobileNavigation}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
+        <button className={"nav-item nav-tone-rose " + (view === "dashboard" ? "active" : "")} type="button" aria-current={view === "dashboard" ? "page" : undefined} onClick={() => { setView("dashboard"); closeMobileNavigation(); }}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item nav-tone-cyan disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
         <button className="nav-item nav-tone-violet disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
-        <button className="nav-item nav-tone-amber disabled" type="button" disabled><span aria-hidden="true">⇄</span>Inbounds / Outbounds<i>PHASE 3</i></button>
+        <button className={"nav-item nav-tone-amber " + (view === "xray" ? "active" : "")} type="button" aria-current={view === "xray" ? "page" : undefined} onClick={() => { setView("xray"); setMobileNavOpen(false); void loadXrayInbounds(); }}><span aria-hidden="true">⇄</span>{isFA ? "ورودی‌های Xray" : "Xray Inbounds"}<i>LIVE</i></button>
         <button className="nav-item nav-tone-mint disabled" type="button" disabled><span aria-hidden="true">◇</span>{isFA ? "اشتراک‌ها" : "Subscriptions"}<i>PLANNED</i></button>
       </nav>
       <div className="sidebar-section-label">{isFA ? "مدیریت سامانه" : "CONTROL PLANE"}</div>
@@ -418,9 +482,9 @@ export default function App() {
       <header className="pro-topbar">
         <div className="topbar-brand"><div className="brand-mark">L<span>✦</span></div><div className="brand-copy"><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <div className="topbar-title">
-          <div className="eyebrow"><span />{isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER"}</div>
-          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "داشبورد مدیریت" : "Control Dashboard"}</h1>
-          <p>{isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance"}</p>
+          <div className="eyebrow"><span />{view === "xray" ? (isFA ? "مدیریت هسته Xray" : "XRAY CONTROL") : (isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER")}</div>
+          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{view === "xray" ? (isFA ? "مدیریت ورودی‌های Xray" : "Xray Inbounds") : (isFA ? "داشبورد مدیریت" : "Control Dashboard")}</h1>
+          <p>{view === "xray" ? (isFA ? "ساخت و مدیریت ورودی‌های VLESS؛ تنظیمات محرمانه به‌صورت رمزنگاری‌شده نگهداری می‌شوند." : "Create and manage VLESS inbounds. Sensitive configuration is encrypted at rest.") : (isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance")}</p>
         </div>
         <div className="header-actions">
           <div className={apiHealthy && databaseHealthy ? "live-status live-ok" : "live-status live-warn"}><i />{stateLabel}</div>
@@ -438,6 +502,7 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
+      {view === "dashboard" ? <>
       <section className="server-hero">
         <div className="server-hero-copy">
           <div className="hero-kicker">{isFA ? "نمای کلی سرور اصلی" : "PRIMARY SERVER OVERVIEW"} <span className="hero-live"><i/>{apiReachable ? (isFA ? "API متصل" : "API CONNECTED") : (isFA ? "API قطع" : "API OFFLINE")}</span></div>
@@ -520,6 +585,36 @@ export default function App() {
         </div>
       </section>
 
+      </> : <section className="xray-management-page">
+        <div className="xray-page-heading">
+          <div><small>{isFA ? "VLESS · مدیریت ورودی" : "VLESS · INBOUND MANAGEMENT"}</small><h2>{isFA ? "ساخت ورودی جدید" : "Create an inbound"}</h2><p>{isFA ? "هر ورودی پس از اعتبارسنجی هسته، به‌صورت اتمیک اعمال می‌شود." : "Each inbound is validated by Xray and applied atomically with rollback on failure."}</p></div>
+          <div className="xray-count"><strong>{xrayInbounds.length}</strong><span>{isFA ? "ورودی فعال در فهرست" : "Configured inbounds"}</span></div>
+        </div>
+        {xrayError && <div className="dashboard-alert" role="alert">{xrayError}</div>}
+        <form className="xray-form pro-panel" onSubmit={handleCreateXrayInbound}>
+          <div className="xray-form-grid">
+            <label>{isFA ? "نام / Tag" : "Inbound tag"}<input required maxLength={120} value={xrayForm.tag} onChange={event => updateXrayForm("tag",event.target.value)} /></label>
+            <label>{isFA ? "پورت" : "Port"}<input required type="number" min="1" max="65535" value={xrayForm.port} onChange={event => updateXrayForm("port",event.target.value)} /></label>
+            <label>{isFA ? "امنیت" : "Security"}<select value={xrayForm.security} onChange={event => updateXrayForm("security",event.target.value as XrayForm["security"])}><option value="tls">TLS</option><option value="reality">REALITY</option></select></label>
+            <label>{isFA ? "انتقال" : "Transport"}<select value={xrayForm.transport} onChange={event => updateXrayForm("transport",event.target.value as XrayForm["transport"])}><option value="raw">RAW / TCP</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option></select></label>
+          </div>
+          {xrayForm.security === "tls" ? <div className="xray-form-grid">
+            <label>{isFA ? "مسیر گواهی TLS" : "TLS certificate path"}<input required value={xrayForm.certificate} onChange={event => updateXrayForm("certificate",event.target.value)} /></label>
+            <label>{isFA ? "مسیر کلید خصوصی TLS" : "TLS private key path"}<input required value={xrayForm.privateKey} onChange={event => updateXrayForm("privateKey",event.target.value)} /></label>
+          </div> : <div className="xray-form-grid">
+            <label>{isFA ? "مقصد REALITY" : "REALITY destination"}<input required value={xrayForm.realityDest} onChange={event => updateXrayForm("realityDest",event.target.value)} /></label>
+            <label>{isFA ? "نام‌های سرور (با کاما)" : "Server names (comma separated)"}<input required value={xrayForm.serverNames} onChange={event => updateXrayForm("serverNames",event.target.value)} /></label>
+            <label>{isFA ? "کلید خصوصی REALITY" : "REALITY private key"}<input required type="password" autoComplete="new-password" value={xrayForm.realityKey} onChange={event => updateXrayForm("realityKey",event.target.value)} /></label>
+            <label>{isFA ? "Short IDها (با کاما)" : "Short IDs (comma separated)"}<input required value={xrayForm.shortIDs} onChange={event => updateXrayForm("shortIDs",event.target.value)} /></label>
+          </div>}
+          {xrayForm.transport === "ws" && <div className="xray-form-grid"><label>WebSocket path<input value={xrayForm.path} onChange={event => updateXrayForm("path",event.target.value)} /></label><label>Host header<input value={xrayForm.host} onChange={event => updateXrayForm("host",event.target.value)} /></label></div>}
+          {xrayForm.transport === "grpc" && <div className="xray-form-grid"><label>gRPC service name<input value={xrayForm.serviceName} onChange={event => updateXrayForm("serviceName",event.target.value)} /></label></div>}
+          <div className="xray-client-fields"><div><small>{isFA ? "اولین کاربر VLESS" : "INITIAL VLESS CLIENT"}</small><strong>{isFA ? "شناسه و برچسب کاربر" : "Client identity"}</strong></div><div className="xray-form-grid"><label>UUID<input required value={xrayForm.clientID} onChange={event => updateXrayForm("clientID",event.target.value)} /></label><label>{isFA ? "شناسه ایمیل / برچسب" : "Email identifier"}<input required value={xrayForm.clientEmail} onChange={event => updateXrayForm("clientEmail",event.target.value)} /></label></div></div>
+          <div className="xray-form-actions"><p>{isFA ? "کلید خصوصی REALITY در پایگاه داده به‌صورت متن ساده ذخیره نمی‌شود." : "REALITY private keys are encrypted before being stored in PostgreSQL."}</p><button className="primary-action" type="submit" disabled={xrayBusy}>{xrayBusy ? (isFA ? "در حال اعمال..." : "Applying...") : (isFA ? "اعتبارسنجی و ساخت ورودی" : "Validate & create inbound")}</button></div>
+        </form>
+        <div className="xray-list-heading"><div><small>{isFA ? "پیکربندی ذخیره‌شده" : "PERSISTED CONFIGURATION"}</small><h2>{isFA ? "ورودی‌های موجود" : "Configured inbounds"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadXrayInbounds()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
+        <div className="xray-inbound-list">{xrayInbounds.length === 0 ? <div className="xray-empty">{isFA ? "هنوز ورودی Xray ساخته نشده است." : "No Xray inbounds have been created yet."}</div> : xrayInbounds.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">V</div><div className="xray-inbound-info"><strong>{item.tag}</strong><span>{item.security.toUpperCase()} · {item.transport.toUpperCase()} · :{item.port}</span><small>{isFA ? "شناسه" : "ID"}: {item.id}</small></div><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayInbound(item.id)}>{isFA ? "حذف ورودی" : "Delete inbound"}</button></article>)}</div>
+      </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
   </main>;
