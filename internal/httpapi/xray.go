@@ -96,21 +96,24 @@ func (s *Server) listXrayInbounds(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
 			return
 		}
-		secret, secretErr := s.secrets.Get(r.Context(), "xray_inbound", item.ID, "config")
-		if secretErr != nil {
-			writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
-			return
-		}
-		item.Clients, secretErr = extractXrayClients(secret, item.Tag)
-		if secretErr != nil {
-			writeError(w, http.StatusInternalServerError, "xray_inbound_config_invalid")
-			return
-		}
 		items = append(items, item)
 	}
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
 		return
+	}
+	rows.Close()
+	for index := range items {
+		secret, secretErr := s.secrets.Get(r.Context(), "xray_inbound", items[index].ID, "config")
+		if secretErr != nil {
+			writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
+			return
+		}
+		items[index].Clients, secretErr = extractXrayClients(secret, items[index].Tag)
+		if secretErr != nil {
+			writeError(w, http.StatusInternalServerError, "xray_inbound_config_invalid")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"inbounds": items})
 }
@@ -216,7 +219,7 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	defer unlock()
 	var previous xrayInboundDTO
-	err := s.db.QueryRow(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
+	err = s.db.QueryRow(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
 		FROM xray_inbounds WHERE id=$1`, id).Scan(&previous.ID, &previous.Tag, &previous.Port, &previous.Transport, &previous.Security, &previous.Enabled, &previous.CreatedAt, &previous.UpdatedAt)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
