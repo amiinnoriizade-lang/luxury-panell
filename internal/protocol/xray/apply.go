@@ -1,0 +1,150 @@
+package xray
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+)
+
+const ServiceName = "luxury-panel-xray.service"
+
+// CommandRunner executes a binary without a shell.
+type CommandRunner interface {
+	Run(context.Context, string, ...string) error
+}
+
+type ExecRunner struct{}
+
+func (ExecRunner) Run(ctx context.Context, name string, args ...string) error {
+	return exec.CommandContext(ctx, name, args...).Run()
+}
+
+// Manager validates candidate configurations with Xray itself and applies them
+// atomically. It only manages the dedicated LUXURY PANEL config and service.
+type Manager struct {
+	BinaryPath string
+	ConfigPath string
+	Runner     CommandRunner
+}
+
+func (m Manager) Apply(ctx context.Context, config []byte) error {
+	if !json.Valid(config) {
+		return errors.New("Xray configuration must be valid JSON")
+	}
+	if m.BinaryPath == "" || m.ConfigPath == "" {
+		return errors.New("Xray binary and configuration paths are required")
+	}
+	runner := m.Runner
+	if runner == nil {
+		runner = ExecRunner{}
+	}
+	binary, err := os.Stat(m.BinaryPath)
+	if err != nil {
+		return fmt.Errorf("inspect Xray binary: %w", err)
+	}
+	if !binary.Mode().IsRegular() || binary.Mode().Perm()&0111 == 0 {
+		return errors.New("Xray binary must be a regular executable file")
+	}
+	dir := filepath.Dir(m.ConfigPath)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return fmt.Errorf("inspect Xray configuration directory: %w", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("Xray configuration directory must be a real directory")
+	}
+	if existing, err := os.Lstat(m.ConfigPath); err == nil {
+		if !existing.Mode().IsRegular() || existing.Mode()&os.ModeSymlink != 0 {
+			return errors.New("refusing to replace a non-regular Xray configuration")
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect existing Xray configuration: %w", err)
+	}
+
+	candidate, err := writeTemp(dir, ".xray-candidate-", config, 0600)
+	if err != nil {
+		return fmt.Errorf("stage Xray configuration: %w", err)
+	}
+	defer os.Remove(candidate)
+	if err := runner.Run(ctx, m.BinaryPath, "run", "-test", "-config", candidate); err != nil {
+		return fmt.Errorf("Xray rejected candidate configuration: %w", err)
+	}
+
+	var backup string
+	_, statErr := os.Lstat(m.ConfigPath)
+	hadConfig := statErr == nil
+	if hadConfig {
+		old, readErr := os.ReadFile(m.ConfigPath)
+		if readErr != nil {
+			return fmt.Errorf("read previous Xray configuration: %w", readErr)
+		}
+		oldInfo, infoErr := os.Stat(m.ConfigPath)
+		if infoErr != nil {
+			return fmt.Errorf("stat previous Xray configuration: %w", infoErr)
+		}
+		backup, err = writeTemp(dir, ".xray-rollback-", old, oldInfo.Mode().Perm())
+		if err != nil {
+			return fmt.Errorf("backup previous Xray configuration: %w", err)
+		}
+		defer os.Remove(backup)
+	}
+	if err := os.Rename(candidate, m.ConfigPath); err != nil {
+		return fmt.Errorf("atomically install Xray configuration: %w", err)
+	}
+	if err := runner.Run(ctx, "systemctl", "restart", ServiceName); err != nil {
+		return m.rollback(ctx, runner, backup, hadConfig, fmt.Errorf("restart Xray service: %w", err))
+	}
+	if err := runner.Run(ctx, "systemctl", "is-active", "--quiet", ServiceName); err != nil {
+		return m.rollback(ctx, runner, backup, hadConfig, fmt.Errorf("Xray service did not become active: %w", err))
+	}
+	return nil
+}
+
+func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup string, hadConfig bool, cause error) error {
+	var restoreErr error
+	if hadConfig {
+		if err := os.Rename(backup, m.ConfigPath); err != nil {
+			restoreErr = fmt.Errorf("restore previous Xray configuration: %w", err)
+		}
+	} else if err := os.Remove(m.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		restoreErr = fmt.Errorf("remove failed Xray configuration: %w", err)
+	}
+	restartErr := runner.Run(ctx, "systemctl", "restart", ServiceName)
+	if restartErr != nil {
+		restartErr = fmt.Errorf("restart Xray after rollback: %w", restartErr)
+	}
+	return errors.Join(cause, restoreErr, restartErr)
+}
+
+func writeTemp(dir, pattern string, data []byte, mode os.FileMode) (string, error) {
+	file, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	name := file.Name()
+	ok := false
+	defer func() {
+		_ = file.Close()
+		if !ok {
+			_ = os.Remove(name)
+		}
+	}()
+	if err := file.Chmod(mode); err != nil {
+		return "", err
+	}
+	if _, err := file.Write(data); err != nil {
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	ok = true
+	return name, nil
+}
