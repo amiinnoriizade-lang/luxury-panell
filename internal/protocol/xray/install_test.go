@@ -62,6 +62,32 @@ func TestInstallerDownloadsVerifiesAndInstallsOnlyXray(t *testing.T) {
 	}
 }
 
+func TestInstallerRejectsHTTPSDowngradeRedirect(t *testing.T) {
+	var reachedHTTP bool
+	insecure := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reachedHTTP = true
+		_, _ = w.Write([]byte("unexpected"))
+	}))
+	defer insecure.Close()
+
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, insecure.URL, http.StatusFound)
+	}))
+	defer secure.Close()
+
+	target := filepath.Join(t.TempDir(), "xray")
+	err := (Installer{URL: secure.URL, SHA256: string(bytes.Repeat([]byte("0"), 64)), Client: secure.Client()}).Install(context.Background(), target)
+	if err == nil {
+		t.Fatal("expected HTTPS downgrade redirect refusal")
+	}
+	if reachedHTTP {
+		t.Fatal("installer followed redirect to an insecure HTTP endpoint")
+	}
+	if _, statErr := os.Lstat(target); !os.IsNotExist(statErr) {
+		t.Fatalf("target unexpectedly created: %v", statErr)
+	}
+}
+
 func TestInstallerRejectsWrongDigestWithoutWritingTarget(t *testing.T) {
 	server := serveXrayArchive(t, makeXrayArchive(t, "xray", 0755, []byte("binary")))
 	target := filepath.Join(t.TempDir(), "xray")
