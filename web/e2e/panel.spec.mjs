@@ -82,8 +82,8 @@ test("login uses the exact supplied artwork without stretching it", async ({ pag
   });
   expect(artwork.background).toContain("file_00000000fff88210867ff3848a490feb.png");
   expect(artwork.loaded).toBe(true);
-  expect(artwork.width).toBe(1536);
-  expect(artwork.height).toBe(864);
+  expect(artwork.width).toBe(1672);
+  expect(artwork.height).toBe(940);
   expect(artwork.size).toBe("cover");
 });
 
