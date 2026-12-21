@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"time"
 	"path/filepath"
-)
+	)
 
 const ServiceName = "luxury-panel-xray.service"
 
@@ -20,7 +21,27 @@ type CommandRunner interface {
 type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) error {
+	if name == "systemctl" {
+		if !allowedXraySystemctl(args) {
+			return errors.New("systemctl command is not permitted")
+		}
+		if os.Geteuid() != 0 {
+			sudo, err := exec.LookPath("sudo")
+			if err != nil {
+				return fmt.Errorf("sudo is required to manage the Xray service: %w", err)
+			}
+			return exec.CommandContext(ctx, sudo, append([]string{"-n", "/usr/bin/systemctl"}, args...)...).Run()
+		}
+		name = "/usr/bin/systemctl"
+	}
 	return exec.CommandContext(ctx, name, args...).Run()
+}
+
+func allowedXraySystemctl(args []string) bool {
+	if len(args) == 2 && args[0] == "restart" && args[1] == ServiceName {
+		return true
+	}
+	return len(args) == 3 && args[0] == "is-active" && args[1] == "--quiet" && args[2] == ServiceName
 }
 
 // Manager validates candidate configurations with Xray itself and applies them
@@ -119,7 +140,9 @@ func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup stri
 	} else if err := os.Remove(m.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		restoreErr = fmt.Errorf("remove failed Xray configuration: %w", err)
 	}
-	restartErr := runner.Run(ctx, "systemctl", "restart", ServiceName)
+	rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	restartErr := runner.Run(rollbackCtx, "systemctl", "restart", ServiceName)
 	if restartErr != nil {
 		restartErr = fmt.Errorf("restart Xray after rollback: %w", restartErr)
 	}
