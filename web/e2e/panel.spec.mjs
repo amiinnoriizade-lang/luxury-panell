@@ -88,6 +88,40 @@ test("login uses the exact supplied artwork without stretching it", async ({ pag
   expect(artwork.size).toBe(artwork.mobile ? "auto 100%" : "cover");
 });
 
+test("mobile login controls align with the printed form in the supplied artwork", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  for (const viewport of [{ width: 393, height: 852 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const geometry = await page.locator(".login-card").evaluate(element => {
+      const card = element.getBoundingClientRect();
+      const username = document.querySelector("#username").getBoundingClientRect();
+      const password = document.querySelector("#password").getBoundingClientRect();
+      return {
+        cardX: card.x,
+        cardWidth: card.width,
+        viewportWidth: document.documentElement.clientWidth,
+        cardTop: card.top,
+        usernameTop: username.top,
+        passwordTop: password.top,
+        usernameWidth: username.width,
+      };
+    });
+    expect(geometry.cardX).toBeCloseTo(0, 0);
+    expect(geometry.cardWidth / geometry.viewportWidth).toBeCloseTo(0.53, 1);
+    expect(Math.abs(geometry.cardTop - viewport.height * 0.377)).toBeLessThanOrEqual(2);
+    expect(geometry.usernameWidth).toBeGreaterThan(geometry.viewportWidth * 0.48);
+    expect(geometry.passwordTop).toBeGreaterThan(geometry.usernameTop);
+    await page.locator("#username").fill("mobile-admin");
+    await page.locator("#password").fill("mobile-test-password");
+    await expect(page.locator("#username")).toHaveValue("mobile-admin");
+    await expect(page.locator("#password")).toHaveValue("mobile-test-password");
+  }
+});
+
 test("login displays a clear invalid-credentials error", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
