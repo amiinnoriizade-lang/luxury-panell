@@ -1,5 +1,15 @@
 export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
+export type DashboardData={
+  accounts:{total:number;online:number|null;expired:number};
+  telemetry:{
+    hostname:string;os:string;cpu_percent:number;
+    memory_total_bytes:number;memory_used_bytes:number;memory_percent:number;
+    disk_total_bytes:number;disk_used_bytes:number;disk_percent:number;
+    network_rx_bytes:number;network_tx_bytes:number;
+    public_ip?:string;city?:string;country?:string;country_code?:string;collected_at:string;
+  };
+};
 type LoginResponse={administrator:Administrator;csrf_token:string};
 
 export class ApiError extends Error {
@@ -71,6 +81,7 @@ async function fetchPanelStatus(): Promise<PanelStatus> {
 export const api={
   me:()=>request<{administrator:Administrator}>("/api/v1/auth/me"),
   status:fetchPanelStatus,
+  dashboard:()=>request<DashboardData>("/api/v1/dashboard"),
   csrf:()=>request<{csrf_token:string}>("/api/v1/auth/csrf"),
   login:(username:string,password:string)=>request<LoginResponse>("/api/v1/auth/login",{method:"POST",body:JSON.stringify({username,password})}),
   logout:(csrf:string)=>request<void>("/api/v1/auth/logout",{method:"POST",headers:{"X-CSRF-Token":csrf}}),
