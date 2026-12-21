@@ -873,3 +873,8 @@ button:disabled{cursor:not-allowed}
   .pro-dashboard .topbar-brand .brand-copy strong{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.pro-dashboard .protocol-tile{animation:none}}
+
+.pro-dashboard .meter-ring{transition:background .75s ease,filter .75s ease;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--meter-color) 25%,transparent))}
+.pro-dashboard .network-note{margin:0;color:#aab5cb;font-size:9px;line-height:1.7}
+.pro-dashboard .server-meta-grid>div strong{overflow-wrap:anywhere}
+.pro-dashboard .server-meta-grid>div em{overflow-wrap:anywhere}
