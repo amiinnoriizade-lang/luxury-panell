@@ -95,9 +95,9 @@ func TestRejectTransportOptionMismatchAndControlCharacters(t *testing.T) {
 		{"raw with path", func(in *Inbound) { in.Path = "/edge" }},
 		{"websocket with gRPC service", func(in *Inbound) { in.Transport = TransportWS; in.ServiceName = "svc" }},
 		{"websocket path without slash", func(in *Inbound) { in.Transport = TransportWS; in.Path = "edge" }},
-		{"websocket path newline", func(in *Inbound) { in.Transport = TransportWS; in.Path = "/edge\\nInjected: yes" }},
+		{"websocket path newline", func(in *Inbound) { in.Transport = TransportWS; in.Path = "/edge\nInjected: yes" }},
 		{"websocket host with space", func(in *Inbound) { in.Transport = TransportWS; in.Host = "bad host" }},
-		{"websocket path with backslash", func(in *Inbound) { in.Transport = TransportWS; in.Path = "/edge\\\\admin" }},
+		{"websocket path with backslash", func(in *Inbound) { in.Transport = TransportWS; in.Path = "/edge\\admin" }},
 		{"websocket with REALITY", func(in *Inbound) {
 			in.Transport = TransportWS
 			in.Security = SecurityReality
