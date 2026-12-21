@@ -134,3 +134,29 @@ func TestApplyRefusesSymlinkConfig(t *testing.T) {
 		t.Fatalf("runner called before path validation: %#v", runner.calls)
 	}
 }
+
+
+func TestAllowedXraySystemctlCommands(t *testing.T) {
+	allowed := [][]string{
+		{"restart", ServiceName},
+		{"is-active", "--quiet", ServiceName},
+	}
+	for _, args := range allowed {
+		if !allowedXraySystemctl(args) {
+			t.Errorf("expected command to be allowed: %#v", args)
+		}
+	}
+	rejected := [][]string{
+		{"restart", "sshd.service"},
+		{"stop", ServiceName},
+		{"disable", ServiceName},
+		{"restart", ServiceName, "unexpected"},
+		{"is-active", ServiceName},
+		{"daemon-reload"},
+	}
+	for _, args := range rejected {
+		if allowedXraySystemctl(args) {
+			t.Errorf("unexpectedly allowed command: %#v", args)
+		}
+	}
+}
