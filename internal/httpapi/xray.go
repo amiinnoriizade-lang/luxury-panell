@@ -115,6 +115,9 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 		Clients: req.Clients, Certificate: req.Certificate, PrivateKey: req.PrivateKey,
 		RealityDest: req.RealityDest, ServerNames: req.ServerNames, RealityKey: req.RealityKey, ShortIDs: req.ShortIDs,
 	}
+	if in.Transport == "" {
+		in.Transport = xray.TransportRaw
+	}
 	config, err := xray.BuildConfig(in)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_xray_inbound")
