@@ -377,8 +377,8 @@ ReadOnlyPaths=$XRAY_BIN_PATH
 ReadWritePaths=$XRAY_STATE_DIR
 LockPersonality=true
 RestrictSUIDSGID=true
-CapabilityBoundingSet=
-AmbientCapabilities=
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
