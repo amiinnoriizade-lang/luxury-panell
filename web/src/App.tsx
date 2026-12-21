@@ -447,7 +447,7 @@ export default function App() {
             <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>{countryFlag(dashboardData?.telemetry.country_code)} {dashboardData?.telemetry.country ?? "—"}</strong><em>{dashboardData?.telemetry.city ?? (isFA ? "موقعیت شناسایی نشده" : "Location unavailable")}</em></div>
             <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل / میزبان" : "OS / HOST"}</small><strong>{dashboardData?.telemetry.os ?? "—"}</strong><em>{dashboardData?.telemetry.hostname ?? (isFA ? "شناسایی نشده" : "Not detected")}</em></div>
             <div><span className="meta-icon">◉</span><small>{isFA ? "آدرس عمومی" : "PUBLIC ADDRESS"}</small><strong>{dashboardData?.telemetry.public_ip ?? "—"}</strong><em>{dashboardData ? (isFA ? "اطلاعات شبکه سرور" : "Server network identity") : unavailable}</em></div>
-          </div>          </div>
+          </div>
         </div>
         <div className="world-visual" aria-label={isFA ? "نقشه تزئینی جهان؛ موقعیت سرور هنوز تأیید نشده" : "Decorative world map; server location is not yet verified"}>
           <div className="world-grid-lines"/>
