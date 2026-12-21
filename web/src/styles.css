@@ -356,7 +356,8 @@ button:disabled{cursor:not-allowed}
 
 /* Premium AMIN PANEL command-center dashboard redesign */
 :root{font-family:"Vazirmatn","IRANSansX","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif}
-.pro-dashboard{grid-template-columns:258px minmax(0,1fr);background:#070b18;background-image:radial-gradient(ellipse at 70% -15%,#29245a88,transparent 42%),radial-gradient(ellipse at 100% 70%,#062d3a55,transparent 35%)}
+.pro-dashboard{grid-template-columns:minmax(0,1fr) 258px;background:#070b18;background-image:radial-gradient(ellipse at 70% -15%,#29245a88,transparent 42%),radial-gradient(ellipse at 100% 70%,#062d3a55,transparent 35%)}
+.pro-dashboard>.sidebar{grid-column:2;grid-row:1}.pro-dashboard>.dashboard-main{grid-column:1;grid-row:1}
 .pro-dashboard .sidebar{background:linear-gradient(180deg,#0b1021 0%,#090d19 100%);border-inline-end:1px solid #6c75a52b;padding:28px 17px 22px}
 .pro-dashboard .sidebar-brand{padding:0 7px 38px}
 .pro-dashboard .brand-mark{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#8c50ff,#ed4fb5 55%,#18d8d0);box-shadow:0 8px 32px #8b50ff55}
