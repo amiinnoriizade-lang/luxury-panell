@@ -356,13 +356,13 @@ export default function App() {
   const databaseHealthy = status?.database === "connected";
 
   const unavailable = isFA ? "داده هنوز دریافت نشده" : "Awaiting live telemetry";
-  const stateLabel = apiHealthy ? (isFA ? "عملیاتی" : "Operational") : apiReachable ? (isFA ? "نیازمند بررسی" : "Needs attention") : (isFA ? "بدون اتصال" : "Offline");
+  const stateLabel = apiHealthy && databaseHealthy ? (isFA ? "عملیاتی" : "Operational") : apiReachable ? (isFA ? "نیازمند بررسی" : "Needs attention") : (isFA ? "بدون اتصال" : "Offline");
 
   return <main className="dashboard-shell pro-dashboard" dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
-        <div className="brand-lockup"><div className="brand-mark">A<span>✦</span></div><div><strong>AMIN PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
+        <div className="brand-lockup"><div className="brand-mark">A<span>✦</span></div><div><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <button ref={mobileMenuButtonRef} className="mobile-menu-toggle" type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-controls="primary-navigation" aria-expanded={mobileNavOpen} aria-label={mobileNavOpen ? (isFA ? "بستن منو" : "Close navigation") : (isFA ? "باز کردن منو" : "Open navigation")}>{mobileNavOpen ? "×" : "☰"}</button>
       </div>
       <div className="nav-caption">{isFA ? "فضای مدیریت" : "WORKSPACE"}</div>
@@ -448,7 +448,7 @@ export default function App() {
 
       <section className="dashboard-lower-grid">
         <article className="pro-panel resource-panel">
-          <div className="pro-panel-heading"><div><small>{isFA ? "مانیتورینگ لحظه‌ای" : "LIVE MONITORING"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{isFA ? "داده واقعی" : "LIVE DATA"}</span></div>
+          <div className="pro-panel-heading"><div><small>{isFA ? "پایش منابع سرور" : "SERVER RESOURCE TELEMETRY"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{isFA ? "در انتظار داده" : "AWAITING DATA"}</span></div>
           <div className="resource-grid">
             <div className="resource-meter cpu-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>CPU</strong><small>{unavailable}</small></div>
             <div className="resource-meter ram-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>RAM</strong><small>{unavailable}</small></div>
@@ -491,7 +491,7 @@ export default function App() {
         </div>
       </section>
 
-      <footer className="dashboard-footer">AMIN PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
+      <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
   </main>;
 }
