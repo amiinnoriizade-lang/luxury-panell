@@ -577,3 +577,117 @@ button:disabled{cursor:not-allowed}
   .field-wrap,.primary-button{height:51px}
 }
 @media(prefers-reduced-motion:reduce){.mascot-illustration{animation:none}}
+
+
+/* Exact user-provided login artwork: keep the original image untouched and place real auth controls over its printed form. */
+.login-shell{
+  position:relative;
+  min-height:100svh;
+  height:100svh;
+  overflow:hidden;
+  background:#030610 url("../file_00000000fff88210867ff3848a490feb.png") center center / 100% 100% no-repeat;
+}
+.login-shell:after,.login-shell .ambient,.login-topbar,.login-art,.login-footer{display:none!important}
+.login-content{
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  max-width:none;
+  min-height:0;
+  margin:0;
+  padding:0;
+}
+.login-card{
+  position:absolute;
+  top:37.7%;
+  right:12.0%;
+  width:34.3%;
+  max-width:none;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  backdrop-filter:none;
+}
+.login-card:before,.login-card>.eyebrow,.login-card>h1,.login-card>.muted,.login-card>.login-foot{display:none!important}
+.login-card form{display:flex;flex-direction:column;gap:0}
+.login-card label{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.login-card .field-wrap{
+  position:relative;
+  height:8.35vh;
+  min-height:42px;
+  margin:0 0 2.55vh;
+  padding:0 5.2%;
+  border:0;
+  border-radius:18px;
+  background:transparent;
+  box-shadow:none;
+}
+.login-card .field-wrap:focus-within{border:0;box-shadow:none}
+.login-card .field-icon,.login-card .show-password{display:none!important}
+.login-card .field-wrap input{
+  width:100%;
+  height:100%;
+  padding:0 8px;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:#fff;
+  text-align:right;
+  font-size:clamp(13px,1.35vw,21px);
+  font-weight:700;
+  text-shadow:0 1px 5px #000;
+}
+.login-card .field-wrap input::placeholder{color:transparent}
+.login-card .field-wrap input:focus{box-shadow:inset 0 0 0 2px #39e5f0aa;border-radius:16px}
+.login-card .primary-button{
+  height:9.55vh;
+  min-height:48px;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:22px;
+  background:transparent;
+  box-shadow:none;
+  color:transparent;
+  font-size:0;
+}
+.login-card .primary-button:hover{filter:none;box-shadow:none}
+.login-card .primary-button span{display:none}
+.login-card .error-message{
+  position:absolute;
+  top:calc(100% + 1vh);
+  right:0;
+  width:100%;
+  padding:7px 10px;
+  border-radius:8px;
+  background:#300b2beF;
+  color:#fff;
+  font-size:12px;
+  text-align:center;
+}
+.login-card .session-notice{display:none}
+@media(max-width:760px){
+  .login-shell{
+    height:100svh;
+    min-height:620px;
+    background-size:auto 100%;
+    background-position: right center;
+  }
+  .login-card{
+    top:37.7%;
+    right:7.7%;
+    width:43%;
+  }
+  .login-card .field-wrap{height:8.35vh;min-height:40px;margin-bottom:2.55vh;padding:0 4%}
+  .login-card .primary-button{height:9.55vh;min-height:45px}
+}
+@media(max-width:420px){
+  .login-shell{min-height:560px;background-size:auto 100%;background-position:right center}
+  .login-card{right:7.5%;width:43.5%;top:37.7%}
+  .login-card .field-wrap{min-height:38px}
+  .login-card .primary-button{min-height:42px}
+}
