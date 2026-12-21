@@ -89,7 +89,7 @@ func TestBuildVLESSGRPCTransport(t *testing.T) {
 
 func TestRejectTransportOptionMismatchAndControlCharacters(t *testing.T) {
 	cases := []struct {
-		name string
+		name   string
 		mutate func(*Inbound)
 	}{
 		{"raw with path", func(in *Inbound) { in.Path = "/edge" }},
@@ -100,6 +100,8 @@ func TestRejectTransportOptionMismatchAndControlCharacters(t *testing.T) {
 		{"grpc with host", func(in *Inbound) { in.Transport = TransportGRPC; in.Host = "cdn.example.com" }},
 		{"grpc service slash", func(in *Inbound) { in.Transport = TransportGRPC; in.ServiceName = "bad/service" }},
 		{"unknown transport", func(in *Inbound) { in.Transport = "quic" }},
+		{"vision flow over websocket", func(in *Inbound) { in.Transport = TransportWS; in.Clients[0].Flow = "xtls-rprx-vision" }},
+		{"vision flow over grpc", func(in *Inbound) { in.Transport = TransportGRPC; in.Clients[0].Flow = "xtls-rprx-vision" }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
