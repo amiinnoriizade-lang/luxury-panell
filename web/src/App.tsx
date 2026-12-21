@@ -189,6 +189,12 @@ export default function App() {
     setRefreshing(false);
   }
 
+  useEffect(() => {
+    if (view !== "dashboard") return;
+    const interval = window.setInterval(() => void refreshStatus(), 15000);
+    return () => window.clearInterval(interval);
+  }, [view]);
+
   async function loadDashboard() {
     const identity = await api.me();
     const csrfResponse = await api.csrf();
@@ -249,6 +255,8 @@ export default function App() {
     setAdmin(null);
     setCsrf("");
     setStatus(null);
+    setDashboardData(null);
+    setDashboardError("");
     setStatusError("");
     setLogoutError("");
     setPassword("");
@@ -434,7 +442,7 @@ export default function App() {
         <div className="server-hero-copy">
           <div className="hero-kicker">{isFA ? "نمای کلی سرور اصلی" : "PRIMARY SERVER OVERVIEW"} <span className="hero-live"><i/>{apiReachable ? (isFA ? "API متصل" : "API CONNECTED") : (isFA ? "API قطع" : "API OFFLINE")}</span></div>
           <h2>{isFA ? "زیرساخت شما، یک نگاه" : "Your infrastructure. One view."}</h2>
-          <p>{isFA ? "وضعیت واقعی سرور پس از اتصال عامل مانیتورینگ در این بخش نمایش داده می‌شود." : "Live host metrics will appear here when the server telemetry agent is connected."}</p>
+          <p>{isFA ? "منابع سیستم مستقیماً از میزبان خوانده می‌شوند و موقعیت جغرافیایی در صورت دسترسی شبکه نمایش داده می‌شود." : "Host resources are read locally; geolocation appears when the server can reach its lookup provider."}</p>
           <div className="server-meta-grid">
             <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>{countryFlag(dashboardData?.telemetry.country_code)} {dashboardData?.telemetry.country ?? "—"}</strong><em>{dashboardData?.telemetry.city ?? (isFA ? "موقعیت شناسایی نشده" : "Location unavailable")}</em></div>
             <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل / میزبان" : "OS / HOST"}</small><strong>{dashboardData?.telemetry.os ?? "—"}</strong><em>{dashboardData?.telemetry.hostname ?? (isFA ? "شناسایی نشده" : "Not detected")}</em></div>
@@ -469,7 +477,7 @@ export default function App() {
 
       <section className="dashboard-lower-grid">
         <article className="pro-panel resource-panel">
-          <div className="pro-panel-heading"><div><small>{isFA ? "پایش منابع سرور" : "SERVER RESOURCE TELEMETRY"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{isFA ? "در انتظار داده" : "AWAITING DATA"}</span></div>
+          <div className="pro-panel-heading"><div><small>{isFA ? "پایش منابع سرور" : "SERVER RESOURCE TELEMETRY"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{dashboardData ? (isFA ? "داده زنده" : "LIVE TELEMETRY") : (isFA ? "در انتظار داده" : "AWAITING DATA")}</span></div>
           <div className="resource-grid">
             <div className="resource-meter cpu-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.cpu_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>CPU</strong><small>{dashboardData ? (isFA ? "مصرف لحظه‌ای" : "Current utilization") : unavailable}</small></div>
             <div className="resource-meter ram-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.memory_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>RAM</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.memory_used_bytes)} / ${formatBytes(dashboardData.telemetry.memory_total_bytes)}` : unavailable}</small></div>
