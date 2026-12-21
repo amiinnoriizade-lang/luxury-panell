@@ -181,7 +181,9 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if xrayCreate.Code != http.StatusCreated {
 		t.Fatalf("Xray inbound create status=%d body=%s", xrayCreate.Code, xrayCreate.Body.String())
 	}
-	var createdXray struct { Inbound xrayInboundDTO `json:"inbound"` }
+	var createdXray struct {
+		Inbound xrayInboundDTO `json:"inbound"`
+	}
 	if err = json.Unmarshal(xrayCreate.Body.Bytes(), &createdXray); err != nil || createdXray.Inbound.ID == "" {
 		t.Fatalf("invalid Xray inbound response: %+v error=%v", createdXray, err)
 	}
@@ -199,7 +201,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if xrayList.Code != http.StatusOK || bytes.Contains(xrayList.Body.Bytes(), []byte(realityPrivateKey)) {
 		t.Fatalf("Xray inbound list exposed secret or failed: status=%d body=%s", xrayList.Code, xrayList.Body.String())
 	}
-	xrayClient := map[string]string{"id":"123e4567-e89b-12d3-a456-426614174001","email":"second-client"}
+	xrayClient := map[string]string{"id": "123e4567-e89b-12d3-a456-426614174001", "email": "second-client"}
 	xrayAdd := postJSON(t, handler, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID+"/clients", xrayClient, cookies[0], refreshed.Token)
 	if xrayAdd.Code != http.StatusCreated {
 		t.Fatalf("Xray client create status=%d body=%s", xrayAdd.Code, xrayAdd.Body.String())
@@ -228,7 +230,6 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = pool.QueryRow(ctx, "SELECT count(*) FROM xray_inbounds").Scan(&remainingXray); err != nil || remainingXray != 0 {
 		t.Fatalf("Xray inbound row remains: count=%d error=%v", remainingXray, err)
 	}
-
 
 	tokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-test", "expires_in_days": 30, "scopes": []string{"panel:read"}}, cookies[0], refreshed.Token)
 	if tokenResp.Code != http.StatusCreated {
