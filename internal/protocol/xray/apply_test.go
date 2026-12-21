@@ -135,7 +135,6 @@ func TestApplyRefusesSymlinkConfig(t *testing.T) {
 	}
 }
 
-
 func TestAllowedXraySystemctlCommands(t *testing.T) {
 	allowed := [][]string{
 		{"restart", ServiceName},
