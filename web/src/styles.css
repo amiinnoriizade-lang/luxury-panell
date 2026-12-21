@@ -764,3 +764,112 @@ button:disabled{cursor:not-allowed}
   opacity:1!important;
   pointer-events:auto!important;
 }
+
+
+/* LUXURY PANEL dashboard layout: right glass navigation and bright crystal metric tiles. */
+.pro-dashboard{
+  grid-template-columns:minmax(0,1fr) 270px!important;
+  background:
+    radial-gradient(ellipse at 12% 0%,#1b587044,transparent 38%),
+    radial-gradient(ellipse at 78% 45%,#4a1f6840,transparent 42%),
+    #080b16!important;
+}
+.pro-dashboard>.sidebar{
+  grid-column:2!important;grid-row:1!important;
+  border-inline-start:1px solid #ffffff20!important;border-inline-end:0!important;
+  background:linear-gradient(165deg,#111a2be8,#101323e8 55%,#19142be8)!important;
+  box-shadow:-18px 0 55px #0005,inset 1px 0 #ffffff0b;
+  backdrop-filter:blur(24px);
+}
+.pro-dashboard>.dashboard-main{grid-column:1!important;grid-row:1!important;min-width:0}
+.pro-dashboard .sidebar-brand .brand-mark,
+.pro-dashboard .topbar-brand .brand-mark{
+  background:linear-gradient(145deg,#ffe6a0,#d6a53c 52%,#8c5c17)!important;
+  color:#201506!important;border:1px solid #ffe6a0;
+  box-shadow:0 0 28px #e6b94c55,inset 0 1px #fff9!important;
+}
+.pro-dashboard .sidebar-brand strong,.pro-dashboard .topbar-brand strong{color:#fff1c8}
+.pro-dashboard .topbar-brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.pro-dashboard .topbar-brand .brand-mark{width:42px;height:42px;border-radius:13px;font-size:23px}
+.pro-dashboard .topbar-brand .brand-copy{display:flex;flex-direction:column;gap:4px;letter-spacing:1.5px}
+.pro-dashboard .topbar-brand .brand-copy strong{font-size:11px}
+.pro-dashboard .topbar-brand .brand-copy small{font-size:7px;letter-spacing:1.7px;color:#a89b7b}
+.pro-dashboard .pro-topbar{align-items:center;gap:22px;flex-wrap:wrap}
+.pro-dashboard .topbar-title{flex:1;min-width:190px}
+.pro-dashboard .sidebar nav{gap:10px}
+.pro-dashboard .nav-item{
+  min-height:49px;border-radius:15px!important;
+  border:1px solid #ffffff22!important;
+  background:linear-gradient(135deg,#ffffff18,#ffffff06)!important;
+  box-shadow:inset 0 1px #ffffff20,0 8px 22px #0002;
+  backdrop-filter:blur(16px);
+  transition:transform .2s,border-color .2s,box-shadow .2s;
+}
+.pro-dashboard .nav-item:hover:not(:disabled){transform:translateX(-3px);border-color:#ffffff55!important;box-shadow:0 10px 28px #0004,inset 0 1px #ffffff30}
+.pro-dashboard .nav-item.active{background:linear-gradient(110deg,#ed5ba63d,#9360e638)!important;border-color:#ef8bc5a8!important;box-shadow:0 0 24px #e85aa62b,inset 0 1px #ffffff38}
+.pro-dashboard .nav-item.nav-tone-cyan>span{background:#27d7d52c;color:#6af4ec}
+.pro-dashboard .nav-item.nav-tone-violet>span{background:#a77bff30;color:#c5a6ff}
+.pro-dashboard .nav-item.nav-tone-amber>span{background:#f3bd5930;color:#ffda8b}
+.pro-dashboard .nav-item.nav-tone-mint>span{background:#42d7a82b;color:#81f1c8}
+.pro-dashboard .overview-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pro-dashboard .overview-card{
+  min-height:158px;padding:19px;border-radius:21px;
+  border:1px solid #ffffff38;
+  background:linear-gradient(145deg,#ffffff24,#ffffff09 58%,#ffffff04);
+  box-shadow:0 18px 38px #0003,inset 0 1px #ffffff50;
+  backdrop-filter:blur(22px);
+  overflow:hidden;position:relative;
+}
+.pro-dashboard .overview-card:before{
+  content:"";position:absolute;inset:0 auto 0 0;width:4px;
+  background:linear-gradient(180deg,var(--card-accent),transparent);
+  box-shadow:0 0 20px var(--card-accent);
+}
+.pro-dashboard .users-card{--card-accent:#49d9e8;background:linear-gradient(135deg,#28c7db35,#ffffff0a 70%)}
+.pro-dashboard .online-card{--card-accent:#5ee0a2;background:linear-gradient(135deg,#31d99b35,#ffffff0a 70%)}
+.pro-dashboard .expired-card{--card-accent:#ff83bd;background:linear-gradient(135deg,#ed5ca535,#ffffff0a 70%)}
+.pro-dashboard .overview-icon{width:38px;height:38px;border-radius:13px;background:#ffffff1d;box-shadow:inset 0 1px #ffffff40;color:var(--card-accent);font-size:21px}
+.pro-dashboard .overview-card>small{font-size:10px;letter-spacing:1.4px;color:#d4d7e8}
+.pro-dashboard .overview-card>strong{font-size:32px;text-shadow:0 0 22px #ffffff25}
+.pro-dashboard .overview-card p{color:#c3c6d6;font-size:9px}
+.pro-dashboard .mini-bars{opacity:.55}
+.pro-dashboard .protocol-showcase,.pro-dashboard .pro-panel,.pro-dashboard .health-strip{
+  border:1px solid #ffffff25!important;
+  background:linear-gradient(145deg,#ffffff17,#ffffff06)!important;
+  box-shadow:0 16px 42px #0003,inset 0 1px #ffffff25!important;
+  backdrop-filter:blur(20px);
+}
+.pro-dashboard .protocol-tile{
+  border:1px solid #ffffff2a!important;border-radius:17px!important;
+  background:linear-gradient(145deg,#ffffff20,#ffffff08)!important;
+  box-shadow:inset 0 1px #ffffff30,0 12px 25px #0002;
+  animation:protocol-float 5s ease-in-out infinite;
+}
+.pro-dashboard .protocol-tile:nth-child(2){animation-delay:.4s}
+.pro-dashboard .protocol-tile:nth-child(3){animation-delay:.8s}
+.pro-dashboard .protocol-tile:nth-child(4){animation-delay:1.2s}
+.pro-dashboard .protocol-tile:nth-child(5){animation-delay:1.6s}
+@keyframes protocol-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(max-width:1100px){
+  .pro-dashboard{grid-template-columns:minmax(0,1fr) 238px!important}
+  .pro-dashboard .overview-stats{gap:10px}
+  .pro-dashboard .overview-card{padding:14px}
+}
+@media(max-width:760px){
+  .pro-dashboard{display:block!important}
+  .pro-dashboard>.sidebar{display:block;min-height:0;padding:10px 14px!important;border:0!important;border-bottom:1px solid #ffffff20!important}
+  .pro-dashboard .sidebar-brand{padding:0!important}
+  .pro-dashboard .sidebar-brand .brand-lockup{display:none}
+  .pro-dashboard .mobile-menu-toggle{display:inline-grid!important;place-items:center}
+  .pro-dashboard .dashboard-main{padding:18px 14px!important}
+  .pro-dashboard .topbar-brand{width:100%;order:0}
+  .pro-dashboard .topbar-title{order:1}
+  .pro-dashboard .header-actions{order:2;width:100%;justify-content:flex-start}
+  .pro-dashboard .overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){
+  .pro-dashboard .overview-stats{grid-template-columns:1fr}
+  .pro-dashboard .overview-card{min-height:130px}
+  .pro-dashboard .topbar-brand .brand-copy strong{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.pro-dashboard .protocol-tile{animation:none}}
