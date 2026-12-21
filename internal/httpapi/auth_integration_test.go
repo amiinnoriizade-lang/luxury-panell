@@ -8,13 +8,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type fakeXrayCommandRunner struct{}
+
+func (fakeXrayCommandRunner) Run(context.Context, string, ...string) error { return nil }
 
 func TestAuthLifecyclePostgres(t *testing.T) {
 	dsn := os.Getenv("LUXURY_TEST_DATABASE_URL")
@@ -101,7 +107,21 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatal("reseller account lookup index was not created by migrations")
 	}
 
-	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true})
+	xrayRoot := t.TempDir()
+	xrayBinary := filepath.Join(xrayRoot, "xray")
+	if err = os.WriteFile(xrayBinary, []byte("test binary"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	xrayConfigDir := filepath.Join(xrayRoot, "state")
+	if err = os.Mkdir(xrayConfigDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	xrayManager := &xray.Manager{
+		BinaryPath: xrayBinary,
+		ConfigPath: filepath.Join(xrayConfigDir, "config.json"),
+		Runner: fakeXrayCommandRunner{},
+	}
+	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true, Secrets: secretRepo, Xray: xrayManager})
 	setupBody := map[string]any{"setup_token": "one-time-setup-secret", "username": "owner", "password": "a very long test password"}
 	setup := postJSON(t, handler, "/api/v1/setup", setupBody, nil, "")
 	if setup.Code != http.StatusOK {
@@ -148,6 +168,50 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if refreshed.Token == "" || refreshed.Token == session.CSRFToken {
 		t.Fatal("CSRF token was not rotated")
 	}
+
+	// Xray inbound creation applies the combined configuration while persisting
+	// Reality private material only through the authenticated encrypted vault.
+	const realityPrivateKey = "VERY-SECRET-REALITY-PRIVATE-KEY"
+	xrayCreate := postJSON(t, handler, "/api/v1/protocols/xray/inbounds", map[string]any{
+		"tag": "vless-reality-main", "port": 443, "security": "reality", "transport": "raw",
+		"reality_dest": "example.com:443", "server_names": []string{"example.com"},
+		"reality_key": realityPrivateKey, "short_ids": []string{"a1b2"},
+		"clients": []map[string]string{{"id": "123e4567-e89b-12d3-a456-426614174000", "email": "integration-test"}},
+	}, cookies[0], refreshed.Token)
+	if xrayCreate.Code != http.StatusCreated {
+		t.Fatalf("Xray inbound create status=%d body=%s", xrayCreate.Code, xrayCreate.Body.String())
+	}
+	var createdXray struct { Inbound xrayInboundDTO `json:"inbound"` }
+	if err = json.Unmarshal(xrayCreate.Body.Bytes(), &createdXray); err != nil || createdXray.Inbound.ID == "" {
+		t.Fatalf("invalid Xray inbound response: %+v error=%v", createdXray, err)
+	}
+	var encryptedXraySecret []byte
+	if err = pool.QueryRow(ctx, "SELECT ciphertext FROM encrypted_secrets WHERE resource_type='xray_inbound' AND resource_id=$1 AND field_name='config'", createdXray.Inbound.ID).Scan(&encryptedXraySecret); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(encryptedXraySecret, []byte(realityPrivateKey)) {
+		t.Fatal("Xray Reality private key was stored in plaintext")
+	}
+	xrayList := httptest.NewRecorder()
+	xrayListReq := httptest.NewRequest(http.MethodGet, "/api/v1/protocols/xray/inbounds", nil)
+	xrayListReq.AddCookie(cookies[0])
+	handler.ServeHTTP(xrayList, xrayListReq)
+	if xrayList.Code != http.StatusOK || bytes.Contains(xrayList.Body.Bytes(), []byte(realityPrivateKey)) {
+		t.Fatalf("Xray inbound list exposed secret or failed: status=%d body=%s", xrayList.Code, xrayList.Body.String())
+	}
+	xrayDeleteReq := httptest.NewRequest(http.MethodDelete, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID, nil)
+	xrayDeleteReq.AddCookie(cookies[0])
+	xrayDeleteReq.Header.Set("X-CSRF-Token", refreshed.Token)
+	xrayDelete := httptest.NewRecorder()
+	handler.ServeHTTP(xrayDelete, xrayDeleteReq)
+	if xrayDelete.Code != http.StatusNoContent {
+		t.Fatalf("Xray inbound delete status=%d body=%s", xrayDelete.Code, xrayDelete.Body.String())
+	}
+	var remainingXray int
+	if err = pool.QueryRow(ctx, "SELECT count(*) FROM xray_inbounds").Scan(&remainingXray); err != nil || remainingXray != 0 {
+		t.Fatalf("Xray inbound row remains: count=%d error=%v", remainingXray, err)
+	}
+
 
 	tokenResp := postJSON(t, handler, "/api/v1/api-tokens", map[string]any{"label": "node-test", "expires_in_days": 30, "scopes": []string{"panel:read"}}, cookies[0], refreshed.Token)
 	if tokenResp.Code != http.StatusCreated {

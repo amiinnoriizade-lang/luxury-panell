@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -257,7 +256,7 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 		return err
 	}
 	if err := s.xray.Apply(r.Context(), combined); err != nil {
-		return errors.Join(fmt.Errorf("apply Xray configuration: %w", err))
+		return fmt.Errorf("apply Xray configuration: %w", err)
 	}
 	return nil
 }
