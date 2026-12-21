@@ -147,8 +147,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	// authoritative connection events; an enabled account is not an online user.
 	writeJSON(w, http.StatusOK, map[string]any{
 		"accounts": map[string]any{
-			"total": totalAccounts,
-			"online": nil,
+			"total":   totalAccounts,
+			"online":  nil,
 			"expired": expiredAccounts,
 		},
 		"telemetry": telemetry.Collect(r.Context()),
