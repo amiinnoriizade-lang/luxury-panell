@@ -130,10 +130,13 @@ func Validate(in Inbound) error {
 			return fmt.Errorf("raw transport does not accept path, host or service name")
 		}
 	case TransportWS:
+		if in.Security == SecurityReality {
+			return fmt.Errorf("REALITY is not supported with WebSocket transport")
+		}
 		if in.ServiceName != "" {
 			return fmt.Errorf("WebSocket transport does not accept a gRPC service name")
 		}
-		if in.Path != "" && (!strings.HasPrefix(in.Path, "/") || strings.ContainsAny(in.Path, "\r\n\x00")) {
+		if in.Path != "" && (!strings.HasPrefix(in.Path, "/") || strings.ContainsAny(in.Path, " \\\r\n\x00")) {
 			return fmt.Errorf("WebSocket path must begin with / and contain no control characters")
 		}
 		if strings.ContainsAny(in.Host, " /\\\r\n\x00") {
@@ -178,6 +181,9 @@ func Validate(in Inbound) error {
 			return fmt.Errorf("TLS certificate and private key paths are required")
 		}
 	case SecurityReality:
+		if transport != TransportRaw && transport != TransportGRPC {
+			return fmt.Errorf("REALITY requires raw or gRPC transport")
+		}
 		if host, port, err := net.SplitHostPort(in.RealityDest); err != nil || host == "" || port == "" {
 			return fmt.Errorf("REALITY destination must include host and port")
 		}
