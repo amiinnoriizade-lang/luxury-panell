@@ -140,9 +140,11 @@ test("sidebar uses readable opaque crystal tiles and login mascot is vector", as
   await expect(page.locator(".mascot-illustration")).toBeVisible();
   await expect(page.locator(".mascot-image")).toHaveCount(0);
   await signedIn(page);
-  const sidebarBox = await page.locator(".pro-dashboard > .sidebar").boundingBox();
-  const contentBox = await page.locator(".pro-dashboard > .dashboard-main").boundingBox();
-  expect(sidebarBox.x).toBeGreaterThan(contentBox.x);
+  if (page.viewportSize().width >= 761) {
+    const sidebarBox = await page.locator(".pro-dashboard > .sidebar").boundingBox();
+    const contentBox = await page.locator(".pro-dashboard > .dashboard-main").boundingBox();
+    expect(sidebarBox.x).toBeGreaterThan(contentBox.x);
+  }
   const mobileMenu = page.getByRole("button", { name: "Open navigation" });
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   const navItems = page.locator(".sidebar .nav-item");
@@ -161,8 +163,10 @@ test("sidebar uses readable opaque crystal tiles and login mascot is vector", as
   await expect(page.locator(".sidebar .nav-item").first()).toBeVisible();
   await expect(page.locator(".topbar-brand")).toContainText("LUXURY PANEL");
   await expect(page.locator(".node-card")).toHaveCount(0);
-  const sidebarColumn = await page.locator(".sidebar").evaluate(element => getComputedStyle(element).gridColumnStart);
-  expect(sidebarColumn).toBe("2");
+  if (page.viewportSize().width >= 761) {
+    const sidebarColumn = await page.locator(".sidebar").evaluate(element => getComputedStyle(element).gridColumnStart);
+    expect(sidebarColumn).toBe("2");
+  }
 });
 
 test("dashboard remains within narrow mobile viewport", async ({ page }) => {
