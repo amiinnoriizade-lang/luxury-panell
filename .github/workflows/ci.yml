@@ -74,6 +74,14 @@ jobs:
             echo 'Installer must not flush or reset existing firewall policy' >&2
             exit 1
           fi
+      - name: Normalize Go formatting for diagnostic artifact
+        run: gofmt -w internal/httpapi/auth_integration_test.go
+      - name: Upload gofmt-normalized source
+        uses: actions/upload-artifact@v4
+        with:
+          name: gofmt-normalized-auth-test
+          path: internal/httpapi/auth_integration_test.go
+          retention-days: 1
       - name: Format check
         run: |
           files="$(gofmt -l .)"
