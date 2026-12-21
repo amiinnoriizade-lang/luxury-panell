@@ -13,6 +13,18 @@ const status = {
   },
 };
 
+const dashboard = {
+  accounts: { total: 27, online: null, expired: 4 },
+  telemetry: {
+    hostname: "qa-host", os: "Ubuntu 24.04 LTS", cpu_percent: 23,
+    memory_total_bytes: 8589934592, memory_used_bytes: 4294967296, memory_percent: 50,
+    disk_total_bytes: 107374182400, disk_used_bytes: 53687091200, disk_percent: 50,
+    network_rx_bytes: 1048576, network_tx_bytes: 2097152,
+    public_ip: "203.0.113.8", city: "Frankfurt", country: "Germany",
+    country_code: "DE", collected_at: "2026-12-21T12:00:00Z",
+  },
+};
+
 async function signedIn(page) {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 200, contentType: "application/json",
@@ -25,6 +37,7 @@ async function signedIn(page) {
   await page.route("**/api/v1/status", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(status),
   }));
+  await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
 }
@@ -70,12 +83,16 @@ test("successful login opens the dashboard with honest protocol states", async (
   await page.route("**/api/v1/status", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(status),
   }));
+  await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.goto("/");
   await page.getByLabel("USERNAME").fill("qa-owner");
   await page.locator("#password").fill("test-password");
   await page.getByRole("button", { name: /Sign in securely/ }).click();
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.getByText("Not implemented").first()).toBeVisible();
+  await expect(page.getByText("27", { exact: true })).toBeVisible();
+  await expect(page.getByText("Germany", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ubuntu 24.04 LTS", { exact: true })).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
 });
 
@@ -93,6 +110,7 @@ test("dashboard reports degraded control plane when database is unavailable", as
     status: 200, contentType: "application/json",
     body: JSON.stringify({ ...status, database: "unavailable" }),
   }));
+  await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.getByText("Needs attention", { exact: true })).toBeVisible();
@@ -184,6 +202,7 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.route("**/api/v1/status", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(status),
   }));
+  await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.reload();
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("dashboard-mobile.png"), fullPage: true });
