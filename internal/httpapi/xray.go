@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -128,6 +129,12 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal_error")
 		return
 	}
+	unlock, err := s.lockXray(r)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_busy")
+		return
+	}
+	defer unlock()
 	_, err = s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security)
 		VALUES($1,$2,$3,$4,$5)`, id, in.Tag, in.Port, in.Transport, in.Security)
 	if err != nil {
@@ -141,7 +148,12 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_inbounds WHERE id=$1", id)
-		_, _ = s.secrets.Delete(r.Context(), "xray_inbound", id, "config")
+		if _, err = s.secrets.Delete(r.Context(), "xray_inbound", id, "config"); err != nil {
+		_, _ = s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security,enabled,created_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, previous.ID, previous.Tag, previous.Port, previous.Transport, previous.Security, previous.Enabled, previous.CreatedAt, previous.UpdatedAt)
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_delete_failed")
+		return
+	}
 		writeError(w, http.StatusBadGateway, "xray_apply_failed")
 		return
 	}
@@ -166,6 +178,12 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	unlock, err := s.lockXray(r)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_busy")
+		return
+	}
+	defer unlock()
 	var previous xrayInboundDTO
 	err := s.db.QueryRow(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
 		FROM xray_inbounds WHERE id=$1`, id).Scan(&previous.ID, &previous.Tag, &previous.Port, &previous.Transport, &previous.Security, &previous.Enabled, &previous.CreatedAt, &previous.UpdatedAt)
@@ -242,4 +260,20 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 		return errors.Join(fmt.Errorf("apply Xray configuration: %w", err))
 	}
 	return nil
+}
+
+
+func (s *Server) lockXray(r *http.Request) (func(), error) {
+	conn, err := s.db.Acquire(r.Context())
+	if err != nil {
+		return nil, fmt.Errorf("acquire Xray configuration lock: %w", err)
+	}
+	if _, err = conn.Exec(r.Context(), "SELECT pg_advisory_lock(731942683)"); err != nil {
+		conn.Release()
+		return nil, fmt.Errorf("lock Xray configuration: %w", err)
+	}
+	return func() {
+		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock(731942683)")
+		conn.Release()
+	}, nil
 }
