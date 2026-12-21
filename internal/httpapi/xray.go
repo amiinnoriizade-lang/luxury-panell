@@ -12,38 +12,24 @@ import (
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
 
-var xrayClientIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}package httpapi
-
-import (
-	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
-	"regexp"
-	"strings"
-	"time"
-
-	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
-)
-
-)
+var xrayClientIDPattern = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
 type xrayClientDTO struct {
-	ID string `json:"id"`
+	ID    string `json:"id"`
 	Email string `json:"email"`
-	Flow string `json:"flow,omitempty"`
+	Flow  string `json:"flow,omitempty"`
 }
 
 type xrayInboundDTO struct {
-	Clients []xrayClientDTO `json:"clients"`
-	ID        string    `json:"id"`
-	Tag       string    `json:"tag"`
-	Port      int       `json:"port"`
-	Transport string    `json:"transport"`
-	Security  string    `json:"security"`
-	Enabled   bool      `json:"enabled"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        string          `json:"id"`
+	Tag       string          `json:"tag"`
+	Port      int             `json:"port"`
+	Transport string          `json:"transport"`
+	Security  string          `json:"security"`
+	Enabled   bool            `json:"enabled"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
+	Clients   []xrayClientDTO `json:"clients"`
 }
 
 func (s *Server) xrayAuthorization(w http.ResponseWriter, r *http.Request, write bool) (principal, bool) {
@@ -88,17 +74,18 @@ func (s *Server) listXrayInbounds(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
 		return
 	}
-	defer rows.Close()
 	items := make([]xrayInboundDTO, 0)
 	for rows.Next() {
 		var item xrayInboundDTO
 		if err := rows.Scan(&item.ID, &item.Tag, &item.Port, &item.Transport, &item.Security, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			rows.Close()
 			writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
 			return
 		}
 		items = append(items, item)
 	}
-	if rows.Err() != nil {
+	if err := rows.Err(); err != nil {
+		rows.Close()
 		writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
 		return
 	}
@@ -128,21 +115,21 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Tag         string            `json:"tag"`
-		Listen      string            `json:"listen"`
-		Port        int               `json:"port"`
-		Security    string            `json:"security"`
-		Transport   string            `json:"transport"`
-		Path        string            `json:"path"`
-		Host        string            `json:"host"`
-		ServiceName string            `json:"service_name"`
-		Clients     []xray.Client     `json:"clients"`
-		Certificate string            `json:"certificate"`
-		PrivateKey  string            `json:"private_key"`
-		RealityDest string            `json:"reality_dest"`
-		ServerNames []string          `json:"server_names"`
-		RealityKey  string            `json:"reality_key"`
-		ShortIDs    []string          `json:"short_ids"`
+		Tag         string        `json:"tag"`
+		Listen      string        `json:"listen"`
+		Port        int           `json:"port"`
+		Security    string        `json:"security"`
+		Transport   string        `json:"transport"`
+		Path        string        `json:"path"`
+		Host        string        `json:"host"`
+		ServiceName string        `json:"service_name"`
+		Clients     []xray.Client `json:"clients"`
+		Certificate string        `json:"certificate"`
+		PrivateKey  string        `json:"private_key"`
+		RealityDest string        `json:"reality_dest"`
+		ServerNames []string      `json:"server_names"`
+		RealityKey  string        `json:"reality_key"`
+		ShortIDs    []string      `json:"short_ids"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -198,6 +185,10 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_readback_failed")
 		return
+	}
+	item.Clients = make([]xrayClientDTO, 0, len(in.Clients))
+	for _, client := range in.Clients {
+		item.Clients = append(item.Clients, xrayClientDTO{ID: client.ID, Email: client.Email, Flow: client.Flow})
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"inbound": item})
 }
@@ -291,8 +282,8 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 		return err
 	}
 	combined, err := json.Marshal(struct {
-		Log      json.RawMessage   `json:"log"`
-		Inbounds []json.RawMessage `json:"inbounds"`
+		Log       json.RawMessage   `json:"log"`
+		Inbounds  []json.RawMessage `json:"inbounds"`
 		Outbounds []json.RawMessage `json:"outbounds"`
 	}{Log: logConfig, Inbounds: inbounds, Outbounds: outbounds})
 	if err != nil {
@@ -303,7 +294,6 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	}
 	return nil
 }
-
 
 func (s *Server) lockXray(r *http.Request) (func(), error) {
 	conn, err := s.db.Acquire(r.Context())
@@ -319,7 +309,6 @@ func (s *Server) lockXray(r *http.Request) (func(), error) {
 		conn.Release()
 	}, nil
 }
-
 
 func extractXrayClients(config []byte, tag string) ([]xrayClientDTO, error) {
 	var root map[string]json.RawMessage
@@ -342,9 +331,9 @@ func extractXrayClients(config []byte, tag string) ([]xrayClientDTO, error) {
 		if err := json.Unmarshal(inbound["settings"], &settings); err != nil {
 			return nil, err
 		}
-		var clients []xrayClientDTO
+		clients := make([]xrayClientDTO, 0)
 		if len(settings["clients"]) == 0 {
-			return []xrayClientDTO{}, nil
+			return clients, nil
 		}
 		if err := json.Unmarshal(settings["clients"], &clients); err != nil {
 			return nil, err
