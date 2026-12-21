@@ -43,8 +43,8 @@ func TestStatusDoesNotClaimUnimplementedProtocols(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Status != "ok" {
-		t.Errorf("API status = %q, want ok", body.Status)
+	if body.Status != "degraded" {
+		t.Errorf("API status = %q, want degraded when database is not configured", body.Status)
 	}
 	if body.Release != "development" {
 		t.Errorf("release = %q, want development", body.Release)
