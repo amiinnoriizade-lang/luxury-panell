@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"time"
 	"path/filepath"
-	)
+	"time"
+)
 
 const ServiceName = "luxury-panel-xray.service"
 
