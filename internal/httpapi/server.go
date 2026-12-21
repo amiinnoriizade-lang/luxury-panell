@@ -103,6 +103,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
+// status reports application health and the protocol capabilities currently available.
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	dbStatus := "not_configured"
 	if s.db != nil {
