@@ -147,12 +147,9 @@ func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_inbounds WHERE id=$1", id)
-		if _, err = s.secrets.Delete(r.Context(), "xray_inbound", id, "config"); err != nil {
-		_, _ = s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security,enabled,created_at,updated_at)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, previous.ID, previous.Tag, previous.Port, previous.Transport, previous.Security, previous.Enabled, previous.CreatedAt, previous.UpdatedAt)
-		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_delete_failed")
-		return
-	}
+		if _, cleanupErr := s.secrets.Delete(r.Context(), "xray_inbound", id, "config"); cleanupErr != nil {
+			s.logger.Error("remove failed Xray inbound secret", "error", cleanupErr, "inbound_id", id)
+		}
 		writeError(w, http.StatusBadGateway, "xray_apply_failed")
 		return
 	}
@@ -199,7 +196,15 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_delete_failed")
 		return
 	}
-	_, _ = s.secrets.Delete(r.Context(), "xray_inbound", id, "config")
+	if _, err = s.secrets.Delete(r.Context(), "xray_inbound", id, "config"); err != nil {
+		_, restoreErr := s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security,enabled,created_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, previous.ID, previous.Tag, previous.Port, previous.Transport, previous.Security, previous.Enabled, previous.CreatedAt, previous.UpdatedAt)
+		if restoreErr != nil {
+			s.logger.Error("restore Xray inbound after secret deletion failure", "error", restoreErr, "inbound_id", id)
+		}
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_delete_failed")
+		return
+	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		_, restoreErr := s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security,enabled,created_at,updated_at)
 			VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, previous.ID, previous.Tag, previous.Port, previous.Transport, previous.Security, previous.Enabled, previous.CreatedAt, previous.UpdatedAt)
