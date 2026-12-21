@@ -1,0 +1,242 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
+)
+
+type xrayInboundDTO struct {
+	ID        string    `json:"id"`
+	Tag       string    `json:"tag"`
+	Port      int       `json:"port"`
+	Transport string    `json:"transport"`
+	Security  string    `json:"security"`
+	Enabled   bool      `json:"enabled"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (s *Server) xrayAuthorization(w http.ResponseWriter, r *http.Request, write bool) (principal, bool) {
+	scope := "protocols:read"
+	if write {
+		scope = "protocols:write"
+	}
+	if len(r.Header.Values("Authorization")) > 0 {
+		identity, ok := s.authenticateBearer(w, r, scope)
+		if !ok {
+			return principal{}, false
+		}
+		if identity.Administrator.Role != "owner" && identity.Administrator.Role != "admin" {
+			writeError(w, http.StatusForbidden, "permission_denied")
+			return principal{}, false
+		}
+		return identity.Administrator, true
+	}
+	actor, ok := s.authenticate(w, r, write)
+	if !ok {
+		return principal{}, false
+	}
+	if actor.Role != "owner" && actor.Role != "admin" {
+		writeError(w, http.StatusForbidden, "permission_denied")
+		return principal{}, false
+	}
+	return actor, true
+}
+
+func (s *Server) listXrayInbounds(w http.ResponseWriter, r *http.Request) {
+	_, ok := s.xrayAuthorization(w, r, false)
+	if !ok {
+		return
+	}
+	if s.db == nil {
+		writeError(w, http.StatusServiceUnavailable, "database_unavailable")
+		return
+	}
+	rows, err := s.db.Query(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
+		FROM xray_inbounds ORDER BY created_at DESC LIMIT 500`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
+		return
+	}
+	defer rows.Close()
+	items := make([]xrayInboundDTO, 0)
+	for rows.Next() {
+		var item xrayInboundDTO
+		if err := rows.Scan(&item.ID, &item.Tag, &item.Port, &item.Transport, &item.Security, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
+			return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"inbounds": items})
+}
+
+func (s *Server) createXrayInbound(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.xrayAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	if s.db == nil || s.secrets == nil || s.xray == nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_unavailable")
+		return
+	}
+	var req struct {
+		Tag         string            `json:"tag"`
+		Listen      string            `json:"listen"`
+		Port        int               `json:"port"`
+		Security    string            `json:"security"`
+		Transport   string            `json:"transport"`
+		Path        string            `json:"path"`
+		Host        string            `json:"host"`
+		ServiceName string            `json:"service_name"`
+		Clients     []xray.Client     `json:"clients"`
+		Certificate string            `json:"certificate"`
+		PrivateKey  string            `json:"private_key"`
+		RealityDest string            `json:"reality_dest"`
+		ServerNames []string          `json:"server_names"`
+		RealityKey  string            `json:"reality_key"`
+		ShortIDs    []string          `json:"short_ids"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	in := xray.Inbound{
+		Tag: req.Tag, Listen: req.Listen, Port: req.Port, Security: xray.Security(req.Security),
+		Transport: xray.Transport(req.Transport), Path: req.Path, Host: req.Host, ServiceName: req.ServiceName,
+		Clients: req.Clients, Certificate: req.Certificate, PrivateKey: req.PrivateKey,
+		RealityDest: req.RealityDest, ServerNames: req.ServerNames, RealityKey: req.RealityKey, ShortIDs: req.ShortIDs,
+	}
+	config, err := xray.BuildConfig(in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_xray_inbound")
+		return
+	}
+	id, err := randomUUID()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal_error")
+		return
+	}
+	_, err = s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security)
+		VALUES($1,$2,$3,$4,$5)`, id, in.Tag, in.Port, in.Transport, in.Security)
+	if err != nil {
+		writeError(w, http.StatusConflict, "xray_inbound_conflict")
+		return
+	}
+	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", config); err != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_inbounds WHERE id=$1", id)
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_store_failed")
+		return
+	}
+	if err = s.applyStoredXrayConfig(r); err != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_inbounds WHERE id=$1", id)
+		_, _ = s.secrets.Delete(r.Context(), "xray_inbound", id, "config")
+		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		return
+	}
+	s.audit(r, actor.ID, "xray.inbound.created", "xray_inbound", id, "success")
+	var item xrayInboundDTO
+	err = s.db.QueryRow(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
+		FROM xray_inbounds WHERE id=$1`, id).Scan(&item.ID, &item.Tag, &item.Port, &item.Transport, &item.Security, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_readback_failed")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"inbound": item})
+}
+
+func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.xrayAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	if s.db == nil || s.secrets == nil || s.xray == nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_unavailable")
+		return
+	}
+	id := r.PathValue("id")
+	var previous xrayInboundDTO
+	err := s.db.QueryRow(r.Context(), `SELECT id::text,tag,port,transport,security,enabled,created_at,updated_at
+		FROM xray_inbounds WHERE id=$1`, id).Scan(&previous.ID, &previous.Tag, &previous.Port, &previous.Transport, &previous.Security, &previous.Enabled, &previous.CreatedAt, &previous.UpdatedAt)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
+		return
+	}
+	secret, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
+		return
+	}
+	if _, err = s.db.Exec(r.Context(), "DELETE FROM xray_inbounds WHERE id=$1", id); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_delete_failed")
+		return
+	}
+	_, _ = s.secrets.Delete(r.Context(), "xray_inbound", id, "config")
+	if err = s.applyStoredXrayConfig(r); err != nil {
+		_, restoreErr := s.db.Exec(r.Context(), `INSERT INTO xray_inbounds(id,tag,port,transport,security,enabled,created_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, previous.ID, previous.Tag, previous.Port, previous.Transport, previous.Security, previous.Enabled, previous.CreatedAt, previous.UpdatedAt)
+		secretErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", secret)
+		if restoreErr != nil || secretErr != nil {
+			s.logger.Error("restore Xray inbound after failed apply", "database_error", restoreErr, "secret_error", secretErr)
+		}
+		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		return
+	}
+	s.audit(r, actor.ID, "xray.inbound.deleted", "xray_inbound", id, "success")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) applyStoredXrayConfig(r *http.Request) error {
+	rows, err := s.db.Query(r.Context(), "SELECT id::text FROM xray_inbounds WHERE enabled=TRUE ORDER BY created_at,id")
+	if err != nil {
+		return fmt.Errorf("list Xray inbounds: %w", err)
+	}
+	defer rows.Close()
+	inbounds := make([]json.RawMessage, 0)
+	outbounds := []json.RawMessage{json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`), json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`)}
+	logConfig := json.RawMessage(`{"loglevel":"warning"}`)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		secret, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
+		if err != nil {
+			return fmt.Errorf("load Xray inbound %s: %w", id, err)
+		}
+		var part struct {
+			Log      json.RawMessage   `json:"log"`
+			Inbounds []json.RawMessage `json:"inbounds"`
+		}
+		if err := json.Unmarshal(secret, &part); err != nil {
+			return fmt.Errorf("decode Xray inbound %s: %w", id, err)
+		}
+		if len(part.Log) > 0 {
+			logConfig = part.Log
+		}
+		inbounds = append(inbounds, part.Inbounds...)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	combined, err := json.Marshal(struct {
+		Log      json.RawMessage   `json:"log"`
+		Inbounds []json.RawMessage `json:"inbounds"`
+		Outbounds []json.RawMessage `json:"outbounds"`
+	}{Log: logConfig, Inbounds: inbounds, Outbounds: outbounds})
+	if err != nil {
+		return err
+	}
+	if err := s.xray.Apply(r.Context(), combined); err != nil {
+		return errors.Join(fmt.Errorf("apply Xray configuration: %w", err))
+	}
+	return nil
+}

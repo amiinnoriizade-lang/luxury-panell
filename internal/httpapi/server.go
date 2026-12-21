@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/telemetry"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/webui"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,6 +20,7 @@ type Dependencies struct {
 	SecureCookies bool
 	WebPath       string
 	Secrets       *store.SecretRepository
+	Xray          *xray.Manager
 }
 
 type Server struct {
@@ -29,6 +31,7 @@ type Server struct {
 	secureCookies bool
 	webPath       string
 	secrets       *store.SecretRepository
+	xray          *xray.Manager
 }
 
 func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
@@ -41,6 +44,7 @@ func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
 		s.setupToken = dependencies[0].SetupToken
 		s.secureCookies = dependencies[0].SecureCookies
 		s.secrets = dependencies[0].Secrets
+		s.xray = dependencies[0].Xray
 		if dependencies[0].WebPath != "" {
 			s.webPath = dependencies[0].WebPath
 		}
@@ -91,6 +95,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PATCH /api/v1/accounts/{id}", s.updateAccount)
 	s.mux.HandleFunc("POST /api/v1/accounts/{id}/renew", s.renewAccount)
 	s.mux.HandleFunc("DELETE /api/v1/accounts/{id}", s.disableAccount)
+	s.mux.HandleFunc("GET /api/v1/protocols/xray/inbounds", s.listXrayInbounds)
+	s.mux.HandleFunc("POST /api/v1/protocols/xray/inbounds", s.createXrayInbound)
+	s.mux.HandleFunc("DELETE /api/v1/protocols/xray/inbounds/{id}", s.deleteXrayInbound)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
