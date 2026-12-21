@@ -11,6 +11,11 @@ readonly MENU_PATH="/usr/local/bin/luxury"
 readonly CONFIG_DIR="/etc/luxury-panel"
 readonly ENV_FILE="${CONFIG_DIR}/panel.env"
 readonly SERVICE_FILE="/etc/systemd/system/luxury-panel.service"
+readonly XRAY_SERVICE_FILE="/etc/systemd/system/luxury-panel-xray.service"
+readonly XRAY_BIN_DIR="/usr/local/lib/luxury-panel"
+readonly XRAY_BIN_PATH="${XRAY_BIN_DIR}/xray"
+readonly XRAY_STATE_DIR="/var/lib/luxury-panel/xray"
+readonly XRAY_CONFIG_PATH="${XRAY_STATE_DIR}/config.json"
 readonly NGINX_AVAILABLE="/etc/nginx/sites-available/luxury-panel.conf"
 readonly NGINX_ENABLED="/etc/nginx/sites-enabled/luxury-panel.conf"
 readonly ACME_ROOT="/var/www/luxury-panel-acme"
@@ -29,6 +34,10 @@ MENU_CREATED=0
 CONFIG_DIR_CREATED=0
 ACME_ROOT_CREATED=0
 SERVICE_UNIT_CREATED=0
+XRAY_SERVICE_CREATED=0
+XRAY_BIN_DIR_CREATED=0
+XRAY_BIN_CREATED=0
+XRAY_STATE_DIR_CREATED=0
 NGINX_CONFIG_CREATED=0
 NGINX_LINK_CREATED=0
 CERTBOT_HOOK_CREATED=0
@@ -47,6 +56,10 @@ cleanup() {
   rm -rf "$TMP_DIR"
   if [[ $rc -ne 0 && $INSTALL_FINISHED -eq 0 ]]; then
     printf '\n[WARNING] Installation failed. Rolling back only resources created by this run.\n' >&2
+    if [[ "$XRAY_SERVICE_CREATED" == "1" ]]; then
+      systemctl disable --now luxury-panel-xray >/dev/null 2>&1 || true
+      rm -f "$XRAY_SERVICE_FILE"
+    fi
     if [[ "$SERVICE_UNIT_CREATED" == "1" ]]; then
       systemctl disable --now luxury-panel >/dev/null 2>&1 || true
       rm -f "$SERVICE_FILE"
@@ -85,9 +98,12 @@ cleanup() {
     if [[ "$DB_ROLE_CREATED" == "1" ]] && command -v dropuser >/dev/null 2>&1; then
       runuser -u postgres -- dropuser --if-exists "$DB_USER" >/dev/null 2>&1 || true
     fi
-    if [[ "$SERVICE_UNIT_CREATED" == "1" || "$CERTBOT_TIMER_CREATED" == "1" ]]; then
+    if [[ "$SERVICE_UNIT_CREATED" == "1" || "$XRAY_SERVICE_CREATED" == "1" || "$CERTBOT_TIMER_CREATED" == "1" ]]; then
       systemctl daemon-reload >/dev/null 2>&1 || true
     fi
+    if [[ "$XRAY_BIN_CREATED" == "1" ]]; then rm -f "$XRAY_BIN_PATH"; fi
+    if [[ "$XRAY_BIN_DIR_CREATED" == "1" ]]; then rmdir "$XRAY_BIN_DIR" >/dev/null 2>&1 || true; fi
+    if [[ "$XRAY_STATE_DIR_CREATED" == "1" ]]; then rm -rf "$XRAY_STATE_DIR"; fi
     if [[ "$SYSTEM_USER_CREATED" == "1" ]]; then
       userdel --remove luxury-panel >/dev/null 2>&1 || true
       groupdel luxury-panel >/dev/null 2>&1 || true
@@ -120,7 +136,7 @@ ask_yes_no() {
 . /etc/os-release
 [[ "${ID:-}" == "ubuntu" && "${VERSION_ID:-}" == "24.04" ]] || die "Only Ubuntu Server 24.04 LTS is supported by this development installer"
 [[ "$(uname -m)" == "x86_64" ]] || die "Only x86_64 is supported by this development installer"
-[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$MENU_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel && ! -e "$ACME_ROOT" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
+[[ ! -e "$INSTALL_DIR" && ! -e "$BIN_PATH" && ! -e "$MENU_PATH" && ! -e "$CONFIG_DIR" && ! -e "$SERVICE_FILE" && ! -e "$XRAY_SERVICE_FILE" && ! -e "$XRAY_BIN_DIR" && ! -e "$XRAY_STATE_DIR" && ! -e "$NGINX_AVAILABLE" && ! -e "$NGINX_ENABLED" && ! -e /var/lib/luxury-panel && ! -e "$ACME_ROOT" ]] || die "An existing LUXURY PANEL installation path was found; refusing to overwrite it"
 if id luxury-panel >/dev/null 2>&1; then die "The luxury-panel system account already exists; refusing to reuse it"; fi
 
 printf '\nLUXURY PANEL — initial installation\n'
@@ -273,7 +289,14 @@ git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
   cd "$INSTALL_DIR"
   BIN_CREATED=1
   GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$BIN_PATH" ./cmd/server
+  GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$TMP_DIR/luxury-xray-install" ./cmd/xray-install
 )
+log "Installing pinned, checksum-verified Xray core"
+if [[ -e "$XRAY_BIN_DIR" || -e "$XRAY_BIN_PATH" ]]; then die "Xray binary path already exists; refusing to overwrite it"; fi
+install -d -m 0755 "$XRAY_BIN_DIR"
+XRAY_BIN_DIR_CREATED=1
+XRAY_BIN_CREATED=1
+"$TMP_DIR/luxury-xray-install" "$XRAY_BIN_PATH"
 
 log "Preparing the dedicated PostgreSQL role and database"
 systemctl enable --now postgresql
@@ -301,6 +324,21 @@ SYSTEM_USER_CREATED=1
 CONFIG_DIR_CREATED=1
 install -d -m 0750 -o root -g luxury-panel "$CONFIG_DIR"
 install -d -m 0750 -o luxury-panel -g luxury-panel /var/lib/luxury-panel
+install -d -m 0750 -o luxury-panel -g luxury-panel "$XRAY_STATE_DIR"
+XRAY_STATE_DIR_CREATED=1
+cat > "$XRAY_CONFIG_PATH" <<'XRAYCFG'
+{
+  "log": {"loglevel": "warning"},
+  "inbounds": [],
+  "outbounds": [
+    {"tag": "direct", "protocol": "freedom", "settings": {}},
+    {"tag": "blocked", "protocol": "blackhole", "settings": {}}
+  ]
+}
+XRAYCFG
+chown luxury-panel:luxury-panel "$XRAY_CONFIG_PATH"
+chmod 0600 "$XRAY_CONFIG_PATH"
+"$XRAY_BIN_PATH" run -test -config "$XRAY_CONFIG_PATH" || die "Installed Xray core rejected its initial configuration"
 SETUP_TOKEN="$(openssl rand -hex 32)"
 MASTER_KEY="$(openssl rand -hex 32)"
 COOKIE_SECURE="true"
@@ -316,6 +354,35 @@ LUXURY_COOKIE_SECURE=$COOKIE_SECURE
 EOF
 chmod 0640 "$ENV_FILE"
 chown root:luxury-panel "$ENV_FILE"
+
+XRAY_SERVICE_CREATED=1
+cat > "$XRAY_SERVICE_FILE" <<EOF
+[Unit]
+Description=LUXURY PANEL Xray Core
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=luxury-panel
+Group=luxury-panel
+ExecStart=$XRAY_BIN_PATH run -config $XRAY_CONFIG_PATH
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=$XRAY_BIN_PATH
+ReadWritePaths=$XRAY_STATE_DIR
+LockPersonality=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
 SERVICE_UNIT_CREATED=1
 cat > "$SERVICE_FILE" <<EOF
@@ -501,6 +568,8 @@ nginx -t
 systemctl reload nginx
 
 systemctl daemon-reload
+systemctl enable --now luxury-panel-xray
+systemctl is-active --quiet luxury-panel-xray || die "Xray core service did not become active"
 SERVICE_UNIT_CREATED=1
 systemctl enable --now luxury-panel
 
