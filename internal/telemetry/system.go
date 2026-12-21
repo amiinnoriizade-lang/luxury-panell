@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"runtime"
@@ -188,7 +189,7 @@ func lookupGeo(ctx context.Context) geoResult {
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK { return geoResult{} }
 	var value geoResult
-	if json.NewDecoder(http.MaxBytesReader(nil, response.Body, 64*1024)).Decode(&value) != nil { return geoResult{} }
+	if json.NewDecoder(io.LimitReader(response.Body, 64*1024)).Decode(&value) != nil { return geoResult{} }
 
 	geoCache.Lock()
 	geoCache.value = value
