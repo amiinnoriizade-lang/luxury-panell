@@ -1,15 +1,13 @@
 package telemetry
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestPercentageClampsAndHandlesEmptyTotals(t *testing.T) {
 	tests := []struct {
-		name string
-		used int64
+		name  string
+		used  int64
 		total int64
-		want float64
+		want  float64
 	}{
 		{name: "normal", used: 25, total: 100, want: 25},
 		{name: "above total", used: 120, total: 100, want: 100},
