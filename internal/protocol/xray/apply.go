@@ -35,8 +35,8 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 	if !json.Valid(config) {
 		return errors.New("Xray configuration must be valid JSON")
 	}
-	if m.BinaryPath == "" || m.ConfigPath == "" {
-		return errors.New("Xray binary and configuration paths are required")
+	if m.BinaryPath == "" || m.ConfigPath == "" || !filepath.IsAbs(m.BinaryPath) || !filepath.IsAbs(m.ConfigPath) {
+		return errors.New("absolute Xray binary and configuration paths are required")
 	}
 	runner := m.Runner
 	if runner == nil {
@@ -75,6 +75,12 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 	}
 
 	var backup string
+	preserveBackup := false
+	defer func() {
+		if backup != "" && !preserveBackup {
+			_ = os.Remove(backup)
+		}
+	}()
 	_, statErr := os.Lstat(m.ConfigPath)
 	hadConfig := statErr == nil
 	if hadConfig {
@@ -82,7 +88,7 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 		if readErr != nil {
 			return fmt.Errorf("read previous Xray configuration: %w", readErr)
 		}
-		oldInfo, infoErr := os.Stat(m.ConfigPath)
+		oldInfo, infoErr := os.Lstat(m.ConfigPath)
 		if infoErr != nil {
 			return fmt.Errorf("stat previous Xray configuration: %w", infoErr)
 		}
@@ -90,25 +96,25 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 		if err != nil {
 			return fmt.Errorf("backup previous Xray configuration: %w", err)
 		}
-		defer os.Remove(backup)
 	}
 	if err := os.Rename(candidate, m.ConfigPath); err != nil {
 		return fmt.Errorf("atomically install Xray configuration: %w", err)
 	}
 	if err := runner.Run(ctx, "systemctl", "restart", ServiceName); err != nil {
-		return m.rollback(ctx, runner, backup, hadConfig, fmt.Errorf("restart Xray service: %w", err))
+		return m.rollback(ctx, runner, backup, hadConfig, &preserveBackup, fmt.Errorf("restart Xray service: %w", err))
 	}
 	if err := runner.Run(ctx, "systemctl", "is-active", "--quiet", ServiceName); err != nil {
-		return m.rollback(ctx, runner, backup, hadConfig, fmt.Errorf("Xray service did not become active: %w", err))
+		return m.rollback(ctx, runner, backup, hadConfig, &preserveBackup, fmt.Errorf("Xray service did not become active: %w", err))
 	}
 	return nil
 }
 
-func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup string, hadConfig bool, cause error) error {
+func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup string, hadConfig bool, preserveBackup *bool, cause error) error {
 	var restoreErr error
 	if hadConfig {
 		if err := os.Rename(backup, m.ConfigPath); err != nil {
-			restoreErr = fmt.Errorf("restore previous Xray configuration: %w", err)
+			*preserveBackup = true
+			restoreErr = fmt.Errorf("restore previous Xray configuration (backup preserved at %s): %w", backup, err)
 		}
 	} else if err := os.Remove(m.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		restoreErr = fmt.Errorf("remove failed Xray configuration: %w", err)
