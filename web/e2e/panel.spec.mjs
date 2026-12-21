@@ -91,11 +91,11 @@ test("successful login opens the dashboard with honest protocol states", async (
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.getByText("Not implemented").first()).toBeVisible();
   await expect(page.getByText("27", { exact: true })).toBeVisible();
-  await expect(page.getByText("Germany", { exact: true })).toBeVisible();
+  await expect(page.locator(".server-meta-grid")).toContainText("Germany");
   await expect(page.locator(".overview-stats .overview-card")).toHaveCount(3);
   await expect(page.locator(".protocol-showcase .protocol-tile")).toHaveCount(5);
   await expect(page.locator(".topbar-brand")).toBeVisible();
-  await expect(page.getByText("Ubuntu 24.04 LTS", { exact: true })).toBeVisible();
+  await expect(page.locator(".server-meta-grid")).toContainText("Ubuntu 24.04 LTS");
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
 });
 
