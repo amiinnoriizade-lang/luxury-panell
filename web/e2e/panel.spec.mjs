@@ -79,6 +79,27 @@ test("successful login opens the dashboard with honest protocol states", async (
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
 });
 
+
+test("dashboard reports degraded control plane when database is unavailable", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ administrator }),
+  }));
+  await page.route("**/api/v1/auth/csrf", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ csrf_token: "test-csrf-token" }),
+  }));
+  await page.route("**/api/v1/status", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ...status, database: "unavailable" }),
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
+  await expect(page.getByText("Needs attention", { exact: true })).toBeVisible();
+  await expect(page.getByText("LUXURY PANEL").first()).toBeVisible();
+  await expect(page.getByText("AMIN PANEL")).toHaveCount(0);
+});
+
 test("mobile navigation traps focus, closes with Escape, and returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await signedIn(page);
