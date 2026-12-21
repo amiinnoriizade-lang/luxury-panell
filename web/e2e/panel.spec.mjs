@@ -140,6 +140,9 @@ test("sidebar uses readable opaque crystal tiles and login mascot is vector", as
   await expect(page.locator(".mascot-illustration")).toBeVisible();
   await expect(page.locator(".mascot-image")).toHaveCount(0);
   await signedIn(page);
+  const sidebarBox = await page.locator(".pro-dashboard > .sidebar").boundingBox();
+  const contentBox = await page.locator(".pro-dashboard > .dashboard-main").boundingBox();
+  expect(sidebarBox.x).toBeGreaterThan(contentBox.x);
   const mobileMenu = page.getByRole("button", { name: "Open navigation" });
   if (await mobileMenu.isVisible()) await mobileMenu.click();
   const navItems = page.locator(".sidebar .nav-item");
