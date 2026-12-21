@@ -726,15 +726,16 @@ button:disabled{cursor:not-allowed}
   }
   .login-card{
     top:37.7%;
-    right:7.7%;
-    width:43%;
+    left:0;
+    right:auto;
+    width:53%;
   }
   .login-card .field-wrap{height:8.35vh;min-height:40px;margin-bottom:2.55vh;padding:0 4%}
   .login-card .primary-button{height:9.55vh;min-height:45px}
 }
 @media(max-width:420px){
   .login-shell{min-height:560px;background-size:auto 100%;background-position:right center}
-  .login-card{right:7.5%;width:43.5%;top:37.7%}
+  .login-card{left:0;right:auto;width:53%;top:37.7%}
   .login-card .field-wrap{min-height:38px}
   .login-card .primary-button{min-height:42px}
 }
