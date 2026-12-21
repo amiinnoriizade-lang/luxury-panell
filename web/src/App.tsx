@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./api";
-import type { Administrator, PanelStatus } from "./api";
+import type { Administrator, DashboardData, PanelStatus } from "./api";
 
 type View = "checking" | "login" | "dashboard";
 
@@ -57,6 +57,20 @@ function formatTimestamp(value: string | undefined, isFA: boolean) {
   return date.toLocaleString(isFA ? "fa-IR" : "en-US");
 }
 
+function formatBytes(value: number | undefined) {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function countryFlag(code: string | undefined) {
+  if (!code || !/^[A-Z]{2}$/.test(code)) return "🌐";
+  return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
+}
+
 function formatServiceState(value: string | undefined, isFA: boolean) {
   if (!value) return isFA ? "نامشخص" : "Unknown";
   const labels: Record<string, [string, string]> = {
@@ -75,6 +89,8 @@ export default function App() {
   const [admin, setAdmin] = useState<Administrator | null>(null);
   const [csrf, setCsrf] = useState("");
   const [status, setStatus] = useState<PanelStatus | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [dashboardError, setDashboardError] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -158,15 +174,19 @@ export default function App() {
   async function refreshStatus() {
     setRefreshing(true);
     setStatusError("");
-    try {
-      setStatus(await api.status());
-    } catch (err) {
-      // Never keep presenting an earlier successful response as current health.
+    setDashboardError("");
+    const [statusResult, dashboardResult] = await Promise.allSettled([api.status(), api.dashboard()]);
+    if (statusResult.status === "fulfilled") setStatus(statusResult.value);
+    else {
       setStatus(null);
-      setStatusError(friendlyError(err, isFA, "status"));
-    } finally {
-      setRefreshing(false);
+      setStatusError(friendlyError(statusResult.reason, isFA, "status"));
     }
+    if (dashboardResult.status === "fulfilled") setDashboardData(dashboardResult.value);
+    else {
+      setDashboardData(null);
+      setDashboardError(friendlyError(dashboardResult.reason, isFA, "status"));
+    }
+    setRefreshing(false);
   }
 
   async function loadDashboard() {
@@ -408,6 +428,7 @@ export default function App() {
 
       {logoutError && <div className="dashboard-alert logout-alert" role="alert"><span>{logoutError}</span><button type="button" onClick={() => void handleLogout()} disabled={busy}>{busy ? (isFA ? "در حال خروج..." : "Signing out...") : (isFA ? "تلاش دوباره برای خروج" : "Retry sign out")}</button></div>}
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
+      {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
       <section className="server-hero">
         <div className="server-hero-copy">
@@ -415,10 +436,10 @@ export default function App() {
           <h2>{isFA ? "زیرساخت شما، یک نگاه" : "Your infrastructure. One view."}</h2>
           <p>{isFA ? "وضعیت واقعی سرور پس از اتصال عامل مانیتورینگ در این بخش نمایش داده می‌شود." : "Live host metrics will appear here when the server telemetry agent is connected."}</p>
           <div className="server-meta-grid">
-            <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>—</strong><em>{isFA ? "در انتظار داده واقعی" : "Awaiting verified data"}</em></div>
-            <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل" : "OPERATING SYSTEM"}</small><strong>—</strong><em>{isFA ? "شناسایی نشده" : "Not detected"}</em></div>
-            <div><span className="meta-icon">◉</span><small>{isFA ? "آدرس عمومی" : "PUBLIC ADDRESS"}</small><strong>—</strong><em>{isFA ? "دریافت نشده" : "Not available"}</em></div>
-          </div>
+            <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>{countryFlag(dashboardData?.telemetry.country_code)} {dashboardData?.telemetry.country ?? "—"}</strong><em>{dashboardData?.telemetry.city ?? (isFA ? "موقعیت شناسایی نشده" : "Location unavailable")}</em></div>
+            <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل / میزبان" : "OS / HOST"}</small><strong>{dashboardData?.telemetry.os ?? "—"}</strong><em>{dashboardData?.telemetry.hostname ?? (isFA ? "شناسایی نشده" : "Not detected")}</em></div>
+            <div><span className="meta-icon">◉</span><small>{isFA ? "آدرس عمومی" : "PUBLIC ADDRESS"}</small><strong>{dashboardData?.telemetry.public_ip ?? "—"}</strong><em>{dashboardData ? (isFA ? "اطلاعات شبکه سرور" : "Server network identity") : unavailable}</em></div>
+          </div>          </div>
         </div>
         <div className="world-visual" aria-label={isFA ? "نقشه تزئینی جهان؛ موقعیت سرور هنوز تأیید نشده" : "Decorative world map; server location is not yet verified"}>
           <div className="world-grid-lines"/>
@@ -441,23 +462,22 @@ export default function App() {
       </section>
 
       <section className="overview-stats" aria-label={isFA ? "آمار کاربران" : "Account overview"}>
-        <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>—</strong><p>{unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        
+        <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>{dashboardData?.accounts.total ?? "—"}</strong><p>{dashboardData ? (isFA ? "آمار تأییدشده پایگاه داده" : "Verified database count") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>{dashboardData?.accounts.online ?? "—"}</strong><p>{dashboardData ? (isFA ? "نیازمند اتصال مانیتورینگ پروتکل" : "Requires protocol session telemetry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>{dashboardData?.accounts.expired ?? "—"}</strong><p>{dashboardData ? (isFA ? "محاسبه‌شده از تاریخ انقضا" : "Calculated from account expiry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
       </section>
 
       <section className="dashboard-lower-grid">
         <article className="pro-panel resource-panel">
           <div className="pro-panel-heading"><div><small>{isFA ? "پایش منابع سرور" : "SERVER RESOURCE TELEMETRY"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{isFA ? "در انتظار داده" : "AWAITING DATA"}</span></div>
           <div className="resource-grid">
-            <div className="resource-meter cpu-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>CPU</strong><small>{unavailable}</small></div>
-            <div className="resource-meter ram-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>RAM</strong><small>{unavailable}</small></div>
-            <div className="resource-meter disk-meter"><div className="meter-ring"><span>—<small>%</small></span></div><strong>{isFA ? "حافظه" : "STORAGE"}</strong><small>{unavailable}</small></div>
+            <div className="resource-meter cpu-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.cpu_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>CPU</strong><small>{dashboardData ? (isFA ? "مصرف لحظه‌ای" : "Current utilization") : unavailable}</small></div>
+            <div className="resource-meter ram-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.memory_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>RAM</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.memory_used_bytes)} / ${formatBytes(dashboardData.telemetry.memory_total_bytes)}` : unavailable}</small></div>
+            <div className="resource-meter disk-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.disk_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>{isFA ? "حافظه" : "STORAGE"}</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.disk_used_bytes)} / ${formatBytes(dashboardData.telemetry.disk_total_bytes)}` : unavailable}</small></div>
           </div>
           <div className="network-chart">
-            <div className="chart-caption"><strong>{isFA ? "ترافیک شبکه" : "NETWORK TRAFFIC"}</strong><span>{isFA ? "پس از اتصال مانیتورینگ" : "Awaiting telemetry"}</span></div>
-            <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#35d8d0" stopOpacity=".28"/><stop offset="1" stopColor="#35d8d0" stopOpacity="0"/></linearGradient></defs><path d="M0 80H600M0 50H600M0 20H600" stroke="currentColor" strokeOpacity=".1" strokeDasharray="4 7"/><path d="M0 82H600V100H0Z" fill="url(#chartFill)" opacity=".2"/></svg>
+            <div className="chart-caption"><strong>{isFA ? "ترافیک تجمعی شبکه" : "CUMULATIVE NETWORK TRAFFIC"}</strong><span>{dashboardData ? `↓ ${formatBytes(dashboardData.telemetry.network_rx_bytes)} · ↑ ${formatBytes(dashboardData.telemetry.network_tx_bytes)}` : unavailable}</span></div>
+            <p className="network-note">{isFA ? "داده‌ها از شمارنده‌های رابط‌های شبکه سیستم‌عامل خوانده می‌شوند." : "Counters are read from operating-system network interfaces."}</p>
           </div>
         </article>
 
