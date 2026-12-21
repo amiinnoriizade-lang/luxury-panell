@@ -12,9 +12,9 @@ import (
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/config"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/httpapi"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
-	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
