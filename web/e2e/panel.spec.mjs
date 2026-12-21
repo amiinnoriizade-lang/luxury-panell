@@ -58,6 +58,35 @@ test("signed-out login renders and language switch preserves LTR geometry", asyn
   expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
 });
 
+
+test("login uses the exact supplied artwork without stretching it", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  await page.goto("/");
+  const artwork = await page.locator(".login-shell").evaluate(async element => {
+    const background = getComputedStyle(element).backgroundImage;
+    const match = background.match(/url\(["']?(.*?)["']?\)/);
+    if (!match) return { background, loaded: false };
+    const image = new Image();
+    image.src = match[1];
+    await image.decode();
+    return {
+      background,
+      loaded: true,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      size: getComputedStyle(element).backgroundSize,
+    };
+  });
+  expect(artwork.background).toContain("file_00000000fff88210867ff3848a490feb.png");
+  expect(artwork.loaded).toBe(true);
+  expect(artwork.width).toBe(1536);
+  expect(artwork.height).toBe(864);
+  expect(artwork.size).toBe("cover");
+});
+
 test("login displays a clear invalid-credentials error", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),

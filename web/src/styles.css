@@ -586,7 +586,7 @@ button:disabled{cursor:not-allowed}
   min-height:100svh;
   height:100svh;
   overflow:hidden;
-  background:#030610 url("../file_00000000fff88210867ff3848a490feb.png") center center / 100% 100% no-repeat;
+  background:#030610 url("../file_00000000fff88210867ff3848a490feb.png") center center / cover no-repeat;
 }
 .login-shell:after,.login-shell .ambient,.login-footer{display:none!important}
 /* Keep the language control available to keyboard and assistive-technology users
