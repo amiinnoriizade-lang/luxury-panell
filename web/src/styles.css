@@ -737,3 +737,30 @@ button:disabled{cursor:not-allowed}
   .login-card .field-wrap{min-height:38px}
   .login-card .primary-button{min-height:42px}
 }
+
+
+/* Keep the language switch operable without visually altering the supplied artwork. */
+.login-topbar{
+  display:flex!important;
+  position:absolute!important;
+  z-index:10!important;
+  top:10px!important;
+  right:10px!important;
+  left:auto!important;
+  width:44px!important;
+  height:40px!important;
+  padding:0!important;
+  overflow:visible!important;
+  opacity:.01!important;
+  pointer-events:auto!important;
+}
+.login-topbar .brand-mark,.login-topbar .brand-copy{display:none!important}
+.login-topbar .language-toggle{
+  display:block!important;
+  width:44px!important;
+  height:40px!important;
+  margin:0!important;
+  padding:0!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
