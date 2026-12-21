@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/telemetry"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/webui"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -70,6 +71,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.Handle("GET /", webui.Handler())
 	s.mux.HandleFunc("GET /api/v1/status", s.status)
+	s.mux.HandleFunc("GET /api/v1/dashboard", s.dashboard)
 	s.mux.HandleFunc("POST /api/v1/setup", s.setup)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	s.mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
@@ -118,6 +120,37 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		"name": "LUXURY PANEL", "status": apiStatus, "release": "development", "database": dbStatus,
 		"timestamp":    time.Now().UTC().Format(time.RFC3339),
 		"capabilities": map[string]bool{"xray": false, "openvpn": false, "l2tp_ipsec": false, "ikev2": false, "wireguard": false, "multi_node": false},
+	})
+}
+
+func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.authenticate(w, r, false)
+	if !ok {
+		return
+	}
+	var totalAccounts, expiredAccounts int64
+	var err error
+	if actor.Role == "reseller" {
+		err = s.db.QueryRow(r.Context(), `SELECT count(*), count(*) FILTER (WHERE expires_at IS NOT NULL AND expires_at <= now())
+			FROM service_accounts WHERE reseller_admin_id=$1`, actor.ID).Scan(&totalAccounts, &expiredAccounts)
+	} else {
+		err = s.db.QueryRow(r.Context(), `SELECT count(*), count(*) FILTER (WHERE expires_at IS NOT NULL AND expires_at <= now())
+			FROM service_accounts`).Scan(&totalAccounts, &expiredAccounts)
+	}
+	if err != nil {
+		s.logger.Error("dashboard account summary", "error", err)
+		writeError(w, http.StatusInternalServerError, "dashboard_summary_failed")
+		return
+	}
+	// Online sessions are deliberately null until a protocol adapter supplies
+	// authoritative connection events; an enabled account is not an online user.
+	writeJSON(w, http.StatusOK, map[string]any{
+		"accounts": map[string]any{
+			"total": totalAccounts,
+			"online": nil,
+			"expired": expiredAccounts,
+		},
+		"telemetry": telemetry.Collect(r.Context()),
 	})
 }
 
