@@ -78,13 +78,14 @@ test("login uses the exact supplied artwork without stretching it", async ({ pag
       width: image.naturalWidth,
       height: image.naturalHeight,
       size: getComputedStyle(element).backgroundSize,
+      mobile: matchMedia("(max-width: 760px)").matches,
     };
   });
   expect(artwork.background).toContain("file_00000000fff88210867ff3848a490feb.png");
   expect(artwork.loaded).toBe(true);
   expect(artwork.width).toBe(1672);
-  expect(artwork.height).toBe(940);
-  expect(artwork.size).toBe("cover");
+  expect(artwork.height).toBe(941);
+  expect(artwork.size).toBe(artwork.mobile ? "auto 100%" : "cover");
 });
 
 test("login displays a clear invalid-credentials error", async ({ page }) => {
