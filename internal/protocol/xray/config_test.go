@@ -46,6 +46,72 @@ func TestBuildVLESSWithReality(t *testing.T) {
 	}
 }
 
+func TestBuildVLESSWebSocketTransport(t *testing.T) {
+	in := validTLS()
+	in.Transport = TransportWS
+	in.Path = "/edge"
+	in.Host = "cdn.example.com"
+	data, err := BuildConfig(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	stream := got["inbounds"].([]any)[0].(map[string]any)["streamSettings"].(map[string]any)
+	if stream["network"] != "ws" {
+		t.Fatalf("unexpected network: %#v", stream["network"])
+	}
+	ws := stream["wsSettings"].(map[string]any)
+	if ws["path"] != "/edge" || ws["headers"].(map[string]any)["Host"] != "cdn.example.com" {
+		t.Fatalf("unexpected WebSocket settings: %#v", ws)
+	}
+}
+
+func TestBuildVLESSGRPCTransport(t *testing.T) {
+	in := validTLS()
+	in.Transport = TransportGRPC
+	in.ServiceName = "edge-service"
+	data, err := BuildConfig(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	stream := got["inbounds"].([]any)[0].(map[string]any)["streamSettings"].(map[string]any)
+	if stream["network"] != "grpc" || stream["grpcSettings"].(map[string]any)["serviceName"] != "edge-service" {
+		t.Fatalf("unexpected gRPC settings: %#v", stream)
+	}
+}
+
+func TestRejectTransportOptionMismatchAndControlCharacters(t *testing.T) {
+	cases := []struct {
+		name string
+		mutate func(*Inbound)
+	}{
+		{"raw with path", func(in *Inbound) { in.Path = "/edge" }},
+		{"websocket with gRPC service", func(in *Inbound) { in.Transport = TransportWS; in.ServiceName = "svc" }},
+		{"websocket path without slash", func(in *Inbound) { in.Transport = TransportWS; in.Path = "edge" }},
+		{"websocket path newline", func(in *Inbound) { in.Transport = TransportWS; in.Path = "/edge\\nInjected: yes" }},
+		{"websocket host with space", func(in *Inbound) { in.Transport = TransportWS; in.Host = "bad host" }},
+		{"grpc with host", func(in *Inbound) { in.Transport = TransportGRPC; in.Host = "cdn.example.com" }},
+		{"grpc service slash", func(in *Inbound) { in.Transport = TransportGRPC; in.ServiceName = "bad/service" }},
+		{"unknown transport", func(in *Inbound) { in.Transport = "quic" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := validTLS()
+			tc.mutate(&in)
+			if err := Validate(in); err == nil {
+				t.Fatal("expected transport validation error")
+			}
+		})
+	}
+}
+
 func TestRejectInvalidInbound(t *testing.T) {
 	cases := []struct {
 		name   string
