@@ -103,6 +103,9 @@ export default function App() {
   const [xrayInbounds, setXrayInbounds] = useState<XrayInbound[]>([]);
   const [xrayError, setXrayError] = useState("");
   const [xrayBusy, setXrayBusy] = useState(false);
+  const [xrayClientTarget, setXrayClientTarget] = useState("");
+  const [xrayClientID, setXrayClientID] = useState("");
+  const [xrayClientEmail, setXrayClientEmail] = useState("");
   const [xrayForm, setXrayForm] = useState<XrayForm>({tag:"vless-main",port:"443",security:"tls",transport:"raw",path:"/vless",host:"",serviceName:"",certificate:"/etc/letsencrypt/live/DOMAIN/fullchain.pem",privateKey:"/etc/letsencrypt/live/DOMAIN/privkey.pem",realityDest:"www.example.com:443",serverNames:"www.example.com",realityKey:"",shortIDs:"",clientID:"123e4567-e89b-12d3-a456-426614174000",clientEmail:"client-1"});
   const sessionCheckStartedRef = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -234,6 +237,37 @@ export default function App() {
       await loadXrayInbounds();
     } catch (err) {
       setXrayError(err instanceof Error ? err.message : "xray_inbound_create_failed");
+    } finally {
+      setXrayBusy(false);
+    }
+  }
+
+  async function handleAddXrayClient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (xrayBusy || !xrayClientTarget) return;
+    setXrayBusy(true);
+    setXrayError("");
+    try {
+      await api.addXrayClient(xrayClientTarget, csrf, {id:xrayClientID.trim(),email:xrayClientEmail.trim()});
+      setXrayClientID("");
+      setXrayClientEmail("");
+      await loadXrayInbounds();
+    } catch (err) {
+      setXrayError(err instanceof Error ? err.message : "xray_client_create_failed");
+    } finally {
+      setXrayBusy(false);
+    }
+  }
+
+  async function handleDeleteXrayClient(inboundID: string, clientID: string) {
+    if (xrayBusy) return;
+    setXrayBusy(true);
+    setXrayError("");
+    try {
+      await api.deleteXrayClient(inboundID, clientID, csrf);
+      await loadXrayInbounds();
+    } catch (err) {
+      setXrayError(err instanceof Error ? err.message : "xray_client_delete_failed");
     } finally {
       setXrayBusy(false);
     }
@@ -612,8 +646,17 @@ export default function App() {
           <div className="xray-client-fields"><div><small>{isFA ? "اولین کاربر VLESS" : "INITIAL VLESS CLIENT"}</small><strong>{isFA ? "شناسه و برچسب کاربر" : "Client identity"}</strong></div><div className="xray-form-grid"><label>UUID<input required value={xrayForm.clientID} onChange={event => updateXrayForm("clientID",event.target.value)} /></label><label>{isFA ? "شناسه ایمیل / برچسب" : "Email identifier"}<input required value={xrayForm.clientEmail} onChange={event => updateXrayForm("clientEmail",event.target.value)} /></label></div></div>
           <div className="xray-form-actions"><p>{isFA ? "کلید خصوصی REALITY در پایگاه داده به‌صورت متن ساده ذخیره نمی‌شود." : "REALITY private keys are encrypted before being stored in PostgreSQL."}</p><button className="primary-action" type="submit" disabled={xrayBusy}>{xrayBusy ? (isFA ? "در حال اعمال..." : "Applying...") : (isFA ? "اعتبارسنجی و ساخت ورودی" : "Validate & create inbound")}</button></div>
         </form>
+        <form className="xray-form pro-panel" onSubmit={handleAddXrayClient}>
+          <div className="xray-list-heading"><div><small>{isFA ? "مدیریت کاربران" : "CLIENT LIFECYCLE"}</small><h2>{isFA ? "افزودن کاربر VLESS" : "Add a VLESS client"}</h2></div></div>
+          <div className="xray-form-grid">
+            <label>{isFA ? "ورودی مقصد" : "Target inbound"}<select required value={xrayClientTarget} onChange={event => setXrayClientTarget(event.target.value)}><option value="">{isFA ? "انتخاب ورودی" : "Select inbound"}</option>{xrayInbounds.map(item => <option key={item.id} value={item.id}>{item.tag} · :{item.port}</option>)}</select></label>
+            <label>UUID<input required value={xrayClientID} onChange={event => setXrayClientID(event.target.value)} placeholder="xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx" /></label>
+            <label>{isFA ? "شناسه / Email" : "Client label"}<input required maxLength={128} value={xrayClientEmail} onChange={event => setXrayClientEmail(event.target.value)} placeholder="client-name" /></label>
+          </div>
+          <div className="xray-form-actions"><p>{isFA ? "شناسه UUID را برای هر کاربر یکتا وارد کنید." : "Use a unique UUID for each VLESS client."}</p><button className="primary-action" type="submit" disabled={xrayBusy || !xrayClientTarget}>{isFA ? "افزودن کاربر و اعمال تنظیمات" : "Add client & apply"}</button></div>
+        </form>
         <div className="xray-list-heading"><div><small>{isFA ? "پیکربندی ذخیره‌شده" : "PERSISTED CONFIGURATION"}</small><h2>{isFA ? "ورودی‌های موجود" : "Configured inbounds"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadXrayInbounds()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
-        <div className="xray-inbound-list">{xrayInbounds.length === 0 ? <div className="xray-empty">{isFA ? "هنوز ورودی Xray ساخته نشده است." : "No Xray inbounds have been created yet."}</div> : xrayInbounds.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">V</div><div className="xray-inbound-info"><strong>{item.tag}</strong><span>{item.security.toUpperCase()} · {item.transport.toUpperCase()} · :{item.port}</span><small>{isFA ? "شناسه" : "ID"}: {item.id}</small></div><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayInbound(item.id)}>{isFA ? "حذف ورودی" : "Delete inbound"}</button></article>)}</div>
+        <div className="xray-inbound-list">{xrayInbounds.length === 0 ? <div className="xray-empty">{isFA ? "هنوز ورودی Xray ساخته نشده است." : "No Xray inbounds have been created yet."}</div> : xrayInbounds.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">V</div><div className="xray-inbound-info"><strong>{item.tag}</strong><span>{item.security.toUpperCase()} · {item.transport.toUpperCase()} · :{item.port}</span><small>{isFA ? "شناسه" : "ID"}: {item.id}</small><div className="xray-client-list">{item.clients.map(client => <div className="xray-client-row" key={client.id}><span><b>{client.email}</b><small>{client.id}</small></span><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayClient(item.id,client.id)}>{isFA ? "حذف کاربر" : "Remove client"}</button></div>)}</div></div><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayInbound(item.id)}>{isFA ? "حذف ورودی" : "Delete inbound"}</button></article>)}</div>
       </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>

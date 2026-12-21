@@ -199,6 +199,23 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if xrayList.Code != http.StatusOK || bytes.Contains(xrayList.Body.Bytes(), []byte(realityPrivateKey)) {
 		t.Fatalf("Xray inbound list exposed secret or failed: status=%d body=%s", xrayList.Code, xrayList.Body.String())
 	}
+	xrayClient := map[string]string{"id":"123e4567-e89b-12d3-a456-426614174001","email":"second-client"}
+	xrayAdd := postJSON(t, handler, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID+"/clients", xrayClient, cookies[0], refreshed.Token)
+	if xrayAdd.Code != http.StatusCreated {
+		t.Fatalf("Xray client create status=%d body=%s", xrayAdd.Code, xrayAdd.Body.String())
+	}
+	xrayDuplicate := postJSON(t, handler, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID+"/clients", xrayClient, cookies[0], refreshed.Token)
+	if xrayDuplicate.Code != http.StatusConflict {
+		t.Fatalf("duplicate Xray client status=%d body=%s", xrayDuplicate.Code, xrayDuplicate.Body.String())
+	}
+	xrayClientDeleteReq := httptest.NewRequest(http.MethodDelete, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID+"/clients/"+xrayClient["id"], nil)
+	xrayClientDeleteReq.AddCookie(cookies[0])
+	xrayClientDeleteReq.Header.Set("X-CSRF-Token", refreshed.Token)
+	xrayClientDelete := httptest.NewRecorder()
+	handler.ServeHTTP(xrayClientDelete, xrayClientDeleteReq)
+	if xrayClientDelete.Code != http.StatusNoContent {
+		t.Fatalf("Xray client delete status=%d body=%s", xrayClientDelete.Code, xrayClientDelete.Body.String())
+	}
 	xrayDeleteReq := httptest.NewRequest(http.MethodDelete, "/api/v1/protocols/xray/inbounds/"+createdXray.Inbound.ID, nil)
 	xrayDeleteReq.AddCookie(cookies[0])
 	xrayDeleteReq.Header.Set("X-CSRF-Token", refreshed.Token)

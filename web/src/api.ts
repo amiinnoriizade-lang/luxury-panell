@@ -1,6 +1,7 @@
 export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
-export type XrayInbound={id:string;tag:string;port:number;transport:string;security:string;enabled:boolean;created_at:string;updated_at:string};
+export type XrayClient={id:string;email:string;flow?:string};
+export type XrayInbound={id:string;tag:string;port:number;transport:string;security:string;enabled:boolean;created_at:string;updated_at:string;clients:XrayClient[]};
 export type XrayInboundCreate={
   tag:string;listen?:string;port:number;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";
   path?:string;host?:string;service_name?:string;clients:{id:string;email:string;flow?:string}[];
@@ -94,4 +95,6 @@ export const api={
   xrayInbounds:()=>request<{inbounds:XrayInbound[]}>("/api/v1/protocols/xray/inbounds"),
   createXrayInbound:(csrf:string,body:XrayInboundCreate)=>request<{inbound:XrayInbound}>("/api/v1/protocols/xray/inbounds",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(body)}),
   deleteXrayInbound:(id:string,csrf:string)=>request<void>("/api/v1/protocols/xray/inbounds/"+encodeURIComponent(id),{method:"DELETE",headers:{"X-CSRF-Token":csrf}}),
+  addXrayClient:(id:string,csrf:string,body:XrayClient)=>request<{clients:XrayClient[]}>("/api/v1/protocols/xray/inbounds/"+encodeURIComponent(id)+"/clients",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(body)}),
+  deleteXrayClient:(id:string,clientID:string,csrf:string)=>request<void>("/api/v1/protocols/xray/inbounds/"+encodeURIComponent(id)+"/clients/"+encodeURIComponent(clientID),{method:"DELETE",headers:{"X-CSRF-Token":csrf}}),
 };

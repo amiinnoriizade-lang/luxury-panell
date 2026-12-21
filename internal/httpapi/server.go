@@ -98,6 +98,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/protocols/xray/inbounds", s.listXrayInbounds)
 	s.mux.HandleFunc("POST /api/v1/protocols/xray/inbounds", s.createXrayInbound)
 	s.mux.HandleFunc("DELETE /api/v1/protocols/xray/inbounds/{id}", s.deleteXrayInbound)
+	s.mux.HandleFunc("POST /api/v1/protocols/xray/inbounds/{id}/clients", s.addXrayClient)
+	s.mux.HandleFunc("DELETE /api/v1/protocols/xray/inbounds/{id}/clients/{clientID}", s.deleteXrayClient)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {

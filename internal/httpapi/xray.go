@@ -5,12 +5,37 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
 
+var xrayClientIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
+)
+
+)
+
+type xrayClientDTO struct {
+	ID string `json:"id"`
+	Email string `json:"email"`
+	Flow string `json:"flow,omitempty"`
+}
+
 type xrayInboundDTO struct {
+	Clients []xrayClientDTO `json:"clients"`
 	ID        string    `json:"id"`
 	Tag       string    `json:"tag"`
 	Port      int       `json:"port"`
@@ -53,7 +78,7 @@ func (s *Server) listXrayInbounds(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if s.db == nil {
+	if s.db == nil || s.secrets == nil {
 		writeError(w, http.StatusServiceUnavailable, "database_unavailable")
 		return
 	}
@@ -69,6 +94,16 @@ func (s *Server) listXrayInbounds(w http.ResponseWriter, r *http.Request) {
 		var item xrayInboundDTO
 		if err := rows.Scan(&item.ID, &item.Tag, &item.Port, &item.Transport, &item.Security, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			writeError(w, http.StatusInternalServerError, "xray_inbound_list_failed")
+			return
+		}
+		secret, secretErr := s.secrets.Get(r.Context(), "xray_inbound", item.ID, "config")
+		if secretErr != nil {
+			writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
+			return
+		}
+		item.Clients, secretErr = extractXrayClients(secret, item.Tag)
+		if secretErr != nil {
+			writeError(w, http.StatusInternalServerError, "xray_inbound_config_invalid")
 			return
 		}
 		items = append(items, item)
@@ -280,4 +315,214 @@ func (s *Server) lockXray(r *http.Request) (func(), error) {
 		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock(731942683)")
 		conn.Release()
 	}, nil
+}
+
+
+func extractXrayClients(config []byte, tag string) ([]xrayClientDTO, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(config, &root); err != nil {
+		return nil, err
+	}
+	var inbounds []map[string]json.RawMessage
+	if err := json.Unmarshal(root["inbounds"], &inbounds); err != nil {
+		return nil, err
+	}
+	for _, inbound := range inbounds {
+		var inboundTag string
+		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil {
+			return nil, err
+		}
+		if inboundTag != tag {
+			continue
+		}
+		var settings map[string]json.RawMessage
+		if err := json.Unmarshal(inbound["settings"], &settings); err != nil {
+			return nil, err
+		}
+		var clients []xrayClientDTO
+		if len(settings["clients"]) == 0 {
+			return []xrayClientDTO{}, nil
+		}
+		if err := json.Unmarshal(settings["clients"], &clients); err != nil {
+			return nil, err
+		}
+		return clients, nil
+	}
+	return nil, fmt.Errorf("inbound %q is absent from stored Xray config", tag)
+}
+
+func changeXrayClients(config []byte, tag string, add *xrayClientDTO, removeID string) ([]byte, []xrayClientDTO, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(config, &root); err != nil {
+		return nil, nil, err
+	}
+	var inbounds []map[string]json.RawMessage
+	if err := json.Unmarshal(root["inbounds"], &inbounds); err != nil {
+		return nil, nil, err
+	}
+	for _, inbound := range inbounds {
+		var inboundTag string
+		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil {
+			return nil, nil, err
+		}
+		if inboundTag != tag {
+			continue
+		}
+		var settings map[string]json.RawMessage
+		if err := json.Unmarshal(inbound["settings"], &settings); err != nil {
+			return nil, nil, err
+		}
+		clients := make([]xrayClientDTO, 0)
+		if len(settings["clients"]) > 0 {
+			if err := json.Unmarshal(settings["clients"], &clients); err != nil {
+				return nil, nil, err
+			}
+		}
+		if add != nil {
+			for _, existing := range clients {
+				if strings.EqualFold(existing.ID, add.ID) || strings.EqualFold(existing.Email, add.Email) {
+					return nil, nil, fmt.Errorf("client identifier or email already exists")
+				}
+			}
+			clients = append(clients, *add)
+		} else {
+			found := false
+			remaining := make([]xrayClientDTO, 0, len(clients))
+			for _, existing := range clients {
+				if strings.EqualFold(existing.ID, removeID) {
+					found = true
+					continue
+				}
+				remaining = append(remaining, existing)
+			}
+			if !found {
+				return nil, nil, fmt.Errorf("client not found")
+			}
+			clients = remaining
+		}
+		encodedClients, err := json.Marshal(clients)
+		if err != nil {
+			return nil, nil, err
+		}
+		settings["clients"] = encodedClients
+		encodedSettings, err := json.Marshal(settings)
+		if err != nil {
+			return nil, nil, err
+		}
+		inbound["settings"] = encodedSettings
+		encodedInbounds, err := json.Marshal(inbounds)
+		if err != nil {
+			return nil, nil, err
+		}
+		root["inbounds"] = encodedInbounds
+		updated, err := json.Marshal(root)
+		return updated, clients, err
+	}
+	return nil, nil, fmt.Errorf("inbound not found in stored config")
+}
+
+func (s *Server) addXrayClient(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.xrayAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	if s.db == nil || s.secrets == nil || s.xray == nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_unavailable")
+		return
+	}
+	var req xrayClientDTO
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	req.ID = strings.TrimSpace(req.ID)
+	req.Email = strings.TrimSpace(req.Email)
+	if !xrayClientIDPattern.MatchString(req.ID) || req.Email == "" || len(req.Email) > 128 || strings.ContainsAny(req.Email, "\r\n\x00") || (req.Flow != "" && req.Flow != "xtls-rprx-vision") {
+		writeError(w, http.StatusBadRequest, "invalid_xray_client")
+		return
+	}
+	unlock, err := s.lockXray(r)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_busy")
+		return
+	}
+	defer unlock()
+	id := r.PathValue("id")
+	var tag, transport string
+	if err = s.db.QueryRow(r.Context(), "SELECT tag,transport FROM xray_inbounds WHERE id=$1", id).Scan(&tag, &transport); err != nil {
+		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
+		return
+	}
+	if req.Flow == "xtls-rprx-vision" && transport != "raw" {
+		writeError(w, http.StatusBadRequest, "xray_flow_requires_raw_transport")
+		return
+	}
+	oldConfig, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
+		return
+	}
+	updated, clients, err := changeXrayClients(oldConfig, tag, &req, "")
+	if err != nil {
+		writeError(w, http.StatusConflict, "xray_client_conflict")
+		return
+	}
+	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
+		return
+	}
+	if err = s.applyStoredXrayConfig(r); err != nil {
+		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
+			s.logger.Error("restore Xray client config after apply failure", "error", restoreErr, "inbound_id", id)
+		}
+		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		return
+	}
+	s.audit(r, actor.ID, "xray.client.created", "xray_inbound", id, "success")
+	writeJSON(w, http.StatusCreated, map[string]any{"clients": clients})
+}
+
+func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.xrayAuthorization(w, r, true)
+	if !ok {
+		return
+	}
+	if s.db == nil || s.secrets == nil || s.xray == nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_unavailable")
+		return
+	}
+	unlock, err := s.lockXray(r)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "xray_management_busy")
+		return
+	}
+	defer unlock()
+	id, clientID := r.PathValue("id"), r.PathValue("clientID")
+	var tag string
+	if err = s.db.QueryRow(r.Context(), "SELECT tag FROM xray_inbounds WHERE id=$1", id).Scan(&tag); err != nil {
+		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
+		return
+	}
+	oldConfig, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
+		return
+	}
+	updated, _, err := changeXrayClients(oldConfig, tag, nil, clientID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "xray_client_not_found")
+		return
+	}
+	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
+		return
+	}
+	if err = s.applyStoredXrayConfig(r); err != nil {
+		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
+			s.logger.Error("restore Xray client config after apply failure", "error", restoreErr, "inbound_id", id)
+		}
+		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		return
+	}
+	s.audit(r, actor.ID, "xray.client.deleted", "xray_inbound", id, "success")
+	w.WriteHeader(http.StatusNoContent)
 }
