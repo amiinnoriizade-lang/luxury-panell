@@ -16,6 +16,7 @@ func (s *Server) RunAccountLifecycle(ctx context.Context) {
 	if s.db == nil || s.secrets == nil {
 		return
 	}
+	s.accountXrayTraffic(ctx)
 	s.expireDueAccounts(ctx)
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
@@ -24,6 +25,7 @@ func (s *Server) RunAccountLifecycle(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			s.accountXrayTraffic(ctx)
 			s.expireDueAccounts(ctx)
 		}
 	}
@@ -42,7 +44,10 @@ func (s *Server) expireDueAccounts(ctx context.Context) {
 		var accountID, ownerAdminID string
 		err = tx.QueryRow(ctx, `SELECT id::text,COALESCE(owner_admin_id::text,'')
 			FROM service_accounts
-			WHERE enabled=TRUE AND expires_at IS NOT NULL AND expires_at<=now()
+			WHERE enabled=TRUE AND (
+				(expires_at IS NOT NULL AND expires_at<=now()) OR
+				(quota_bytes IS NOT NULL AND used_bytes>=quota_bytes)
+			)
 			ORDER BY expires_at,id
 			LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&accountID, &ownerAdminID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -73,6 +78,113 @@ func (s *Server) expireDueAccounts(ctx context.Context) {
 			s.logger.Error("commit expired account state", "error", err, "account_id", accountID)
 			return
 		}
-		s.logger.Info("expired account disabled", "account_id", accountID)
+		s.logger.Info("expired or quota-exhausted account disabled", "account_id", accountID)
+	}
+}
+
+ 
+// accountXrayTraffic persists deltas from Xray's cumulative per-user counters.
+// A durable baseline prevents duplicate charging and survives panel restarts.
+func (s *Server) accountXrayTraffic(ctx context.Context) {
+	if s.db == nil || s.xray == nil {
+		return
+	}
+	totals, err := s.xray.UserTrafficTotals(ctx)
+	if err != nil {
+		s.logger.Warn("read Xray cumulative traffic counters", "error", err)
+		return
+	}
+	if len(totals) == 0 {
+		return
+	}
+	rows, err := s.db.Query(ctx, `SELECT account_id::text,client_email
+		FROM xray_account_bindings WHERE enabled=TRUE`)
+	if err != nil {
+		s.logger.Error("list Xray traffic bindings", "error", err)
+		return
+	}
+	type binding struct{ id, email string }
+	bindings := make([]binding, 0)
+	for rows.Next() {
+		var item binding
+		if err := rows.Scan(&item.id, &item.email); err != nil {
+			rows.Close()
+			s.logger.Error("read Xray traffic binding", "error", err)
+			return
+		}
+		bindings = append(bindings, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		s.logger.Error("iterate Xray traffic bindings", "error", err)
+		return
+	}
+	rows.Close()
+
+	for _, item := range bindings {
+		current, ok := totals[item.email]
+		if !ok {
+			continue // Missing counters are unknown, never treated as zero.
+		}
+		tx, err := s.db.Begin(ctx)
+		if err != nil {
+			s.logger.Error("begin Xray traffic accounting", "error", err, "account_id", item.id)
+			return
+		}
+		var previousUpload, previousDownload int64
+		err = tx.QueryRow(ctx, `SELECT upload_bytes,download_bytes
+			FROM xray_traffic_counters WHERE account_id=$1 FOR UPDATE`, item.id).
+			Scan(&previousUpload, &previousDownload)
+		if errors.Is(err, pgx.ErrNoRows) {
+			_, err = tx.Exec(ctx, `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
+				VALUES($1,$2,$3) ON CONFLICT(account_id) DO NOTHING`,
+				item.id, current.UploadBytes, current.DownloadBytes)
+			if err == nil {
+				err = tx.Commit(ctx)
+			} else {
+				_ = tx.Rollback(ctx)
+			}
+			if err != nil {
+				s.logger.Error("initialize Xray traffic baseline", "error", err, "account_id", item.id)
+			}
+			continue
+		}
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			s.logger.Error("read Xray traffic baseline", "error", err, "account_id", item.id)
+			continue
+		}
+
+		// A lower counter means Xray restarted or reset its stats. Rebase
+		// without subtracting or charging a negative delta.
+		var delta int64
+		if current.UploadBytes >= previousUpload && current.DownloadBytes >= previousDownload {
+			up := current.UploadBytes - previousUpload
+			down := current.DownloadBytes - previousDownload
+			if up > int64(^uint64(0)>>1)-down {
+				delta = int64(^uint64(0) >> 1)
+			} else {
+				delta = up + down
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE xray_traffic_counters
+			SET upload_bytes=$2,download_bytes=$3,updated_at=now() WHERE account_id=$1`,
+			item.id, current.UploadBytes, current.DownloadBytes)
+		if err == nil && delta > 0 {
+			maxInt := int64(^uint64(0) >> 1)
+			err = tx.QueryRow(ctx, `UPDATE service_accounts
+				SET used_bytes=CASE WHEN used_bytes > $2 THEN $3 ELSE used_bytes+$1 END,
+				    updated_at=now()
+				WHERE id=$4 RETURNING used_bytes`,
+				delta, maxInt-delta, maxInt, item.id).Scan(new(int64))
+		}
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			s.logger.Error("persist Xray traffic usage", "error", err, "account_id", item.id)
+			continue
+		}
+		if err := tx.Commit(ctx); err != nil {
+			s.logger.Error("commit Xray traffic usage", "error", err, "account_id", item.id)
+		}
 	}
 }
