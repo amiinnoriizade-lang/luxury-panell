@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "./api";
-import type { Administrator, DashboardData, PanelStatus, XrayInbound, XrayInboundCreate } from "./api";
+import type { Administrator, DashboardData, PanelStatus, ServiceAccount, XrayInbound, XrayInboundCreate } from "./api";
 
-type View = "checking" | "login" | "dashboard" | "xray";
+type View = "checking" | "login" | "dashboard" | "xray" | "accounts";
 type XrayForm = {tag:string;port:string;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";path:string;host:string;serviceName:string;certificate:string;privateKey:string;realityDest:string;serverNames:string;realityKey:string;shortIDs:string;clientID:string;clientEmail:string};
 
 const protocolLabels: Record<string, string> = {
@@ -101,6 +101,15 @@ export default function App() {
   const [statusError, setStatusError] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [xrayInbounds, setXrayInbounds] = useState<XrayInbound[]>([]);
+  const [accounts, setAccounts] = useState<ServiceAccount[]>([]);
+  const [accountError, setAccountError] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountUsername, setAccountUsername] = useState("");
+  const [accountDays, setAccountDays] = useState("30");
+  const [accountQuotaGB, setAccountQuotaGB] = useState("0");
+  const [bindingAccountID, setBindingAccountID] = useState("");
+  const [bindingInboundID, setBindingInboundID] = useState("");
+  const [issuedClientID, setIssuedClientID] = useState("");
   const [xrayError, setXrayError] = useState("");
   const [xrayBusy, setXrayBusy] = useState(false);
   const [xrayClientTarget, setXrayClientTarget] = useState("");
@@ -195,6 +204,59 @@ export default function App() {
       setDashboardError(friendlyError(dashboardResult.reason, isFA, "status"));
     }
     setRefreshing(false);
+  }
+
+  async function loadAccounts() {
+    setAccountError("");
+    try {
+      const result = await api.accounts();
+      setAccounts(result.accounts);
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "account_list_failed");
+    }
+  }
+
+  async function handleCreateAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (accountBusy) return;
+    setAccountBusy(true);
+    setAccountError("");
+    try {
+      const days = Number(accountDays);
+      const quotaGB = Number(accountQuotaGB);
+      if (!Number.isInteger(days) || days < 1 || days > 36500) throw new Error("invalid_expiry_days");
+      if (!Number.isFinite(quotaGB) || quotaGB < 0 || quotaGB > Number.MAX_SAFE_INTEGER / (1024 ** 3)) throw new Error("invalid_quota");
+      await api.createAccount(csrf, {
+        username: accountUsername.trim(),
+        expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+        quota_bytes: quotaGB === 0 ? null : Math.floor(quotaGB * 1024 ** 3),
+      });
+      setAccountUsername("");
+      await loadAccounts();
+      await refreshStatus();
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "account_creation_failed");
+    } finally {
+      setAccountBusy(false);
+    }
+  }
+
+  async function handleBindAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (accountBusy || !bindingAccountID || !bindingInboundID) return;
+    setAccountBusy(true);
+    setAccountError("");
+    setIssuedClientID("");
+    try {
+      const result = await api.bindXrayAccount(bindingAccountID, csrf, bindingInboundID);
+      setIssuedClientID(result.client_id);
+      await loadAccounts();
+      await loadXrayInbounds();
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "xray_binding_failed");
+    } finally {
+      setAccountBusy(false);
+    }
   }
 
   async function loadXrayInbounds() {
@@ -495,7 +557,7 @@ export default function App() {
       <nav ref={primaryNavigationRef} id="primary-navigation" aria-label={isFA ? "ناوبری اصلی" : "Main navigation"}>
         <button className={"nav-item nav-tone-rose " + (view === "dashboard" ? "active" : "")} type="button" aria-current={view === "dashboard" ? "page" : undefined} onClick={() => { setView("dashboard"); closeMobileNavigation(); }}><span aria-hidden="true">◈</span>{isFA ? "داشبورد" : "Dashboard"}</button>
         <button className="nav-item nav-tone-cyan disabled" type="button" disabled><span aria-hidden="true">⌘</span>{isFA ? "سرورها و نودها" : "Nodes & Servers"}<i>PHASE 7</i></button>
-        <button className="nav-item nav-tone-violet disabled" type="button" disabled><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>PHASE 3+</i></button>
+        <button className={"nav-item nav-tone-violet " + (view === "accounts" ? "active" : "")} type="button" aria-current={view === "accounts" ? "page" : undefined} onClick={() => { setView("accounts"); closeMobileNavigation(); void Promise.all([loadAccounts(), loadXrayInbounds()]); }}><span aria-hidden="true">◉</span>{isFA ? "اکانت‌ها" : "Accounts"}<i>LIVE</i></button>
         <button className={"nav-item nav-tone-amber " + (view === "xray" ? "active" : "")} type="button" aria-current={view === "xray" ? "page" : undefined} onClick={() => { setView("xray"); setMobileNavOpen(false); void loadXrayInbounds(); }}><span aria-hidden="true">⇄</span>{isFA ? "ورودی‌های Xray" : "Xray Inbounds"}<i>LIVE</i></button>
         <button className="nav-item nav-tone-mint disabled" type="button" disabled><span aria-hidden="true">◇</span>{isFA ? "اشتراک‌ها" : "Subscriptions"}<i>PLANNED</i></button>
       </nav>
@@ -516,9 +578,9 @@ export default function App() {
       <header className="pro-topbar">
         <div className="topbar-brand"><div className="brand-mark">L<span>✦</span></div><div className="brand-copy"><strong>LUXURY PANEL</strong><small>VPN CONTROL CENTER</small></div></div>
         <div className="topbar-title">
-          <div className="eyebrow"><span />{view === "xray" ? (isFA ? "مدیریت هسته Xray" : "XRAY CONTROL") : (isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER")}</div>
-          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{view === "xray" ? (isFA ? "مدیریت ورودی‌های Xray" : "Xray Inbounds") : (isFA ? "داشبورد مدیریت" : "Control Dashboard")}</h1>
-          <p>{view === "xray" ? (isFA ? "ساخت و مدیریت ورودی‌های VLESS؛ تنظیمات محرمانه به‌صورت رمزنگاری‌شده نگهداری می‌شوند." : "Create and manage VLESS inbounds. Sensitive configuration is encrypted at rest.") : (isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance")}</p>
+          <div className="eyebrow"><span />{view === "xray" ? (isFA ? "مدیریت هسته Xray" : "XRAY CONTROL") : view === "accounts" ? (isFA ? "مدیریت کاربران" : "ACCOUNT CONTROL") : (isFA ? "مرکز فرماندهی شبکه" : "NETWORK COMMAND CENTER")}</div>
+          <h1 ref={dashboardHeadingRef} className="view-heading" tabIndex={-1}>{view === "xray" ? (isFA ? "مدیریت ورودی‌های Xray" : "Xray Inbounds") : view === "accounts" ? (isFA ? "مدیریت اکانت‌ها" : "Service Accounts") : (isFA ? "داشبورد مدیریت" : "Control Dashboard")}</h1>
+          <p>{view === "xray" ? (isFA ? "ساخت و مدیریت ورودی‌های VLESS؛ تنظیمات محرمانه به‌صورت رمزنگاری‌شده نگهداری می‌شوند." : "Create and manage VLESS inbounds. Sensitive configuration is encrypted at rest.") : view === "accounts" ? (isFA ? "ساخت اکانت و اتصال آن به ورودی VLESS؛ اطلاعات اتصال محرمانه نمایش داده می‌شوند." : "Create service accounts and bind them to a VLESS inbound.") : (isFA ? "نمای کلی زیرساخت، سرویس‌ها و وضعیت مدیریت VPN" : "Infrastructure, services and VPN management at a glance")}</p>
         </div>
         <div className="header-actions">
           <div className={apiHealthy && databaseHealthy ? "live-status live-ok" : "live-status live-warn"}><i />{stateLabel}</div>
@@ -657,6 +719,33 @@ export default function App() {
         </form>
         <div className="xray-list-heading"><div><small>{isFA ? "پیکربندی ذخیره‌شده" : "PERSISTED CONFIGURATION"}</small><h2>{isFA ? "ورودی‌های موجود" : "Configured inbounds"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadXrayInbounds()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
         <div className="xray-inbound-list">{xrayInbounds.length === 0 ? <div className="xray-empty">{isFA ? "هنوز ورودی Xray ساخته نشده است." : "No Xray inbounds have been created yet."}</div> : xrayInbounds.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">V</div><div className="xray-inbound-info"><strong>{item.tag}</strong><span>{item.security.toUpperCase()} · {item.transport.toUpperCase()} · :{item.port}</span><small>{isFA ? "شناسه" : "ID"}: {item.id}</small><div className="xray-client-list">{item.clients.map(client => <div className="xray-client-row" key={client.id}><span><b>{client.email}</b><small>{client.id}</small></span><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayClient(item.id,client.id)}>{isFA ? "حذف کاربر" : "Remove client"}</button></div>)}</div></div><button type="button" className="danger-action" disabled={xrayBusy} onClick={() => void handleDeleteXrayInbound(item.id)}>{isFA ? "حذف ورودی" : "Delete inbound"}</button></article>)}</div>
+      </section>}
+      {view === "accounts" && <section className="xray-management-page">
+        <div className="xray-page-heading">
+          <div><small>{isFA ? "مدیریت سرویس" : "SERVICE LIFECYCLE"}</small><h2>{isFA ? "ساخت و اتصال اکانت VLESS" : "Create & bind VLESS accounts"}</h2><p>{isFA ? "اکانت‌ها در پایگاه داده ثبت می‌شوند و می‌توان آن‌ها را به یک ورودی فعال Xray متصل کرد." : "Accounts are stored in the database and can be bound to an enabled Xray inbound."}</p></div>
+          <div className="xray-count"><strong>{accounts.length}</strong><span>{isFA ? "اکانت ثبت‌شده" : "Service accounts"}</span></div>
+        </div>
+        {accountError && <div className="dashboard-alert" role="alert">{accountError}</div>}
+        <form className="xray-form pro-panel" onSubmit={handleCreateAccount}>
+          <div className="xray-list-heading"><div><small>{isFA ? "اکانت جدید" : "NEW SERVICE ACCOUNT"}</small><h2>{isFA ? "ایجاد اکانت" : "Create account"}</h2></div></div>
+          <div className="xray-form-grid">
+            <label>{isFA ? "نام کاربری" : "Username"}<input required maxLength={255} value={accountUsername} onChange={event => setAccountUsername(event.target.value)} /></label>
+            <label>{isFA ? "مدت اعتبار (روز)" : "Validity (days)"}<input required type="number" min="1" max="36500" value={accountDays} onChange={event => setAccountDays(event.target.value)} /></label>
+            <label>{isFA ? "حجم (GB؛ صفر = نامحدود)" : "Quota (GB; 0 = unlimited)"}<input required type="number" min="0" step="0.1" value={accountQuotaGB} onChange={event => setAccountQuotaGB(event.target.value)} /></label>
+          </div>
+          <div className="xray-form-actions"><p>{isFA ? "صفر برای حجم به معنی نامحدود است؛ اجرای محدودیت ترافیک هنوز به آمارگیر واقعی Xray نیاز دارد." : "Zero means unlimited. Quota enforcement still requires the live Xray stats adapter."}</p><button className="primary-action" type="submit" disabled={accountBusy || !accountUsername.trim()}>{accountBusy ? (isFA ? "در حال ثبت..." : "Saving...") : (isFA ? "ایجاد اکانت" : "Create account")}</button></div>
+        </form>
+        <form className="xray-form pro-panel" onSubmit={handleBindAccount}>
+          <div className="xray-list-heading"><div><small>{isFA ? "اتصال به هسته" : "XRAY PROVISIONING"}</small><h2>{isFA ? "اتصال اکانت به ورودی VLESS" : "Bind account to VLESS inbound"}</h2></div></div>
+          <div className="xray-form-grid">
+            <label>{isFA ? "اکانت" : "Account"}<select required value={bindingAccountID} onChange={event => setBindingAccountID(event.target.value)}><option value="">{isFA ? "انتخاب اکانت" : "Select account"}</option>{accounts.map(item => <option key={item.id} value={item.id}>{item.username} · {item.enabled ? "ON" : "OFF"}</option>)}</select></label>
+            <label>{isFA ? "ورودی Xray" : "Xray inbound"}<select required value={bindingInboundID} onChange={event => setBindingInboundID(event.target.value)}><option value="">{isFA ? "انتخاب ورودی" : "Select inbound"}</option>{xrayInbounds.filter(item => item.enabled).map(item => <option key={item.id} value={item.id}>{item.tag} · {item.security.toUpperCase()} · :{item.port}</option>)}</select></label>
+          </div>
+          <div className="xray-form-actions"><p>{isFA ? "UUID به‌صورت رمزنگاری‌شده ذخیره می‌شود و فقط در پاسخ اتصال جدید نمایش داده می‌شود." : "The UUID is encrypted at rest and returned only when a new binding is created."}</p><button className="primary-action" type="submit" disabled={accountBusy || !bindingAccountID || !bindingInboundID}>{isFA ? "ساخت شناسه و اتصال" : "Generate UUID & bind"}</button></div>
+          {issuedClientID && <div className="xray-issued-secret"><strong>{isFA ? "UUID ساخته‌شده — آن را ذخیره کنید" : "Generated UUID — save it now"}</strong><code>{issuedClientID}</code><button type="button" className="refresh-button" onClick={() => { void navigator.clipboard?.writeText(issuedClientID); }}>{isFA ? "کپی UUID" : "Copy UUID"}</button></div>}
+        </form>
+        <div className="xray-list-heading"><div><small>{isFA ? "فهرست پایگاه داده" : "DATABASE RECORDS"}</small><h2>{isFA ? "اکانت‌های ثبت‌شده" : "Registered accounts"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadAccounts()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
+        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")}</span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small></div></article>)}</div>
       </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
