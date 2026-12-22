@@ -175,7 +175,7 @@ func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficT
 		return nil, fmt.Errorf("decode Xray user traffic totals: %w", err)
 	}
 	type counters struct {
-		total   UserTrafficTotal
+		total    UserTrafficTotal
 		up, down bool
 	}
 	current := make(map[string]counters)
