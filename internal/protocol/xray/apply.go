@@ -17,7 +17,7 @@ const APIAddress = "127.0.0.1:10085"
 
 // Online reports whether Xray has observed activity for this VLESS email.
 func (m Manager) Online(ctx context.Context, email string) (bool, error) {
-	if strings.TrimSpace(email) == "" || strings.ContainsAny(email, "\\r\\n\\x00") {
+	if strings.TrimSpace(email) == "" || strings.ContainsAny(email, "\r\n\x00") {
 		return false, errors.New("invalid Xray client email")
 	}
 	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
@@ -28,17 +28,19 @@ func (m Manager) Online(ctx context.Context, email string) (bool, error) {
 	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsonline", "--server="+APIAddress, "-email", email)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		if ctx.Err() != nil { return false, ctx.Err() }
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
 		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && strings.Contains(strings.ToLower(string(exitErr.Stderr)), "not found") {
+		if errors.As(err, &exitErr) && strings.Contains(strings.ToLower(string(output)), "not found") {
 			return false, nil
 		}
 		return false, fmt.Errorf("query Xray online session: %w", err)
 	}
 	var response struct {
 		Stat *struct {
-			Name string `json:"name"`
-			Value int64 `json:"value"`
+			Name  string `json:"name"`
+			Value int64  `json:"value"`
 		} `json:"stat"`
 	}
 	if err := json.Unmarshal(output, &response); err != nil {
