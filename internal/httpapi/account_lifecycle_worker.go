@@ -155,17 +155,19 @@ func (s *Server) accountXrayTraffic(ctx context.Context) {
 			continue
 		}
 
-		// A lower counter means Xray restarted or reset its stats. Rebase
-		// without subtracting or charging a negative delta.
-		var delta int64
-		if current.UploadBytes >= previousUpload && current.DownloadBytes >= previousDownload {
-			up := current.UploadBytes - previousUpload
-			down := current.DownloadBytes - previousDownload
-			if up > int64(^uint64(0)>>1)-down {
-				delta = int64(^uint64(0) >> 1)
-			} else {
-				delta = up + down
-			}
+		// Rebase each direction independently if Xray reset that counter.
+		// A reset in one direction must not discard valid traffic in the other.
+		up, down := int64(0), int64(0)
+		if current.UploadBytes >= previousUpload {
+			up = current.UploadBytes - previousUpload
+		}
+		if current.DownloadBytes >= previousDownload {
+			down = current.DownloadBytes - previousDownload
+		}
+		maxInt := int64(^uint64(0) >> 1)
+		delta := maxInt
+		if up <= maxInt-down {
+			delta = up + down
 		}
 		_, err = tx.Exec(ctx, `UPDATE xray_traffic_counters
 			SET upload_bytes=$2,download_bytes=$3,updated_at=now() WHERE account_id=$1`,
