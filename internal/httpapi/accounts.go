@@ -73,7 +73,9 @@ func scanAccount(row interface{ Scan(...any) error }) (accountDTO, error) {
 }
 
 
-type xrayAccountBinding struct { id, email string }
+type xrayAccountBinding struct {
+	id, email string
+}
 
 func (s *Server) xrayOnlineStatuses(ctx context.Context, bindings []xrayAccountBinding) (map[string]bool, map[string]bool) {
 	statuses := make(map[string]bool, len(bindings))
@@ -124,14 +126,20 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.xray != nil && len(items) > 0 {
 		ids := make([]string, 0, len(items))
-		for _, item := range items { ids = append(ids, item.ID) }
+		for _, item := range items {
+			ids = append(ids, item.ID)
+		}
 		rows, err := s.db.Query(r.Context(), "SELECT account_id::text,client_email FROM xray_account_bindings WHERE account_id=ANY($1::uuid[])", ids)
 		if err == nil {
-			type binding struct { id, email string }
+			type binding struct {
+				id, email string
+			}
 			bindings := make([]binding, 0)
 			for rows.Next() {
 				var item binding
-				if rows.Scan(&item.id, &item.email) == nil { bindings = append(bindings, item) }
+				if rows.Scan(&item.id, &item.email) == nil {
+					bindings = append(bindings, item)
+				}
 			}
 			rows.Close()
 			statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
