@@ -12,11 +12,11 @@ import (
 const xrayAccountSecretType = "xray_account"
 
 type xrayAccountBindingDTO struct {
-	AccountID string `json:"account_id"`
-	InboundID string `json:"inbound_id"`
+	AccountID   string `json:"account_id"`
+	InboundID   string `json:"inbound_id"`
 	ClientEmail string `json:"client_email"`
-	Enabled bool `json:"enabled"`
-	CreatedAt string `json:"created_at"`
+	Enabled     bool   `json:"enabled"`
+	CreatedAt   string `json:"created_at"`
 }
 
 func xrayAccountEmail(accountID string) string {
@@ -39,7 +39,7 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		InboundID string `json:"inbound_id"`
-		Flow string `json:"flow"`
+		Flow      string `json:"flow"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -144,7 +144,7 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, actor.Principal.ID, "xray.account.bound", "service_account", accountID, "success")
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"binding": xrayAccountBindingDTO{AccountID: accountID, InboundID: req.InboundID, ClientEmail: email, Enabled: true},
+		"binding":   xrayAccountBindingDTO{AccountID: accountID, InboundID: req.InboundID, ClientEmail: email, Enabled: true},
 		"client_id": clientID,
 	})
 }
@@ -247,4 +247,3 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, actor.Principal.ID, "xray.account.unbound", "service_account", accountID, "success")
 	w.WriteHeader(http.StatusNoContent)
 }
-
