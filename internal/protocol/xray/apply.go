@@ -53,7 +53,8 @@ type trafficCounterSnapshot struct {
 }
 
 type trafficCounters struct {
-	upload, download int64
+	upload, download       int64
+	hasUpload, hasDownload bool
 }
 
 var trafficSnapshots = struct {
@@ -102,8 +103,10 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 		switch parts[3] {
 		case "uplink":
 			counters.upload = value
+			counters.hasUpload = true
 		case "downlink":
 			counters.download = value
+			counters.hasDownload = true
 		}
 		current[parts[1]] = counters
 	}
@@ -121,7 +124,13 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 	}
 	rates := make(map[string]UserTrafficRate, len(current))
 	for email, counters := range current {
+		if !counters.hasUpload || !counters.hasDownload {
+			continue // Never turn a missing counter into a misleading zero rate.
+		}
 		old := previous.values[email]
+		if !old.hasUpload || !old.hasDownload {
+			continue // Both directions need a complete previous sample too.
+		}
 		if counters.upload < old.upload || counters.download < old.download {
 			continue // Xray was restarted or counters were reset.
 		}
