@@ -941,3 +941,5 @@ button:disabled{cursor:not-allowed}
   border-radius: 6px;
   background: rgba(25, 190, 200, .06);
 }
+
+.account-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.account-actions button{min-height:32px;padding:6px 11px;font-size:11px}.account-actions button:disabled{opacity:.55;cursor:wait}
