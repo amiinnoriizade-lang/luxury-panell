@@ -15,7 +15,7 @@ export type DashboardData={
     hostname:string;os:string;cpu_percent:number;
     memory_total_bytes:number;memory_used_bytes:number;memory_percent:number;
     disk_total_bytes:number;disk_used_bytes:number;disk_percent:number;
-    network_rx_bytes:number;network_tx_bytes:number;
+    network_rx_bytes:number;network_tx_bytes:number;uptime_seconds?:number;
     public_ip?:string;city?:string;country?:string;country_code?:string;collected_at:string;
   };
 };
