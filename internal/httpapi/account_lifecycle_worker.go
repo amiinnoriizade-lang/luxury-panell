@@ -44,7 +44,7 @@ func (s *Server) expireDueAccounts(ctx context.Context) {
 			FROM service_accounts
 			WHERE enabled=TRUE AND expires_at IS NOT NULL AND expires_at<=now()
 			ORDER BY expires_at,id
-			FOR UPDATE SKIP LOCKED LIMIT 1`).Scan(&accountID, &ownerAdminID)
+			LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&accountID, &ownerAdminID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			_ = tx.Rollback(ctx)
 			return
