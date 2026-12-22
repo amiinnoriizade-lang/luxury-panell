@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strings"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -26,7 +26,7 @@ func (m Manager) Online(ctx context.Context, email string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsonline", "--server="+APIAddress, "-email", email)
-	output, err := cmd.Output()
+	output, err := cmd.CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil { return false, ctx.Err() }
 		var exitErr *exec.ExitError
