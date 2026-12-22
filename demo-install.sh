@@ -30,13 +30,27 @@ trap cleanup EXIT
 [[ ! -e "$APP_DIR" && ! -e "$UNIT" ]] || die "Demo path or service already exists; refusing to overwrite."
 if ss -H -ltn "sport = :$PORT" | grep -q .; then die "Port $PORT is already in use. Run with another port, e.g. bash demo-install.sh 8099."; fi
 
-log "Installing build prerequisites (does not change firewall rules)..."
+log "Checking build prerequisites (will not reinstall existing Node.js/npm)..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y git nodejs python3 ca-certificates
-command -v npm >/dev/null 2>&1 || die "npm is missing from the Node.js installation; install a Node.js distribution that includes npm."
-node --version | grep -Eq '^v(18|20|22|[2-9][0-9])\.' || die "Node.js 18 or newer is required; found $(node --version)."
 
+# NodeSource's nodejs package already includes npm. Do not ask Ubuntu APT
+# to install its separate npm package: it conflicts with NodeSource nodejs.
+MISSING_PACKAGES=()
+command -v git >/dev/null 2>&1 || MISSING_PACKAGES+=(git)
+command -v node >/dev/null 2>&1 || MISSING_PACKAGES+=(nodejs)
+command -v python3 >/dev/null 2>&1 || MISSING_PACKAGES+=(python3)
+command -v update-ca-certificates >/dev/null 2>&1 || MISSING_PACKAGES+=(ca-certificates)
+
+if (( ${#MISSING_PACKAGES[@]} > 0 )); then
+  log "Installing only missing prerequisites: ${MISSING_PACKAGES[*]}"
+  apt-get update
+  apt-get install -y --no-install-recommends "${MISSING_PACKAGES[@]}"
+else
+  log "System prerequisites are already present; skipping APT entirely."
+fi
+
+command -v npm >/dev/null 2>&1 || die "npm is missing. Install Node.js 18 or newer from a distribution that includes npm."
+node --version | grep -Eq '^v(18|20|22|[2-9][0-9])\.' || die "Node.js 18 or newer is required; found $(node --version)."
 log "Downloading the isolated preview source..."
 mkdir -p "$APP_DIR"
 CREATED_DIR=1
