@@ -82,7 +82,6 @@ func (s *Server) expireDueAccounts(ctx context.Context) {
 	}
 }
 
-
 // accountXrayTraffic persists deltas from Xray's cumulative per-user counters.
 // A durable baseline prevents duplicate charging and survives panel restarts.
 func (s *Server) accountXrayTraffic(ctx context.Context) {
