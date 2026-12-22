@@ -68,10 +68,11 @@ func main() {
 	if pool != nil {
 		defer pool.Close()
 	}
-	handler := httpapi.New(logger, httpapi.Dependencies{DB: pool, SetupToken: cfg.SetupToken, SecureCookies: cfg.SecureCookies, WebPath: cfg.WebPath, Secrets: secretRepository, Xray: &xray.Manager{BinaryPath: "/usr/local/lib/luxury-panel/xray", ConfigPath: "/var/lib/luxury-panel/xray/config.json"}})
+	app, handler := httpapi.NewServer(logger, httpapi.Dependencies{DB: pool, SetupToken: cfg.SetupToken, SecureCookies: cfg.SecureCookies, WebPath: cfg.WebPath, Secrets: secretRepository, Xray: &xray.Manager{BinaryPath: "/usr/local/lib/luxury-panel/xray", ConfigPath: "/var/lib/luxury-panel/xray/config.json"}})
 	server := &http.Server{Addr: cfg.ListenAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go app.RunAccountLifecycle(ctx)
 	go func() {
 		logger.Info("LUXURY PANEL API starting", "address", cfg.ListenAddress)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
