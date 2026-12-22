@@ -9,8 +9,8 @@ PORT="${1:-8088}"
 CREATED_DIR=0
 CREATED_UNIT=0
 
-log(){ printf '[LUXURY DEMO] %s\\n' "$*"; }
-die(){ printf '[ERROR] %s\\n' "$*" >&2; exit 1; }
+log(){ printf '[LUXURY DEMO] %s\n' "$*"; }
+die(){ printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 cleanup(){
   rc=$?
   if [[ $rc -ne 0 ]]; then
@@ -33,8 +33,9 @@ if ss -H -ltn "sport = :$PORT" | grep -q .; then die "Port $PORT is already in u
 log "Installing build prerequisites (does not change firewall rules)..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y git nodejs npm python3 ca-certificates
-node --version | grep -Eq '^v(18|20|22|[2-9][0-9])\\.' || die "Node.js 18 or newer is required; found $(node --version)."
+apt-get install -y git nodejs python3 ca-certificates
+command -v npm >/dev/null 2>&1 || die "npm is missing from the Node.js installation; install a Node.js distribution that includes npm."
+node --version | grep -Eq '^v(18|20|22|[2-9][0-9])\.' || die "Node.js 18 or newer is required; found $(node --version)."
 
 log "Downloading the isolated preview source..."
 mkdir -p "$APP_DIR"
@@ -75,9 +76,9 @@ sleep 1
 systemctl is-active --quiet luxury-panel-demo || die "The demo service did not start."
 PUBLIC_IP="$(curl -4fsS --max-time 8 https://api.ipify.org 2>/dev/null || true)"
 log "Preview service is running."
-printf '\\nOpen this address in your browser:\\n'
-if [[ -n "$PUBLIC_IP" ]]; then printf '  http://%s:%s/demo.html\\n' "$PUBLIC_IP" "$PORT"; else printf '  http://YOUR_SERVER_IP:%s/demo.html\\n' "$PORT"; fi
-printf '\\n'
+printf '\nOpen this address in your browser:\n'
+if [[ -n "$PUBLIC_IP" ]]; then printf '  http://%s:%s/demo.html\n' "$PUBLIC_IP" "$PORT"; else printf '  http://YOUR_SERVER_IP:%s/demo.html\n' "$PORT"; fi
+printf '\n'
 log "Mock dashboard only. No VPN protocols, database, accounts, or real server metrics are configured."
 log "No firewall policy was changed. If access fails, allow TCP $PORT in your provider firewall/UFW yourself."
 log "To remove only this demo: systemctl disable --now luxury-panel-demo && rm -f $UNIT && rm -rf $APP_DIR && systemctl daemon-reload"
