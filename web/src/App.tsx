@@ -243,7 +243,7 @@ export default function App() {
       running = true;
       try {
         await refreshStatus();
-        if (view === "accounts") await loadAccounts();
+        if (view === "dashboard" || view === "accounts") await loadAccounts();
       } finally {
         running = false;
       }
@@ -626,7 +626,7 @@ export default function App() {
     return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*28}`).join(" ");
   };
 
-  return <main className="dashboard-shell pro-dashboard" dir="ltr">
+  return <main className={"dashboard-shell pro-dashboard " + (view === "dashboard" ? "template-mode" : "")} dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
@@ -678,98 +678,61 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
-      {view === "dashboard" ? <>
-      <section className="server-hero">
-        <div className="server-hero-copy">
-          <div className="hero-kicker">{isFA ? "نمای کلی سرور اصلی" : "PRIMARY SERVER OVERVIEW"} <span className="hero-live"><i/>{apiReachable ? (isFA ? "API متصل" : "API CONNECTED") : (isFA ? "API قطع" : "API OFFLINE")}</span></div>
-          <h2>{isFA ? "زیرساخت شما، یک نگاه" : "Your infrastructure. One view."}</h2>
-          <p>{isFA ? "منابع سیستم مستقیماً از میزبان خوانده می‌شوند و موقعیت جغرافیایی در صورت دسترسی شبکه نمایش داده می‌شود." : "Host resources are read locally; geolocation appears when the server can reach its lookup provider."}</p>
-          <div className="server-meta-grid">
-            <div><span className="meta-icon">⌖</span><small>{isFA ? "موقعیت سرور" : "SERVER LOCATION"}</small><strong>{countryFlag(dashboardData?.telemetry.country_code)} {dashboardData?.telemetry.country ?? "—"}</strong><em>{dashboardData?.telemetry.city ?? (isFA ? "موقعیت شناسایی نشده" : "Location unavailable")}</em></div>
-            <div><span className="meta-icon">▣</span><small>{isFA ? "سیستم‌عامل / میزبان" : "OS / HOST"}</small><strong>{dashboardData?.telemetry.os ?? "—"}</strong><em>{dashboardData?.telemetry.hostname ?? (isFA ? "شناسایی نشده" : "Not detected")}</em></div>
-            <div><span className="meta-icon">◉</span><small>{isFA ? "آدرس عمومی" : "PUBLIC ADDRESS"}</small><strong>{dashboardData?.telemetry.public_ip ?? "—"}</strong><em>{dashboardData ? (isFA ? "اطلاعات شبکه سرور" : "Server network identity") : unavailable}</em></div>
-          </div>
+      {view === "dashboard" ? <div className="template-dashboard" dir="ltr">
+        <h1 ref={dashboardHeadingRef} className="template-sr-only">{isFA ? "داشبورد مدیریت" : "LUXURY PANEL dashboard"}</h1>
+        <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
+        <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
+        <div className="template-kpi template-kpi-users">{dashboardData?.accounts.total ?? "—"}</div>
+        <div className="template-kpi template-kpi-online">{dashboardData?.accounts.online ?? "—"}</div>
+        <div className="template-kpi template-kpi-gateways">{enabledCount}/{protocolCount}</div>
+        <div className="template-kpi template-kpi-traffic">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
+        <div className="template-server-values">
+          <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
+          <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
+          <span>{dashboardData?.telemetry.public_ip ?? "—"}</span>
+          <span>{dashboardData ? formatTimestamp(dashboardData.telemetry.collected_at,isFA) : "—"}</span>
+          <span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</span>
+          <span>{dashboardData ? formatBytes(dashboardData.telemetry.memory_used_bytes)+" / "+formatBytes(dashboardData.telemetry.memory_total_bytes) : "—"}</span>
+          <span>{dashboardData ? formatBytes(dashboardData.telemetry.disk_used_bytes)+" / "+formatBytes(dashboardData.telemetry.disk_total_bytes) : "—"}</span>
         </div>
-        <div className="world-visual" aria-label={isFA ? "نقشه تزئینی جهان؛ موقعیت سرور هنوز تأیید نشده" : "Decorative world map; server location is not yet verified"}>
-          <div className="world-grid-lines"/>
-          <svg viewBox="0 0 640 330" role="img" aria-hidden="true" className="world-map-svg">
-            <defs><linearGradient id="landGlow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#28d9d0" stopOpacity=".72"/><stop offset="1" stopColor="#9b62f5" stopOpacity=".55"/></linearGradient><radialGradient id="mapHalo"><stop stopColor="#29d9d0" stopOpacity=".23"/><stop offset="1" stopColor="#29d9d0" stopOpacity="0"/></radialGradient></defs>
-            <ellipse cx="320" cy="165" rx="270" ry="140" fill="url(#mapHalo)"/>
-            <g fill="url(#landGlow)" stroke="#77e9e3" strokeOpacity=".35" strokeWidth="1.2">
-              <path d="m75 83 27-21 36 7 15 20 35 5 15 19-17 16-9 25-28 9-12 30-22 8-17-20-26-7-10-25-28-14 3-27-15-16Z"/>
-              <path d="m186 202 20 12 13 27-8 26-15 17-8 34-17-15-3-31-16-26 5-24Z"/>
-              <path d="m281 82 22-18 40 4 22-12 35 12 10 23 31 8 19 24-12 19-28 3-13 22-29 1-15-20-24-5-13-24-31-8-17-19Z"/>
-              <path d="m337 178 23-10 34 8 20 28-7 32-19 31-18 37-19-7-11-34-18-26-1-30Z"/>
-              <path d="m445 91 37-18 40 9 23 20-9 18-34 2-23 17-27-8-19-18Z"/>
-              <path d="m520 216 27-12 30 14-8 24-29 11-22-15Z"/>
-            </g>
-            <g fill="none" stroke="#38ded4" strokeOpacity=".32" strokeDasharray="3 7"><ellipse cx="320" cy="165" rx="245" ry="112"/><ellipse cx="320" cy="165" rx="170" ry="112"/><path d="M75 165h490M320 45v240"/></g>
-            <circle cx="372" cy="122" r="52" fill="url(#mapHalo)"/><circle cx="372" cy="122" r="7" fill="#ff75bd"/><circle cx="372" cy="122" r="16" fill="none" stroke="#ff75bd" strokeOpacity=".8"><animate attributeName="r" values="10;27;10" dur="3s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;.9" dur="3s" repeatCount="indefinite"/></circle>
+        <div className="template-server-visual"><span>{dashboardData?.telemetry.os ?? "—"}</span><b>{dashboardData?.telemetry.hostname ?? "—"}</b></div>
+        <div className="template-chart">
+          <div className="template-chart-head"><span>{isFA ? "دریافت" : "RX"}: {downloadRate === null ? "—" : formatRate(downloadRate)}</span><span>{isFA ? "ارسال" : "TX"}: {uploadRate === null ? "—" : formatRate(uploadRate)}</span></div>
+          <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="Live network traffic">
+            {trafficHistory.length > 1 ? <><polyline className="template-rx" points={chartLine("rx")}/><polyline className="template-tx" points={chartLine("tx")}/></> : <text x="50" y="16" textAnchor="middle">{isFA ? "در حال جمع‌آوری داده واقعی..." : "Collecting live samples..."}</text>}
           </svg>
-          <div className="map-legend"><span/><small>{isFA ? "نمای گرافیکی جهان · بدون موقعیت جعلی" : "World visualization · no assumed location"}</small></div>
         </div>
-      </section>
-
-      <section className="overview-stats" aria-label={isFA ? "آمار کاربران" : "Account overview"}>
-        <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>{dashboardData?.accounts.total ?? "—"}</strong><p>{dashboardData ? (isFA ? "آمار تأییدشده پایگاه داده" : "Verified database count") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین Xray" : "XRAY ONLINE USERS"}</small><strong>{dashboardData?.accounts.online ?? "—"}</strong><p>{dashboardData ? (isFA ? "وضعیت واقعی Xray؛ به‌روزرسانی هر ۵ ثانیه" : "Verified Xray activity · refreshes every 5 seconds") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>{dashboardData?.accounts.expired ?? "—"}</strong><p>{dashboardData ? (isFA ? "محاسبه‌شده از تاریخ انقضا" : "Calculated from account expiry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card traffic-card"><div className="overview-card-top"><span className="overview-icon">⇅</span><span className="overview-trend">{isFA ? "شمارنده شبکه" : "NETWORK COUNTERS"}</span></div><small>{isFA ? "کل ترافیک ثبت‌شده" : "TOTAL NETWORK I/O"}</small><strong>{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</strong><p>{dashboardData ? (isFA ? "مجموع RX و TX از زمان شروع شمارنده‌ها" : "Combined RX + TX since interface counters started") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-      </section>
-
-      <section className="dashboard-lower-grid">
-        <article className="pro-panel resource-panel">
-          <div className="pro-panel-heading"><div><small>{isFA ? "پایش منابع سرور" : "SERVER RESOURCE TELEMETRY"}</small><h2>{isFA ? "منابع سرور" : "Server Resources"}</h2></div><span className="panel-tag">{dashboardData ? (isFA ? "داده زنده" : "LIVE TELEMETRY") : (isFA ? "در انتظار داده" : "AWAITING DATA")}</span></div>
-          <div className="resource-grid">
-            <div className="resource-meter cpu-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.cpu_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>CPU</strong><small>{dashboardData ? (isFA ? "مصرف لحظه‌ای" : "Current utilization") : unavailable}</small></div>
-            <div className="resource-meter ram-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.memory_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>RAM</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.memory_used_bytes)} / ${formatBytes(dashboardData.telemetry.memory_total_bytes)}` : unavailable}</small></div>
-            <div className="resource-meter disk-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.disk_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>{isFA ? "حافظه" : "STORAGE"}</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.disk_used_bytes)} / ${formatBytes(dashboardData.telemetry.disk_total_bytes)}` : unavailable}</small></div>
-          </div>
-          <div className="network-chart">
-            <div className="chart-caption"><strong>{isFA ? "نمودار زنده ترافیک شبکه" : "LIVE NETWORK TRAFFIC"}</strong><span>{downloadRate === null || uploadRate === null ? (isFA ? "در حال جمع‌آوری نمونه‌ها..." : "Collecting samples...") : `↓ ${formatRate(downloadRate)} · ↑ ${formatRate(uploadRate)}`}</span></div>
-            <div className="traffic-chart" role="img" aria-label={isFA ? "نمودار روند شمارنده‌های دریافت و ارسال شبکه" : "Network receive and transmit counter trend"}>
-              <svg viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">
-                <path className="chart-grid-line" d="M0 7H100 M0 17H100 M0 27H100 M0 37H100"/>
-                {trafficHistory.length > 1 ? <><polyline className="chart-rx-line" points={chartLine("rx")}/><polyline className="chart-tx-line" points={chartLine("tx")}/></> : <text x="50" y="21" textAnchor="middle" className="chart-wait">{isFA ? "در انتظار نمونه دوم" : "Waiting for second sample"}</text>}
-              </svg>
-            </div>
-            <div className="chart-legend"><span><i className="legend-rx"/>RX · {dashboardData ? formatBytes(dashboardData.telemetry.network_rx_bytes) : "—"}</span><span><i className="legend-tx"/>TX · {dashboardData ? formatBytes(dashboardData.telemetry.network_tx_bytes) : "—"}</span></div>
-            <p className="network-note">{isFA ? "روند از شمارنده‌های واقعی رابط‌های شبکه سیستم‌عامل، با نمونه‌برداری دوره‌ای ساخته می‌شود؛ تاریخچه پس از بارگذاری صفحه جمع‌آوری می‌شود." : "Trend is sampled from real operating-system interface counters; history accumulates after this page loads."}</p>
-          </div>
-        </article>
-
-        <article className="pro-panel service-panel">
-          <div className="pro-panel-heading"><div><small>{isFA ? "لایه سرویس" : "SERVICE LAYER"}</small><h2>{isFA ? "وضعیت پروتکل‌ها" : "Protocol Status"}</h2></div><span className="panel-tag">{enabledCount}/{protocolCount}</span></div>
-          <div className="pro-protocol-list">
-            {Object.entries(protocolLabels).filter(([key]) => key !== "multi_node").map(([key,label]) => {
-              const capability=capabilities[key];
-              const known=typeof capability==="boolean" && Boolean(status);
-              return <div className="pro-protocol-row" key={key}><span className={"protocol-logo logo-"+key}>{label==="L2TP / IPsec"?"L2":label.slice(0,2).toUpperCase()}</span><div><strong>{label}</strong><small>{known ? (capability ? (isFA?"آداپتور پیاده‌سازی شده":"Adapter implemented") : (isFA?"هنوز پیاده‌سازی نشده":"Not implemented")) : (isFA?"وضعیت نامشخص":"Status unknown")}</small></div><i className={known && capability ? "protocol-indicator ready" : "protocol-indicator"} /></div>;
-            })}
-          </div>
-          <p className="honesty-note">{isFA ? "وضعیت پروتکل‌ها فقط بر اساس قابلیت‌های تأییدشده سرور نمایش داده می‌شود؛ این وضعیت به معنی اتصال VPN فعال نیست." : "Protocol readiness reflects verified server capabilities, not active VPN client sessions."}</p>
-        </article>
-      </section>
-
-      <section className="pro-panel health-strip">
-        <div className="health-title"><span className="health-orb">✦</span><div><small>{isFA ? "امنیت و سلامت" : "SECURITY & HEALTH"}</small><h2>{isFA ? "وضعیت هسته مدیریتی" : "Control Plane Health"}</h2></div></div>
-        <div className="health-fact"><small>{isFA ? "API" : "API SERVICE"}</small><strong className={apiHealthy?"fact-good":"fact-warn"}>{formatServiceState(status?.status,isFA)}</strong></div>
-        <div className="health-fact"><small>{isFA ? "پایگاه داده" : "DATABASE"}</small><strong className={databaseHealthy?"fact-good":"fact-warn"}>{formatServiceState(status?.database,isFA)}</strong></div>
-        <div className="health-fact"><small>{isFA ? "آخرین بررسی" : "LAST CHECK"}</small><strong>{formatTimestamp(status?.timestamp,isFA)}</strong></div>
-        <div className="health-fact"><small>{isFA ? "احراز هویت" : "AUTHENTICATION"}</small><strong>Argon2id · CSRF</strong></div>
-      </section>
-
-      <section className="protocol-showcase" aria-label={isFA ? "خانواده پروتکل‌ها" : "Protocol ecosystem"}>
-        <div className="showcase-heading"><div><small>{isFA ? "اکوسیستم اتصال" : "CONNECTIVITY ECOSYSTEM"}</small><h2>{isFA ? "پروتکل‌های در نقشه راه" : "Protocol ecosystem"}</h2></div><span>{isFA ? "۵ خانواده پروتکل" : "5 PROTOCOL FAMILIES"}</span></div>
-        <div className="protocol-marquee">
-          {[[ "XR","Xray","xray" ],[ "OV","OpenVPN","openvpn" ],[ "L2","L2TP / IPsec","l2tp_ipsec" ],[ "I2","IKEv2","ikev2" ],[ "WG","WireGuard","wireguard" ]].map(([mark,label,key]) => <div className={"protocol-tile " + key} key={key}>
-            <span className="protocol-tile-mark">{mark}</span><strong>{label}</strong>
-            <small>{capabilities[key] === true ? (isFA ? "آداپتور موجود" : "ADAPTER READY") : (isFA ? "در نقشه راه" : "ROADMAP")}</small>
+        <div className="template-recent">
+          {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map((account,index)=><div className="template-recent-row" key={account.id}>
+            <span className={account.online===true?"online":account.online===false?"offline":"unknown"}>{account.online===true?"●":account.online===false?"●":"?"}</span>
+            <b title={account.username}>{account.username}</b>
+            <span>{account.online===true||account.online===false?(isFA?"VLESS":"VLESS"):"—"}</span>
+            <span>{formatBytes(account.used_bytes)}</span>
+            <span>{account.updated_at ? new Date(account.updated_at).toLocaleDateString(isFA?"fa-IR":"en-US") : "—"}</span>
           </div>)}
+          {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
-      </section>
-
-      </> : <section className="xray-management-page">
+        <div className="template-protocol-dots">
+          {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map((key,index)=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
+        </div>
+        <div className="template-system-values">
+          <b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b>
+          <b>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(1)+"%" : "—"}</b>
+          <b>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(1)+"%" : "—"}</b>
+        </div>
+        <div className="template-nav-hitareas">
+          <button style={{top:"10.5%",height:"7%"}} aria-label="Dashboard" onClick={()=>setView("dashboard")}/>
+          <button style={{top:"18.5%",height:"7%"}} aria-label="Accounts" onClick={()=>{setView("accounts");void loadAccounts();void loadXrayInbounds();}}/>
+          <button style={{top:"26%",height:"7%"}} aria-label="Xray inbounds" onClick={()=>{setView("xray");void loadXrayInbounds();}}/>
+          <button style={{top:"34%",height:"7%"}} aria-label="Nodes and servers" disabled/>
+          <button style={{top:"42%",height:"7%"}} aria-label="Traffic statistics" onClick={()=>void refreshStatus()}/>
+          <button style={{top:"50%",height:"7%"}} aria-label="Settings" disabled/>
+          <button style={{top:"58%",height:"7%"}} aria-label="Logs" disabled/>
+          <button style={{top:"66%",height:"7%"}} aria-label="Sign out" onClick={()=>void handleLogout()}/>
+        </div>
+        <button className="template-refresh" onClick={()=>void refreshStatus()} aria-label={isFA?"به‌روزرسانی":"Refresh"}>↻</button>
+        {dashboardError && <div className="template-error">{dashboardError}</div>}
+      </div> : <section className="xray-management-page">
         <div className="xray-page-heading">
           <div><small>{isFA ? "VLESS · مدیریت ورودی" : "VLESS · INBOUND MANAGEMENT"}</small><h2>{isFA ? "ساخت ورودی جدید" : "Create an inbound"}</h2><p>{isFA ? "هر ورودی پس از اعتبارسنجی هسته، به‌صورت اتمیک اعمال می‌شود." : "Each inbound is validated by Xray and applied atomically with rollback on failure."}</p></div>
           <div className="xray-count"><strong>{xrayInbounds.length}</strong><span>{isFA ? "ورودی فعال در فهرست" : "Configured inbounds"}</span></div>
