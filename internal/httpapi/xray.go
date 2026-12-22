@@ -281,19 +281,27 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	// Xray's management API is exposed only on loopback. The stats policy
-	// enables the 20-second online-session signal and per-user traffic counters.
-	apiConfig := json.RawMessage(`{"tag":"luxury-api","listen":"127.0.0.1:10085","services":["StatsService"]}`)
+	// Xray's management API is exposed only on loopback. It needs both an
+	// API listener and a dedicated dokodemo-door inbound routed to the API
+	// outbound; configuring the API service alone does not make it reachable.
+	// The stats policy enables online-session signals and per-user counters.
+	apiConfig := json.RawMessage(`{"tag":"luxury-api","services":["StatsService"]}`)
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
+	apiInbound := json.RawMessage(`{"tag":"luxury-api-in","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":10085,"network":"tcp"}}`)
+	apiOutbound := json.RawMessage(`{"tag":"luxury-api-out","protocol":"freedom","settings":{}}`)
+	routingConfig := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api-in"],"outboundTag":"luxury-api-out"}]}`)
+	allInbounds := append([]json.RawMessage{apiInbound}, inbounds...)
+	allOutbounds := append(append([]json.RawMessage{}, outbounds...), apiOutbound)
 	combined, err := json.Marshal(struct {
 		Log       json.RawMessage   `json:"log"`
 		API       json.RawMessage   `json:"api"`
 		Stats     json.RawMessage   `json:"stats"`
 		Policy    json.RawMessage   `json:"policy"`
+		Routing   json.RawMessage   `json:"routing"`
 		Inbounds  []json.RawMessage `json:"inbounds"`
 		Outbounds []json.RawMessage `json:"outbounds"`
-	}{Log: logConfig, API: apiConfig, Stats: statsConfig, Policy: policyConfig, Inbounds: inbounds, Outbounds: outbounds})
+	}{Log: logConfig, API: apiConfig, Stats: statsConfig, Policy: policyConfig, Routing: routingConfig, Inbounds: allInbounds, Outbounds: allOutbounds})
 	if err != nil {
 		return err
 	}
