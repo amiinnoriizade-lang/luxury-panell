@@ -372,8 +372,8 @@ func changeXrayClients(config []byte, tag string, add *xrayClientDTO, removeID s
 		}
 		if add != nil {
 			for _, existing := range clients {
-				var current xrayClientDTO
-				if err := json.Unmarshal(mustJSON(existing), &current); err != nil {
+				current, err := decodeXrayClient(existing)
+				if err != nil {
 					return nil, nil, err
 				}
 				if strings.EqualFold(current.ID, add.ID) || strings.EqualFold(current.Email, add.Email) {
@@ -393,8 +393,8 @@ func changeXrayClients(config []byte, tag string, add *xrayClientDTO, removeID s
 			found := false
 			remaining := make([]map[string]json.RawMessage, 0, len(clients))
 			for _, existing := range clients {
-				var current xrayClientDTO
-				if err := json.Unmarshal(mustJSON(existing), &current); err != nil {
+				current, err := decodeXrayClient(existing)
+				if err != nil {
 					return nil, nil, err
 				}
 				if strings.EqualFold(current.ID, removeID) {
@@ -444,9 +444,16 @@ func changeXrayClients(config []byte, tag string, add *xrayClientDTO, removeID s
 	return nil, nil, fmt.Errorf("inbound not found in stored config")
 }
 
-func mustJSON(value any) []byte {
-	encoded, _ := json.Marshal(value)
-	return encoded
+func decodeXrayClient(raw map[string]json.RawMessage) (xrayClientDTO, error) {
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return xrayClientDTO{}, err
+	}
+	var client xrayClientDTO
+	if err := json.Unmarshal(encoded, &client); err != nil {
+		return xrayClientDTO{}, err
+	}
+	return client, nil
 }
 
 func (s *Server) addXrayClient(w http.ResponseWriter, r *http.Request) {
