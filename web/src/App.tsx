@@ -51,13 +51,6 @@ function formatRole(value: string | undefined, isFA: boolean) {
   return labels[value] ?? value.replaceAll("_", " ");
 }
 
-function formatTimestamp(value: string | undefined, isFA: boolean) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString(isFA ? "fa-IR" : "en-US");
-}
-
 function formatUptime(seconds:number,isFA:boolean) {
   if(!Number.isFinite(seconds)||seconds<0)return "—";
   const total=Math.floor(seconds),days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),minutes=Math.floor((total%3600)/60);
@@ -85,19 +78,6 @@ function formatRate(value: number | null | undefined) {
 function countryFlag(code: string | undefined) {
   if (!code || !/^[A-Z]{2}$/.test(code)) return "🌐";
   return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
-}
-
-function formatServiceState(value: string | undefined, isFA: boolean) {
-  if (!value) return isFA ? "نامشخص" : "Unknown";
-  const labels: Record<string, [string, string]> = {
-    development: ["نسخه توسعه", "Development"],
-    ok: ["سالم", "Healthy"],
-    degraded: ["دارای اختلال", "Degraded"],
-    connected: ["متصل", "Connected"],
-    not_configured: ["تنظیم نشده", "Not configured"],
-    unavailable: ["در دسترس نیست", "Unavailable"],
-  };
-  return labels[value]?.[isFA ? 0 : 1] ?? value;
 }
 
 export default function App() {
@@ -611,14 +591,10 @@ export default function App() {
   }
 
   const capabilities = status?.capabilities ?? {};
-  const managedProtocolKeys = Object.keys(protocolLabels).filter(key => key !== "multi_node");
-  const enabledCount = managedProtocolKeys.filter(key => capabilities[key] === true).length;
-  const protocolCount = managedProtocolKeys.length;
   const apiReachable = status !== null;
   const apiHealthy = status?.status === "ok";
   const databaseHealthy = status?.database === "connected";
 
-  const unavailable = isFA ? "داده هنوز دریافت نشده" : "Awaiting live telemetry";
   const stateLabel = apiHealthy && databaseHealthy ? (isFA ? "عملیاتی" : "Operational") : apiReachable ? (isFA ? "نیازمند بررسی" : "Needs attention") : (isFA ? "بدون اتصال" : "Offline");
   const trafficPrevious = trafficHistory.length > 1 ? trafficHistory[trafficHistory.length - 2] : null;
   const trafficLatest = trafficHistory.length ? trafficHistory[trafficHistory.length - 1] : null;
@@ -710,7 +686,7 @@ export default function App() {
           </svg>
         </div>
         <div className="template-recent">
-          {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map((account,index)=><div className="template-recent-row" key={account.id}>
+          {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map(account=><div className="template-recent-row" key={account.id}>
             <span className={account.online===true?"online":account.online===false?"offline":"unknown"}>{account.online===true?"●":account.online===false?"●":"?"}</span>
             <span>—</span>
             <span>{formatBytes(account.used_bytes)}</span>
@@ -720,7 +696,7 @@ export default function App() {
           {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
         <div className="template-protocol-dots">
-          {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map((key,index)=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
+          {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map(key=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
         </div>
         <div className="template-system-values">
           <b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b>
