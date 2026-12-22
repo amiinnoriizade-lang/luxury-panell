@@ -1,10 +1,15 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // setXrayAccountEnabled keeps the managed VLESS client in lockstep with the
@@ -20,13 +25,13 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 	}
 	defer unlock()
 
-	var inboundID, email string
+	var inboundID string
 	var wasEnabled bool
-	err = s.db.QueryRow(r.Context(), `SELECT inbound_id::text,client_email,enabled
-		FROM xray_account_bindings WHERE account_id=$1`, accountID).Scan(&inboundID, &email, &wasEnabled)
+	err = s.db.QueryRow(r.Context(), `SELECT inbound_id::text,enabled
+		FROM xray_account_bindings WHERE account_id=$1`, accountID).Scan(&inboundID, &wasEnabled)
 	if err != nil {
 		// Accounts without a VLESS binding remain ordinary service accounts.
-		if strings.Contains(strings.ToLower(err.Error()), "no rows") {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return fmt.Errorf("read Xray account binding: %w", err)
