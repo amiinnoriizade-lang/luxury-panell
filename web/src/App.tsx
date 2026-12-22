@@ -67,6 +67,15 @@ function formatBytes(value: number | undefined) {
   return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
+function formatRate(value: number | null | undefined) {
+  if (value === undefined || value === null || !Number.isFinite(value) || value < 0) return "—";
+  const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return `${size.toFixed(unit === 0 ? 0 : 2)} ${units[unit]}`;
+}
+
 function countryFlag(code: string | undefined) {
   if (!code || !/^[A-Z]{2}$/.test(code)) return "🌐";
   return String.fromCodePoint(...[...code].map(char => 127397 + char.charCodeAt(0)));
@@ -762,7 +771,7 @@ export default function App() {
           {issuedClientID && <div className="xray-issued-secret"><strong>{isFA ? "UUID ساخته‌شده — آن را ذخیره کنید" : "Generated UUID — save it now"}</strong><code>{issuedClientID}</code><button type="button" className="refresh-button" onClick={() => { void navigator.clipboard?.writeText(issuedClientID); }}>{isFA ? "کپی UUID" : "Copy UUID"}</button></div>}
         </form>
         <div className="xray-list-heading"><div><small>{isFA ? "فهرست پایگاه داده" : "DATABASE RECORDS"}</small><h2>{isFA ? "اکانت‌های ثبت‌شده" : "Registered accounts"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadAccounts()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
-        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")} · <b className={item.online === true ? "session-state is-online" : item.online === false ? "session-state is-offline" : "session-state is-unknown"}>{item.online === true ? (isFA ? "آنلاین" : "Online") : item.online === false ? (isFA ? "آفلاین" : "Offline") : (isFA ? "نامشخص" : "Unknown")}</b></span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small></div></article>)}</div>
+        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")} · <b className={item.online === true ? "session-state is-online" : item.online === false ? "session-state is-offline" : "session-state is-unknown"}>{item.online === true ? (isFA ? "آنلاین" : "Online") : item.online === false ? (isFA ? "آفلاین" : "Offline") : (isFA ? "نامشخص" : "Unknown")}</b></span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small><small className="account-live-speed"><b>LIVE SPEED</b> <span>↓ {formatRate(item.download_bytes_per_second)}</span> <span>↑ {formatRate(item.upload_bytes_per_second)}</span></small></div></article>)}</div>
       </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
