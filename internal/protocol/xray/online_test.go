@@ -69,3 +69,42 @@ func TestUserTrafficRatesCalculatesPerUserByteRates(t *testing.T) {
 		t.Fatalf("unexpected Alice rates: %#v (present=%v)", got, ok)
 	}
 }
+
+func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "xray")
+	counterFile := filepath.Join(dir, "counters.json")
+	writeCounters := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(counterFile, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\ncat "+counterFile+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	manager := Manager{BinaryPath: binary}
+	writeCounters(`{"stat":[{"name":"user>>>bob>>>traffic>>>uplink","value":"1000"}]}`)
+	if _, ready, err := manager.UserTrafficRates(context.Background()); err != nil || ready {
+		t.Fatalf("partial first sample ready=%v err=%v", ready, err)
+	}
+
+	writeCounters(`{"stat":[{"name":"user>>>bob>>>traffic>>>uplink","value":"2000"},{"name":"user>>>bob>>>traffic>>>downlink","value":"3000"}]}`)
+	if _, ready, err := manager.UserTrafficRates(context.Background()); err != nil || !ready {
+		t.Fatalf("second sample ready=%v err=%v", ready, err)
+	}
+	trafficSnapshots.Lock()
+	previous := trafficSnapshots.byBinary[binary]
+	previous.at = previous.at.Add(-2 * time.Second)
+	trafficSnapshots.byBinary[binary] = previous
+	trafficSnapshots.Unlock()
+
+	writeCounters(`{"stat":[{"name":"user>>>bob>>>traffic>>>uplink","value":"4000"},{"name":"user>>>bob>>>traffic>>>downlink","value":"7000"}]}`)
+	rates, ready, err := manager.UserTrafficRates(context.Background())
+	if err != nil || !ready {
+		t.Fatalf("complete sample ready=%v err=%v", ready, err)
+	}
+	if _, ok := rates["bob"]; !ok {
+		t.Fatalf("expected rate after two complete samples, got %#v", rates)
+	}
+}
