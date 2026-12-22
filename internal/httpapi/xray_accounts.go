@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -120,8 +121,10 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		if _, cleanupErr := s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID); cleanupErr != nil {
 			s.logger.Error("rollback Xray account binding", "error", cleanupErr, "account_id", accountID)
 		}
-		if _, cleanupErr := s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, "client_id"); cleanupErr != nil {
-			s.logger.Error("rollback Xray account credential", "error", cleanupErr, "account_id", accountID)
+		for _, field := range []string{"client_id", "client_config"} {
+			if _, cleanupErr := s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, field); cleanupErr != nil {
+				s.logger.Error("rollback Xray account credential", "error", cleanupErr, "account_id", accountID)
+			}
 		}
 		if restoreErr := s.secrets.Put(r.Context(), &actor.Principal.ID, "xray_inbound", req.InboundID, "config", oldConfig); restoreErr != nil {
 			s.logger.Error("restore Xray inbound config after binding failure", "error", restoreErr, "inbound_id", req.InboundID)
@@ -130,6 +133,13 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	if err = s.secrets.Put(r.Context(), &actor.Principal.ID, xrayAccountSecretType, accountID, "client_id", []byte(clientID)); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
 		writeError(w, http.StatusInternalServerError, "xray_credential_store_failed")
+		return
+	}
+	clientConfig, marshalErr := json.Marshal(xrayClientDTO{ID: clientID, Email: email, Flow: req.Flow})
+	if marshalErr != nil || s.secrets.Put(r.Context(), &actor.Principal.ID, xrayAccountSecretType, accountID, "client_config", clientConfig) != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		_, _ = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, "client_id")
+		writeError(w, http.StatusInternalServerError, "xray_client_config_store_failed")
 		return
 	}
 	if err = s.secrets.Put(r.Context(), &actor.Principal.ID, "xray_inbound", req.InboundID, "config", updatedConfig); err != nil {
@@ -241,8 +251,10 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "xray_apply_failed")
 		return
 	}
-	if _, err = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, "client_id"); err != nil {
-		s.logger.Error("delete detached Xray credential", "error", err, "account_id", accountID)
+	for _, field := range []string{"client_id", "client_config"} {
+		if _, err = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, field); err != nil {
+			s.logger.Error("delete detached Xray credential", "error", err, "account_id", accountID)
+		}
 	}
 	s.audit(r, actor.Principal.ID, "xray.account.unbound", "service_account", accountID, "success")
 	w.WriteHeader(http.StatusNoContent)
