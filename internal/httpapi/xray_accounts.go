@@ -117,6 +117,14 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "xray_binding_conflict")
 		return
 	}
+	// Start the durable baseline at zero before the client is applied, so
+	// traffic in the first accounting interval is not silently discarded.
+	if _, err = s.db.Exec(r.Context(), `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
+		VALUES($1,0,0)`, accountID); err != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		writeError(w, http.StatusInternalServerError, "xray_traffic_baseline_failed")
+		return
+	}
 	rollbackBinding := func() {
 		if _, cleanupErr := s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID); cleanupErr != nil {
 			s.logger.Error("rollback Xray account binding", "error", cleanupErr, "account_id", accountID)
