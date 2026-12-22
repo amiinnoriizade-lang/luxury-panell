@@ -243,6 +243,14 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var previousEnabled bool
+	if enabledPresent {
+		if err := s.db.QueryRow(r.Context(), `SELECT enabled FROM service_accounts WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3)`, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID).Scan(&previousEnabled); err != nil {
+			writeError(w, http.StatusNotFound, "account_not_found")
+			return
+		}
+	}
+
 	query := `UPDATE service_accounts SET
 		display_name=CASE WHEN $1 THEN $2::text ELSE display_name END,
 		enabled=CASE WHEN $3 THEN $4::boolean ELSE enabled END,
@@ -279,6 +287,16 @@ func (s *Server) updateAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if enabledPresent && *enabled != previousEnabled {
+		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, *enabled); syncErr != nil {
+			if _, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=$1,updated_at=now() WHERE id=$2", previousEnabled, a.ID); rollbackErr != nil {
+				s.logger.Error("restore service account state after Xray sync failure", "error", rollbackErr, "account_id", a.ID)
+			}
+			s.logger.Error("synchronize Xray account state", "error", syncErr, "account_id", a.ID)
+			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
+			return
+		}
+	}
 	s.audit(r, actor.Principal.ID, "account.updated", "service_account", a.ID, "success")
 	writeJSON(w, http.StatusOK, map[string]any{"account": a})
 }
@@ -298,6 +316,11 @@ func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "expiry_must_be_future")
 		return
 	}
+	var previousEnabled bool
+	if err := s.db.QueryRow(r.Context(), `SELECT enabled FROM service_accounts WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3)`, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID).Scan(&previousEnabled); err != nil {
+		writeError(w, http.StatusNotFound, "account_not_found")
+		return
+	}
 	query := `UPDATE service_accounts SET expires_at=$1, enabled=TRUE, updated_at=now()
 		WHERE id=$2 AND ($3 <> 'reseller' OR reseller_admin_id=$4)
 		RETURNING id::text, username, display_name, enabled, expires_at, quota_bytes, used_bytes, created_at, updated_at`
@@ -312,6 +335,15 @@ func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if !previousEnabled {
+		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, true); syncErr != nil {
+			_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=FALSE,updated_at=now() WHERE id=$1", a.ID)
+			if rollbackErr != nil { s.logger.Error("restore account after renewal sync failure", "error", rollbackErr, "account_id", a.ID) }
+			s.logger.Error("synchronize renewed Xray account", "error", syncErr, "account_id", a.ID)
+			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
+			return
+		}
+	}
 	s.audit(r, actor.Principal.ID, "account.renewed", "service_account", a.ID, "success")
 	writeJSON(w, http.StatusOK, map[string]any{"account": a})
 }
@@ -319,6 +351,11 @@ func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
 func (s *Server) disableAccount(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.accountAuthorization(w, r, true)
 	if !ok {
+		return
+	}
+	var previousEnabled bool
+	if err := s.db.QueryRow(r.Context(), `SELECT enabled FROM service_accounts WHERE id=$1 AND ($2 <> 'reseller' OR reseller_admin_id=$3)`, r.PathValue("id"), actor.Principal.Role, actor.Principal.ID).Scan(&previousEnabled); err != nil {
+		writeError(w, http.StatusNotFound, "account_not_found")
 		return
 	}
 	query := `UPDATE service_accounts SET enabled=FALSE, updated_at=now()
@@ -334,6 +371,15 @@ func (s *Server) disableAccount(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "account_disable_failed")
 		}
 		return
+	}
+	if previousEnabled {
+		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, false); syncErr != nil {
+			_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=TRUE,updated_at=now() WHERE id=$1", a.ID)
+			if rollbackErr != nil { s.logger.Error("restore account after disable sync failure", "error", rollbackErr, "account_id", a.ID) }
+			s.logger.Error("synchronize disabled Xray account", "error", syncErr, "account_id", a.ID)
+			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
+			return
+		}
 	}
 	s.audit(r, actor.Principal.ID, "account.disabled", "service_account", a.ID, "success")
 	writeJSON(w, http.StatusOK, map[string]any{"account": a})
