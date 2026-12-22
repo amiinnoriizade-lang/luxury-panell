@@ -28,6 +28,7 @@ type Snapshot struct {
 	DiskPercent   float64   `json:"disk_percent"`
 	NetworkRx     uint64    `json:"network_rx_bytes"`
 	NetworkTx     uint64    `json:"network_tx_bytes"`
+	UptimeSeconds float64 `json:"uptime_seconds"`
 	PublicIP      string    `json:"public_ip,omitempty"`
 	City          string    `json:"city,omitempty"`
 	Country       string    `json:"country,omitempty"`
@@ -62,6 +63,7 @@ func Collect(ctx context.Context) Snapshot {
 		result.DiskPercent = percentage(result.DiskUsed, result.DiskTotal)
 	}
 	result.NetworkRx, result.NetworkTx = networkUsage()
+	result.UptimeSeconds = systemUptime()
 	geo := lookupGeo(ctx)
 	result.PublicIP, result.City, result.Country, result.CountryCode = geo.IP, geo.City, geo.Country, strings.ToUpper(geo.CountryCode)
 	return result
@@ -164,6 +166,22 @@ func diskUsage(path string) (total, used int64) {
 	total = int64(stat.Blocks) * int64(stat.Bsize)
 	used = int64(stat.Blocks-stat.Bfree) * int64(stat.Bsize)
 	return total, used
+}
+
+func systemUptime() float64 {
+	data, err := os.ReadFile("/proc/uptime")
+	if err != nil {
+		return 0
+	}
+	fields := strings.Fields(string(data))
+	if len(fields) == 0 {
+		return 0
+	}
+	value, err := strconv.ParseFloat(fields[0], 64)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
 }
 
 func networkUsage() (rx, tx uint64) {
