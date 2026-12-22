@@ -78,7 +78,7 @@ type xrayAccountBinding struct { id, email string }
 func (s *Server) xrayOnlineStatuses(ctx context.Context, bindings []xrayAccountBinding) (map[string]bool, map[string]bool) {
 	statuses := make(map[string]bool, len(bindings))
 	known := make(map[string]bool, len(bindings))
-	if s.xray == nil {
+	if s.xray == nil || len(bindings) == 0 {
 		return statuses, known
 	}
 	users, err := s.xray.OnlineUsers(ctx)
