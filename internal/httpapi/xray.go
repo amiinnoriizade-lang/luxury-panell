@@ -285,7 +285,7 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	// API listener and a dedicated dokodemo-door inbound routed to the API
 	// outbound; configuring the API service alone does not make it reachable.
 	// The stats policy enables online-session signals and per-user counters.
-	apiConfig := json.RawMessage(`{"tag":"luxury-api","services":["StatsService"]}`)
+	apiConfig := json.RawMessage(`{"tag":"luxury-api-in","services":["StatsService"]}`)
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
 	apiInbound := json.RawMessage(`{"tag":"luxury-api-in","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":10085,"network":"tcp"}}`)
