@@ -108,3 +108,19 @@ func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
 		t.Fatalf("expected rate after two complete samples, got %#v", rates)
 	}
 }
+
+ 
+func TestUserTrafficTotalsReturnsOnlyCompleteNonNegativeCounters(t *testing.T) {
+	binary := writeFakeXray(t, "printf '%s' '{\"stat\":[{\"name\":\"user>>>alice>>>traffic>>>uplink\",\"value\":\"1234\"},{\"name\":\"user>>>alice>>>traffic>>>downlink\",\"value\":5678},{\"name\":\"user>>>partial>>>traffic>>>uplink\",\"value\":\"9\"},{\"name\":\"user>>>negative>>>traffic>>>uplink\",\"value\":\"-1\"},{\"name\":\"user>>>negative>>>traffic>>>downlink\",\"value\":\"2\"}]}'\n")
+	manager := Manager{BinaryPath: binary}
+	totals, err := manager.UserTrafficTotals(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(totals) != 1 {
+		t.Fatalf("got totals %#v, want only complete Alice counters", totals)
+	}
+	if got := totals["alice"]; got.UploadBytes != 1234 || got.DownloadBytes != 5678 {
+		t.Fatalf("unexpected Alice totals: %+v", got)
+	}
+}
