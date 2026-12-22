@@ -405,16 +405,16 @@ func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if !previousEnabled {
-		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, true); syncErr != nil {
-			_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=FALSE,updated_at=now() WHERE id=$1", a.ID)
-			if rollbackErr != nil {
-				s.logger.Error("restore account after renewal sync failure", "error", rollbackErr, "account_id", a.ID)
-			}
-			s.logger.Error("synchronize renewed Xray account", "error", syncErr, "account_id", a.ID)
-			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
-			return
+	// Always reconcile the protocol binding on renewal. An expiry worker may have
+	// disabled the binding while this request was waiting on the account row.
+	if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, true); syncErr != nil {
+		_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=$1,updated_at=now() WHERE id=$2", previousEnabled, a.ID)
+		if rollbackErr != nil {
+			s.logger.Error("restore account after renewal sync failure", "error", rollbackErr, "account_id", a.ID)
 		}
+		s.logger.Error("synchronize renewed Xray account", "error", syncErr, "account_id", a.ID)
+		writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
+		return
 	}
 	s.audit(r, actor.Principal.ID, "account.renewed", "service_account", a.ID, "success")
 	writeJSON(w, http.StatusOK, map[string]any{"account": a})
