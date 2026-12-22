@@ -15,40 +15,30 @@ import (
 const ServiceName = "luxury-panel-xray.service"
 const APIAddress = "127.0.0.1:10085"
 
-// Online reports whether Xray has observed activity for this VLESS email.
-func (m Manager) Online(ctx context.Context, email string) (bool, error) {
-	if strings.TrimSpace(email) == "" || strings.ContainsAny(email, "\r\n\x00") {
-		return false, errors.New("invalid Xray client email")
-	}
+// OnlineUsers returns the users Xray currently considers active. Xray's
+// statsUserOnline window is short (approximately 20 seconds).
+func (m Manager) OnlineUsers(ctx context.Context) ([]string, error) {
 	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
-		return false, errors.New("absolute Xray binary path is required")
+		return nil, errors.New("absolute Xray binary path is required")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsonline", "--server="+APIAddress, "-email", email)
+	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsgetallonlineusers", "--server="+APIAddress)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil {
-			return false, ctx.Err()
+			return nil, ctx.Err()
 		}
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && strings.Contains(strings.ToLower(string(output)), "not found") {
-			return false, nil
-		}
-		return false, fmt.Errorf("query Xray online session: %w", err)
+		return nil, fmt.Errorf("query Xray online users: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	var response struct {
-		Stat *struct {
-			Name  string `json:"name"`
-			Value int64  `json:"value"`
-		} `json:"stat"`
+		Users []string `json:"users"`
 	}
 	if err := json.Unmarshal(output, &response); err != nil {
-		return false, fmt.Errorf("decode Xray online response: %w", err)
+		return nil, fmt.Errorf("decode Xray online users response: %w", err)
 	}
-	return response.Stat != nil && response.Stat.Value > 0, nil
+	return response.Users, nil
 }
-
 
 // CommandRunner executes a binary without a shell.
 type CommandRunner interface {
