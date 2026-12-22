@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"crypto/sha256"
-		"net/http"
+	"net/http"
 	"strings"
 	"time"
 
