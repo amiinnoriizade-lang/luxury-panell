@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -79,7 +80,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 	var response struct {
 		Stats []struct {
 			Name  string `json:"name"`
-			Value json.Number `json:"value"`
+			Value json.RawMessage `json:"value"`
 		} `json:"stat"`
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(output)))
@@ -93,7 +94,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" {
 			continue
 		}
-		value, parseErr := stat.Value.Int64()
+		value, parseErr := strconv.ParseInt(strings.Trim(string(stat.Value), `"`), 10, 64)
 		if parseErr != nil || value < 0 {
 			continue
 		}
