@@ -256,7 +256,7 @@ fi
 log "Installing operating-system dependencies"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y ca-certificates curl git build-essential golang-go nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux snapd sudo
+apt-get install -y ca-certificates curl git build-essential nginx postgresql postgresql-contrib python3 openssl iproute2 util-linux snapd sudo
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt-get install -y nodejs
 if [[ "$SSL_ENABLED" == "yes" ]]; then
@@ -277,7 +277,21 @@ fi
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
 (( node_major >= 22 )) || die "Node.js 22 or newer is required"
-export GOTOOLCHAIN=auto
+
+# Ubuntu 24.04's golang-go package can be older than the module toolchain.
+# Use the official Go distribution with a pinned SHA-256 instead of relying
+# on Go's automatic toolchain download (which may be blocked on some hosts).
+readonly GO_VERSION="1.27.5"
+readonly GO_ARCHIVE="$TMP_DIR/go${GO_VERSION}.linux-amd64.tar.gz"
+readonly GO_SHA256="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+log "Installing verified Go ${GO_VERSION} toolchain"
+curl -fL --retry 3 --retry-delay 2 "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o "$GO_ARCHIVE"
+printf '%s  %s\\n' "$GO_SHA256" "$GO_ARCHIVE" | sha256sum -c - >/dev/null || die "Go toolchain checksum verification failed"
+mkdir -p "$TMP_DIR/go-toolchain"
+tar -xzf "$GO_ARCHIVE" -C "$TMP_DIR/go-toolchain"
+export PATH="$TMP_DIR/go-toolchain/go/bin:$PATH"
+export GOTOOLCHAIN=local
+go version | grep -F "go${GO_VERSION} " >/dev/null || die "Unexpected Go toolchain version"
 
 log "Building LUXURY PANEL from the main branch"
 INSTALL_DIR_CREATED=1
@@ -291,7 +305,7 @@ git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
 (
   cd "$INSTALL_DIR"
   BIN_CREATED=1
-  GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$BIN_PATH" ./cmd/server
+  GOTOOLCHAIN=local go build -trimpath -ldflags="-s -w" -o "$BIN_PATH" ./cmd/server
   GOTOOLCHAIN=auto go build -trimpath -ldflags="-s -w" -o "$TMP_DIR/luxury-xray-install" ./cmd/xray-install
 )
 log "Installing pinned, checksum-verified Xray core"
