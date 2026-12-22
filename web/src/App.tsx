@@ -100,6 +100,7 @@ export default function App() {
   const [csrf, setCsrf] = useState("");
   const [status, setStatus] = useState<PanelStatus | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [trafficHistory, setTrafficHistory] = useState<Array<{at:number;rx:number;tx:number}>>([]);
   const [dashboardError, setDashboardError] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -207,7 +208,16 @@ export default function App() {
       setStatus(null);
       setStatusError(friendlyError(statusResult.reason, isFA, "status"));
     }
-    if (dashboardResult.status === "fulfilled") setDashboardData(dashboardResult.value);
+    if (dashboardResult.status === "fulfilled") {
+      const snapshot = dashboardResult.value;
+      setDashboardData(snapshot);
+      setTrafficHistory(previous => {
+        const sample = {at:Date.now(),rx:snapshot.telemetry.network_rx_bytes,tx:snapshot.telemetry.network_tx_bytes};
+        const last = previous[previous.length - 1];
+        if (last && (sample.rx < last.rx || sample.tx < last.tx)) return [sample];
+        return [...previous, sample].slice(-24);
+      });
+    }
     else {
       setDashboardData(null);
       setDashboardError(friendlyError(dashboardResult.reason, isFA, "status"));
@@ -603,6 +613,18 @@ export default function App() {
 
   const unavailable = isFA ? "داده هنوز دریافت نشده" : "Awaiting live telemetry";
   const stateLabel = apiHealthy && databaseHealthy ? (isFA ? "عملیاتی" : "Operational") : apiReachable ? (isFA ? "نیازمند بررسی" : "Needs attention") : (isFA ? "بدون اتصال" : "Offline");
+  const trafficPrevious = trafficHistory.length > 1 ? trafficHistory[trafficHistory.length - 2] : null;
+  const trafficLatest = trafficHistory.length ? trafficHistory[trafficHistory.length - 1] : null;
+  const trafficElapsed = trafficPrevious && trafficLatest ? (trafficLatest.at - trafficPrevious.at) / 1000 : 0;
+  const downloadRate = trafficPrevious && trafficElapsed > 0 ? Math.max(0,(trafficLatest!.rx-trafficPrevious.rx)/trafficElapsed) : null;
+  const uploadRate = trafficPrevious && trafficElapsed > 0 ? Math.max(0,(trafficLatest!.tx-trafficPrevious.tx)/trafficElapsed) : null;
+  const totalNetworkBytes = dashboardData ? dashboardData.telemetry.network_rx_bytes + dashboardData.telemetry.network_tx_bytes : null;
+  const chartLine = (key:"rx"|"tx") => {
+    if (trafficHistory.length < 2) return "";
+    const values=trafficHistory.map(point=>point[key]);
+    const low=Math.min(...values), high=Math.max(...values), span=Math.max(1,high-low);
+    return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*28}`).join(" ");
+  };
 
   return <main className="dashboard-shell pro-dashboard" dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
@@ -692,6 +714,7 @@ export default function App() {
         <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>{dashboardData?.accounts.total ?? "—"}</strong><p>{dashboardData ? (isFA ? "آمار تأییدشده پایگاه داده" : "Verified database count") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
         <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین Xray" : "XRAY ONLINE USERS"}</small><strong>{dashboardData?.accounts.online ?? "—"}</strong><p>{dashboardData ? (isFA ? "وضعیت واقعی Xray؛ به‌روزرسانی هر ۵ ثانیه" : "Verified Xray activity · refreshes every 5 seconds") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
         <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>{dashboardData?.accounts.expired ?? "—"}</strong><p>{dashboardData ? (isFA ? "محاسبه‌شده از تاریخ انقضا" : "Calculated from account expiry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card traffic-card"><div className="overview-card-top"><span className="overview-icon">⇅</span><span className="overview-trend">{isFA ? "شمارنده شبکه" : "NETWORK COUNTERS"}</span></div><small>{isFA ? "کل ترافیک ثبت‌شده" : "TOTAL NETWORK I/O"}</small><strong>{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</strong><p>{dashboardData ? (isFA ? "مجموع RX و TX از زمان شروع شمارنده‌ها" : "Combined RX + TX since interface counters started") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
       </section>
 
       <section className="dashboard-lower-grid">
@@ -703,8 +726,15 @@ export default function App() {
             <div className="resource-meter disk-meter"><div className="meter-ring" style={{background:`conic-gradient(var(--meter-color) ${(dashboardData?.telemetry.disk_percent ?? 0)*3.6}deg,#27334b 0deg)`}}><span>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(0) : "—"}<small>%</small></span></div><strong>{isFA ? "حافظه" : "STORAGE"}</strong><small>{dashboardData ? `${formatBytes(dashboardData.telemetry.disk_used_bytes)} / ${formatBytes(dashboardData.telemetry.disk_total_bytes)}` : unavailable}</small></div>
           </div>
           <div className="network-chart">
-            <div className="chart-caption"><strong>{isFA ? "ترافیک تجمعی شبکه" : "CUMULATIVE NETWORK TRAFFIC"}</strong><span>{dashboardData ? `↓ ${formatBytes(dashboardData.telemetry.network_rx_bytes)} · ↑ ${formatBytes(dashboardData.telemetry.network_tx_bytes)}` : unavailable}</span></div>
-            <p className="network-note">{isFA ? "داده‌ها از شمارنده‌های رابط‌های شبکه سیستم‌عامل خوانده می‌شوند." : "Counters are read from operating-system network interfaces."}</p>
+            <div className="chart-caption"><strong>{isFA ? "نمودار زنده ترافیک شبکه" : "LIVE NETWORK TRAFFIC"}</strong><span>{downloadRate === null || uploadRate === null ? (isFA ? "در حال جمع‌آوری نمونه‌ها..." : "Collecting samples...") : `↓ ${formatRate(downloadRate)} · ↑ ${formatRate(uploadRate)}`}</span></div>
+            <div className="traffic-chart" role="img" aria-label={isFA ? "نمودار روند شمارنده‌های دریافت و ارسال شبکه" : "Network receive and transmit counter trend"}>
+              <svg viewBox="0 0 100 38" preserveAspectRatio="none" aria-hidden="true">
+                <path className="chart-grid-line" d="M0 7H100 M0 17H100 M0 27H100 M0 37H100"/>
+                {trafficHistory.length > 1 ? <><polyline className="chart-rx-line" points={chartLine("rx")}/><polyline className="chart-tx-line" points={chartLine("tx")}/></> : <text x="50" y="21" textAnchor="middle" className="chart-wait">{isFA ? "در انتظار نمونه دوم" : "Waiting for second sample"}</text>}
+              </svg>
+            </div>
+            <div className="chart-legend"><span><i className="legend-rx"/>RX · {dashboardData ? formatBytes(dashboardData.telemetry.network_rx_bytes) : "—"}</span><span><i className="legend-tx"/>TX · {dashboardData ? formatBytes(dashboardData.telemetry.network_tx_bytes) : "—"}</span></div>
+            <p className="network-note">{isFA ? "روند از شمارنده‌های واقعی رابط‌های شبکه سیستم‌عامل، با نمونه‌برداری دوره‌ای ساخته می‌شود؛ تاریخچه پس از بارگذاری صفحه جمع‌آوری می‌شود." : "Trend is sampled from real operating-system interface counters; history accumulates after this page loads."}</p>
           </div>
         </article>
 
