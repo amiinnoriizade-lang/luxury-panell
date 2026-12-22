@@ -72,7 +72,6 @@ func scanAccount(row interface{ Scan(...any) error }) (accountDTO, error) {
 	return a, err
 }
 
-
 type xrayAccountBinding struct {
 	id, email string
 }
@@ -393,7 +392,9 @@ func (s *Server) renewAccount(w http.ResponseWriter, r *http.Request) {
 	if !previousEnabled {
 		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, true); syncErr != nil {
 			_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=FALSE,updated_at=now() WHERE id=$1", a.ID)
-			if rollbackErr != nil { s.logger.Error("restore account after renewal sync failure", "error", rollbackErr, "account_id", a.ID) }
+			if rollbackErr != nil {
+				s.logger.Error("restore account after renewal sync failure", "error", rollbackErr, "account_id", a.ID)
+			}
 			s.logger.Error("synchronize renewed Xray account", "error", syncErr, "account_id", a.ID)
 			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
 			return
@@ -430,7 +431,9 @@ func (s *Server) disableAccount(w http.ResponseWriter, r *http.Request) {
 	if previousEnabled {
 		if syncErr := s.setXrayAccountEnabled(r, actor.Principal.ID, a.ID, false); syncErr != nil {
 			_, rollbackErr := s.db.Exec(r.Context(), "UPDATE service_accounts SET enabled=TRUE,updated_at=now() WHERE id=$1", a.ID)
-			if rollbackErr != nil { s.logger.Error("restore account after disable sync failure", "error", rollbackErr, "account_id", a.ID) }
+			if rollbackErr != nil {
+				s.logger.Error("restore account after disable sync failure", "error", rollbackErr, "account_id", a.ID)
+			}
 			s.logger.Error("synchronize disabled Xray account", "error", syncErr, "account_id", a.ID)
 			writeError(w, http.StatusBadGateway, "xray_account_sync_failed")
 			return
