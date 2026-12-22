@@ -58,6 +58,12 @@ function formatTimestamp(value: string | undefined, isFA: boolean) {
   return date.toLocaleString(isFA ? "fa-IR" : "en-US");
 }
 
+function formatUptime(seconds:number,isFA:boolean) {
+  if(!Number.isFinite(seconds)||seconds<0)return "—";
+  const total=Math.floor(seconds),days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),minutes=Math.floor((total%3600)/60);
+  return isFA ? `${days} روز ${hours} ساعت` : `${days}d ${hours}h ${minutes}m`;
+}
+
 function formatBytes(value: number | undefined) {
   if (value === undefined || !Number.isFinite(value) || value < 0) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -244,6 +250,7 @@ export default function App() {
       try {
         await refreshStatus();
         if (view === "dashboard" || view === "accounts") await loadAccounts();
+        if (view === "dashboard") await loadXrayInbounds();
       } finally {
         running = false;
       }
@@ -623,7 +630,7 @@ export default function App() {
     if (trafficHistory.length < 2) return "";
     const values=trafficHistory.map(point=>point[key]);
     const low=Math.min(...values), high=Math.max(...values), span=Math.max(1,high-low);
-    return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*28}`).join(" ");
+    return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*22}`).join(" ");
   };
 
   return <main className={"dashboard-shell pro-dashboard " + (view === "dashboard" ? "template-mode" : "")} dir="ltr">
@@ -684,18 +691,18 @@ export default function App() {
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
         <div className="template-kpi template-kpi-users">{dashboardData?.accounts.total ?? "—"}</div>
         <div className="template-kpi template-kpi-online">{dashboardData?.accounts.online ?? "—"}</div>
-        <div className="template-kpi template-kpi-gateways">{enabledCount}/{protocolCount}</div>
+        <div className="template-kpi template-kpi-gateways">{xrayInbounds.filter(item=>item.enabled).length}</div>
         <div className="template-kpi template-kpi-traffic">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
         <div className="template-server-values">
           <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
           <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
           <span>{dashboardData?.telemetry.public_ip ?? "—"}</span>
-          <span>{dashboardData ? formatTimestamp(dashboardData.telemetry.collected_at,isFA) : "—"}</span>
+          <span>{dashboardData?.telemetry.uptime_seconds !== undefined ? formatUptime(dashboardData.telemetry.uptime_seconds,isFA) : "—"}</span>
           <span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</span>
           <span>{dashboardData ? formatBytes(dashboardData.telemetry.memory_used_bytes)+" / "+formatBytes(dashboardData.telemetry.memory_total_bytes) : "—"}</span>
           <span>{dashboardData ? formatBytes(dashboardData.telemetry.disk_used_bytes)+" / "+formatBytes(dashboardData.telemetry.disk_total_bytes) : "—"}</span>
         </div>
-        <div className="template-server-visual"><span>{dashboardData?.telemetry.os ?? "—"}</span><b>{dashboardData?.telemetry.hostname ?? "—"}</b></div>
+        <div className="template-server-visual"><strong>{countryFlag(dashboardData?.telemetry.country_code)}</strong><span>{dashboardData?.telemetry.city ?? "—"}</span><b>{dashboardData?.telemetry.hostname ?? "—"}</b></div>
         <div className="template-chart">
           <div className="template-chart-head"><span>{isFA ? "دریافت" : "RX"}: {downloadRate === null ? "—" : formatRate(downloadRate)}</span><span>{isFA ? "ارسال" : "TX"}: {uploadRate === null ? "—" : formatRate(uploadRate)}</span></div>
           <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="Live network traffic">
@@ -705,10 +712,10 @@ export default function App() {
         <div className="template-recent">
           {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map((account,index)=><div className="template-recent-row" key={account.id}>
             <span className={account.online===true?"online":account.online===false?"offline":"unknown"}>{account.online===true?"●":account.online===false?"●":"?"}</span>
-            <b title={account.username}>{account.username}</b>
-            <span>{account.online===true||account.online===false?(isFA?"VLESS":"VLESS"):"—"}</span>
+            <span>—</span>
             <span>{formatBytes(account.used_bytes)}</span>
-            <span>{account.updated_at ? new Date(account.updated_at).toLocaleDateString(isFA?"fa-IR":"en-US") : "—"}</span>
+            <span>{account.online===true||account.online===false?"VLESS":"—"}</span>
+            <b title={account.username}>{account.username}</b>
           </div>)}
           {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
