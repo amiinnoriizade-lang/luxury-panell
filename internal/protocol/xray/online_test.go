@@ -4,7 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"testing"\n\t"time"
+	"testing"
+	"time"
 )
 
 func writeFakeXray(t *testing.T, body string) string {
