@@ -35,6 +35,12 @@ type Server struct {
 }
 
 func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
+	_, handler := NewServer(logger, dependencies...)
+	return handler
+}
+
+// NewServer exposes the application lifecycle separately from its HTTP handler.
+func NewServer(logger *slog.Logger, dependencies ...Dependencies) (*Server, http.Handler) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -50,7 +56,7 @@ func New(logger *slog.Logger, dependencies ...Dependencies) http.Handler {
 		}
 	}
 	s.routes()
-	return s.securityHeaders(s.mount(s.mux))
+	return s, s.securityHeaders(s.mount(s.mux))
 }
 
 func (s *Server) mount(next http.Handler) http.Handler {
