@@ -155,14 +155,33 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "dashboard_summary_failed")
 		return
 	}
-	// Online sessions are deliberately null until a protocol adapter supplies
-	// authoritative connection events; an enabled account is not an online user.
+	var onlineCount any
+	if s.xray != nil {
+		rows, queryErr := s.db.Query(r.Context(), `SELECT b.account_id::text,b.client_email
+			FROM xray_account_bindings b JOIN service_accounts a ON a.id=b.account_id
+			WHERE a.enabled=TRUE AND (a.expires_at IS NULL OR a.expires_at>now())
+			AND (a.quota_bytes IS NULL OR a.used_bytes<a.quota_bytes)
+			AND ($1 <> 'reseller' OR a.reseller_admin_id=$2)`, actor.Role, actor.ID)
+		if queryErr == nil {
+			bindings := make([]xrayAccountBinding, 0)
+			for rows.Next() {
+				var item xrayAccountBinding
+				if rows.Scan(&item.id, &item.email) == nil { bindings = append(bindings, item) }
+			}
+			rowsErr := rows.Err()
+			rows.Close()
+			if rowsErr == nil {
+				statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
+				if len(known) == len(bindings) {
+					count := int64(0)
+					for _, binding := range bindings { if statuses[binding.email] { count++ } }
+					onlineCount = count
+				}
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"accounts": map[string]any{
-			"total":   totalAccounts,
-			"online":  nil,
-			"expired": expiredAccounts,
-		},
+		"accounts": map[string]any{"total": totalAccounts, "online": onlineCount, "expired": expiredAccounts},
 		"telemetry": telemetry.Collect(r.Context()),
 	})
 }
