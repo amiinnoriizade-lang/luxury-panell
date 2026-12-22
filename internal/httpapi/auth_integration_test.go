@@ -119,7 +119,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	xrayManager := &xray.Manager{
 		BinaryPath: xrayBinary,
 		ConfigPath: filepath.Join(xrayConfigDir, "config.json"),
-		Runner: fakeXrayCommandRunner{},
+		Runner:     fakeXrayCommandRunner{},
 	}
 	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true, Secrets: secretRepo, Xray: xrayManager})
 	setupBody := map[string]any{"setup_token": "one-time-setup-secret", "username": "owner", "password": "a very long test password"}
