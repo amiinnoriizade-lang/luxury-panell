@@ -24,9 +24,7 @@ func TestXrayClientRawDisableAndRestorePreservesMetadata(t *testing.T) {
 	wantJSON, _ := json.Marshal(want)
 	gotJSON, _ := json.Marshal(got)
 	if string(wantJSON) != string(gotJSON) {
-		t.Fatalf("restored Xray config differs from original
-want: %s
-got:  %s", wantJSON, gotJSON)
+		t.Fatalf("restored Xray config differs from original\\nwant: %s\\ngot:  %s", wantJSON, gotJSON)
 	}
 }
 
