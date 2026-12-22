@@ -121,6 +121,10 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 	if err := os.Rename(candidate, m.ConfigPath); err != nil {
 		return fmt.Errorf("atomically install Xray configuration: %w", err)
 	}
+	if err := syncDirectory(dir); err != nil {
+		return m.rollback(ctx, runner, backup, hadConfig, &preserveBackup,
+			fmt.Errorf("persist Xray configuration directory entry: %w", err))
+	}
 	if err := runner.Run(ctx, "systemctl", "restart", ServiceName); err != nil {
 		return m.rollback(ctx, runner, backup, hadConfig, &preserveBackup, fmt.Errorf("restart Xray service: %w", err))
 	}
@@ -132,6 +136,7 @@ func (m Manager) Apply(ctx context.Context, config []byte) error {
 
 func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup string, hadConfig bool, preserveBackup *bool, cause error) error {
 	var restoreErr error
+	dir := filepath.Dir(m.ConfigPath)
 	if hadConfig {
 		if err := os.Rename(backup, m.ConfigPath); err != nil {
 			*preserveBackup = true
@@ -140,6 +145,11 @@ func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup stri
 	} else if err := os.Remove(m.ConfigPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		restoreErr = fmt.Errorf("remove failed Xray configuration: %w", err)
 	}
+	if restoreErr == nil {
+		if err := syncDirectory(dir); err != nil {
+			restoreErr = fmt.Errorf("persist Xray rollback directory entry: %w", err)
+		}
+	}
 	rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	restartErr := runner.Run(rollbackCtx, "systemctl", "restart", ServiceName)
@@ -147,6 +157,15 @@ func (m Manager) rollback(ctx context.Context, runner CommandRunner, backup stri
 		restartErr = fmt.Errorf("restart Xray after rollback: %w", restartErr)
 	}
 	return errors.Join(cause, restoreErr, restartErr)
+}
+
+func syncDirectory(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
 }
 
 func writeTemp(dir, pattern string, data []byte, mode os.FileMode) (string, error) {
