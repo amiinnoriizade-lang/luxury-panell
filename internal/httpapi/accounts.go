@@ -26,6 +26,8 @@ type accountDTO struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	Online      *bool      `json:"online"`
+	UploadBytesPerSecond   *int64 `json:"upload_bytes_per_second"`
+	DownloadBytesPerSecond *int64 `json:"download_bytes_per_second"`
 }
 
 func (s *Server) accountAuthorization(w http.ResponseWriter, r *http.Request, write bool) (accountActor, bool) {
@@ -130,22 +132,36 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 		}
 		rows, err := s.db.Query(r.Context(), "SELECT account_id::text,client_email FROM xray_account_bindings WHERE account_id=ANY($1::uuid[])", ids)
 		if err == nil {
-			type binding struct {
-				id, email string
-			}
-			bindings := make([]binding, 0)
+			bindings := make([]xrayAccountBinding, 0)
 			for rows.Next() {
-				var item binding
+				var item xrayAccountBinding
 				if rows.Scan(&item.id, &item.email) == nil {
 					bindings = append(bindings, item)
 				}
 			}
 			rows.Close()
 			statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
+			rates, ratesReady, ratesErr := s.xray.UserTrafficRates(r.Context())
+			if ratesErr != nil {
+				s.logger.Warn("read Xray live traffic rates", "error", ratesErr)
+			}
 			for i := range items {
-				if email, ok := known[items[i].ID]; ok {
-					value := statuses[email]
-					items[i].Online = &value
+				for _, binding := range bindings {
+					if binding.id != items[i].ID {
+						continue
+					}
+					if known[binding.id] {
+						value := statuses[binding.email]
+						items[i].Online = &value
+					}
+					if ratesReady && ratesErr == nil {
+						if rate, exists := rates[binding.email]; exists {
+							upload, download := rate.UploadBytesPerSecond, rate.DownloadBytesPerSecond
+							items[i].UploadBytesPerSecond = &upload
+							items[i].DownloadBytesPerSecond = &download
+						}
+					}
+					break
 				}
 			}
 		}
