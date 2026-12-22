@@ -16,18 +16,18 @@ type accountActor struct {
 }
 
 type accountDTO struct {
-	ID          string     `json:"id"`
-	Username    string     `json:"username"`
-	DisplayName *string    `json:"display_name"`
-	Enabled     bool       `json:"enabled"`
-	ExpiresAt   *time.Time `json:"expires_at"`
-	QuotaBytes  *int64     `json:"quota_bytes"`
-	UsedBytes   int64      `json:"used_bytes"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	Online      *bool      `json:"online"`
-	UploadBytesPerSecond   *int64 `json:"upload_bytes_per_second"`
-	DownloadBytesPerSecond *int64 `json:"download_bytes_per_second"`
+	ID                     string     `json:"id"`
+	Username               string     `json:"username"`
+	DisplayName            *string    `json:"display_name"`
+	Enabled                bool       `json:"enabled"`
+	ExpiresAt              *time.Time `json:"expires_at"`
+	QuotaBytes             *int64     `json:"quota_bytes"`
+	UsedBytes              int64      `json:"used_bytes"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	Online                 *bool      `json:"online"`
+	UploadBytesPerSecond   *int64     `json:"upload_bytes_per_second"`
+	DownloadBytesPerSecond *int64     `json:"download_bytes_per_second"`
 }
 
 func (s *Server) accountAuthorization(w http.ResponseWriter, r *http.Request, write bool) (accountActor, bool) {
