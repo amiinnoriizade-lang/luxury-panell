@@ -166,7 +166,9 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 			bindings := make([]xrayAccountBinding, 0)
 			for rows.Next() {
 				var item xrayAccountBinding
-				if rows.Scan(&item.id, &item.email) == nil { bindings = append(bindings, item) }
+				if rows.Scan(&item.id, &item.email) == nil {
+					bindings = append(bindings, item)
+				}
 			}
 			rowsErr := rows.Err()
 			rows.Close()
@@ -174,14 +176,20 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 				statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
 				if len(known) == len(bindings) {
 					count := int64(0)
-					for _, binding := range bindings { if statuses[binding.email] { count++ } }
+					for _, binding := range bindings {
+						if statuses[binding.email] {
+							count++
+						}
+					}
 					onlineCount = count
 				}
 			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"accounts": map[string]any{"total": totalAccounts, "online": onlineCount, "expired": expiredAccounts},
+		"accounts": map[string]any{
+			"total": totalAccounts, "online": onlineCount, "expired": expiredAccounts,
+		},
 		"telemetry": telemetry.Collect(r.Context()),
 	})
 }
