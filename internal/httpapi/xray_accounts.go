@@ -3,9 +3,9 @@ package httpapi
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
-	"net/http"
+		"net/http"
 	"strings"
+	"time"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
@@ -249,4 +249,3 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-var _ = fmt.Sprintf
