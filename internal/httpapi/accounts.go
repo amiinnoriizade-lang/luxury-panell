@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -79,34 +78,20 @@ type xrayAccountBinding struct { id, email string }
 func (s *Server) xrayOnlineStatuses(ctx context.Context, bindings []xrayAccountBinding) (map[string]bool, map[string]bool) {
 	statuses := make(map[string]bool, len(bindings))
 	known := make(map[string]bool, len(bindings))
-	if s.xray == nil { return statuses, known }
-	type result struct { id, email string; online bool; ok bool }
-	jobs := make(chan xrayAccountBinding)
-	results := make(chan result, len(bindings))
-	workers := 12
-	if len(bindings) < workers { workers = len(bindings) }
-	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for binding := range jobs {
-				online, err := s.xray.Online(ctx, binding.email)
-				results <- result{id: binding.id, email: binding.email, online: online, ok: err == nil}
-			}
-		}()
+	if s.xray == nil {
+		return statuses, known
 	}
-	go func() {
-		for _, binding := range bindings { jobs <- binding }
-		close(jobs)
-		wg.Wait()
-		close(results)
-	}()
-	for item := range results {
-		if item.ok {
-			statuses[item.email] = item.online
-			known[item.id] = true
-		}
+	users, err := s.xray.OnlineUsers(ctx)
+	if err != nil {
+		return statuses, known
+	}
+	online := make(map[string]bool, len(users))
+	for _, email := range users {
+		online[email] = true
+	}
+	for _, binding := range bindings {
+		statuses[binding.email] = online[binding.email]
+		known[binding.id] = true
 	}
 	return statuses, known
 }
