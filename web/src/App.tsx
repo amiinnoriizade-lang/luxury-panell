@@ -216,6 +216,23 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    if (view !== "dashboard" && view !== "accounts") return;
+    let running = false;
+    const poll = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await refreshStatus();
+        if (view === "accounts") await loadAccounts();
+      } finally {
+        running = false;
+      }
+    };
+    const timer = window.setInterval(() => { void poll(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [view]);
+
   async function handleCreateAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (accountBusy) return;
@@ -632,7 +649,7 @@ export default function App() {
 
       <section className="overview-stats" aria-label={isFA ? "آمار کاربران" : "Account overview"}>
         <article className="overview-card users-card"><div className="overview-card-top"><span className="overview-icon">♙</span><span className="overview-trend">{isFA ? "مدیریت کاربران" : "USER MANAGEMENT"}</span></div><small>{isFA ? "کل کاربران" : "TOTAL USERS"}</small><strong>{dashboardData?.accounts.total ?? "—"}</strong><p>{dashboardData ? (isFA ? "آمار تأییدشده پایگاه داده" : "Verified database count") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
-        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>{dashboardData?.accounts.online ?? "—"}</strong><p>{dashboardData ? (isFA ? "نیازمند اتصال مانیتورینگ پروتکل" : "Requires protocol session telemetry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
+        <article className="overview-card online-card"><div className="overview-card-top"><span className="overview-icon">⌁</span><span className="overview-trend">{isFA ? "اتصال زنده" : "LIVE CONNECTIONS"}</span></div><small>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</small><strong>{dashboardData?.accounts.online ?? "—"}</strong><p>{dashboardData ? (isFA ? "وضعیت واقعی Xray؛ به‌روزرسانی هر ۵ ثانیه" : "Verified Xray activity · refreshes every 5 seconds") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
         <article className="overview-card expired-card"><div className="overview-card-top"><span className="overview-icon">◷</span><span className="overview-trend">{isFA ? "نیازمند تمدید" : "RENEWAL REQUIRED"}</span></div><small>{isFA ? "اکانت‌های منقضی" : "EXPIRED ACCOUNTS"}</small><strong>{dashboardData?.accounts.expired ?? "—"}</strong><p>{dashboardData ? (isFA ? "محاسبه‌شده از تاریخ انقضا" : "Calculated from account expiry") : unavailable}</p><div className="mini-bars" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/></div></article>
       </section>
 
@@ -745,7 +762,7 @@ export default function App() {
           {issuedClientID && <div className="xray-issued-secret"><strong>{isFA ? "UUID ساخته‌شده — آن را ذخیره کنید" : "Generated UUID — save it now"}</strong><code>{issuedClientID}</code><button type="button" className="refresh-button" onClick={() => { void navigator.clipboard?.writeText(issuedClientID); }}>{isFA ? "کپی UUID" : "Copy UUID"}</button></div>}
         </form>
         <div className="xray-list-heading"><div><small>{isFA ? "فهرست پایگاه داده" : "DATABASE RECORDS"}</small><h2>{isFA ? "اکانت‌های ثبت‌شده" : "Registered accounts"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadAccounts()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
-        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")}</span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small></div></article>)}</div>
+        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")} · <b className={item.online === true ? "session-state is-online" : item.online === false ? "session-state is-offline" : "session-state is-unknown"}>{item.online === true ? (isFA ? "آنلاین" : "Online") : item.online === false ? (isFA ? "آفلاین" : "Offline") : (isFA ? "نامشخص" : "Unknown")}</b></span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small></div></article>)}</div>
       </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
