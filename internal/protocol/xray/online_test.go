@@ -109,7 +109,6 @@ func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
 	}
 }
 
-
 func TestUserTrafficTotalsReturnsOnlyCompleteNonNegativeCounters(t *testing.T) {
 	binary := writeFakeXray(t, "printf '%s' '{\"stat\":[{\"name\":\"user>>>alice>>>traffic>>>uplink\",\"value\":\"1234\"},{\"name\":\"user>>>alice>>>traffic>>>downlink\",\"value\":5678},{\"name\":\"user>>>partial>>>traffic>>>uplink\",\"value\":\"9\"},{\"name\":\"user>>>negative>>>traffic>>>uplink\",\"value\":\"-1\"},{\"name\":\"user>>>negative>>>traffic>>>downlink\",\"value\":\"2\"}]}'\n")
 	manager := Manager{BinaryPath: binary}
