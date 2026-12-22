@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,6 +39,97 @@ func (m Manager) OnlineUsers(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("decode Xray online users response: %w", err)
 	}
 	return response.Users, nil
+}
+
+type UserTrafficRate struct {
+	UploadBytesPerSecond   int64
+	DownloadBytesPerSecond int64
+}
+
+type trafficCounterSnapshot struct {
+	at time.Time
+	values map[string]trafficCounters
+}
+
+type trafficCounters struct {
+	upload, download int64
+}
+
+var trafficSnapshots = struct {
+	sync.Mutex
+	byBinary map[string]trafficCounterSnapshot
+}{byBinary: make(map[string]trafficCounterSnapshot)}
+
+// UserTrafficRates samples Xray's cumulative per-user counters and calculates
+// byte-per-second rates without resetting counters used by quota accounting.
+func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRate, bool, error) {
+	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
+		return nil, false, errors.New("absolute Xray binary path is required")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsquery", "--server="+APIAddress, "-pattern", "user>>>")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		return nil, false, fmt.Errorf("query Xray user traffic: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	var response struct {
+		Stats []struct {
+			Name  string `json:"name"`
+			Value json.Number `json:"value"`
+		} `json:"stat"`
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(output)))
+	decoder.UseNumber()
+	if err := decoder.Decode(&response); err != nil {
+		return nil, false, fmt.Errorf("decode Xray user traffic: %w", err)
+	}
+	current := make(map[string]trafficCounters)
+	for _, stat := range response.Stats {
+		parts := strings.Split(stat.Name, ">>>")
+		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" {
+			continue
+		}
+		value, parseErr := stat.Value.Int64()
+		if parseErr != nil || value < 0 {
+			continue
+		}
+		counters := current[parts[1]]
+		switch parts[3] {
+		case "uplink":
+			counters.upload = value
+		case "downlink":
+			counters.download = value
+		}
+		current[parts[1]] = counters
+	}
+	now := time.Now()
+	trafficSnapshots.Lock()
+	previous, exists := trafficSnapshots.byBinary[m.BinaryPath]
+	trafficSnapshots.byBinary[m.BinaryPath] = trafficCounterSnapshot{at: now, values: current}
+	trafficSnapshots.Unlock()
+	if !exists || !now.After(previous.at) {
+		return nil, false, nil
+	}
+	elapsed := now.Sub(previous.at).Seconds()
+	if elapsed <= 0 || elapsed > 60 {
+		return nil, false, nil
+	}
+	rates := make(map[string]UserTrafficRate, len(current))
+	for email, counters := range current {
+		old := previous.values[email]
+		if counters.upload < old.upload || counters.download < old.download {
+			continue // Xray was restarted or counters were reset.
+		}
+		rates[email] = UserTrafficRate{
+			UploadBytesPerSecond: int64(float64(counters.upload-old.upload) / elapsed),
+			DownloadBytesPerSecond: int64(float64(counters.download-old.download) / elapsed),
+		}
+	}
+	return rates, true, nil
 }
 
 // CommandRunner executes a binary without a shell.
