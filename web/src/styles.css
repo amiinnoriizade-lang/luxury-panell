@@ -919,3 +919,25 @@ button:disabled{cursor:not-allowed}
 .session-state.is-online{color:#7df5c5;background:#0d493b;border:1px solid #197b61}
 .session-state.is-offline{color:#aab8ca;background:#253349;border:1px solid #3c506b}
 .session-state.is-unknown{color:#f3c77a;background:#493719;border:1px solid #795b27}
+
+
+.account-live-speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.account-live-speed b {
+  color: var(--accent-cyan);
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.account-live-speed span {
+  padding: 3px 7px;
+  border: 1px solid rgba(80, 210, 220, .2);
+  border-radius: 6px;
+  background: rgba(25, 190, 200, .06);
+}
