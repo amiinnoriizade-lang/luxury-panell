@@ -70,7 +70,7 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 	} else {
 		savedClient, err = extractXrayClientRaw(oldConfig, tag, string(clientID))
 		if err == nil {
-			err = s.secrets.Put(r.Context(), secretOwner, accountID, "client_config", savedClient)
+			err = s.secrets.Put(r.Context(), secretOwner, xrayAccountSecretType, accountID, "client_config", savedClient)
 		}
 		if err == nil {
 			updated, err = changeXrayClientRaw(oldConfig, tag, nil, string(clientID))
@@ -79,17 +79,17 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 	if err != nil {
 		return fmt.Errorf("prepare Xray client state: %w", err)
 	}
-	if err = s.secrets.Put(r.Context(), secretOwner, inboundID, "config", updated); err != nil {
+	if err = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", updated); err != nil {
 		return fmt.Errorf("save Xray inbound config: %w", err)
 	}
 	if _, err = s.db.Exec(r.Context(), "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", enabled, accountID); err != nil {
-		_ = s.secrets.Put(r.Context(), secretOwner, inboundID, "config", oldConfig)
+		_ = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", oldConfig)
 		return fmt.Errorf("update Xray binding state: %w", err)
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
-		if restoreErr := s.secrets.Put(rollbackCtx, secretOwner, inboundID, "config", oldConfig); restoreErr != nil {
+		if restoreErr := s.secrets.Put(rollbackCtx, secretOwner, "xray_inbound", inboundID, "config", oldConfig); restoreErr != nil {
 			s.logger.Error("restore Xray config after account state failure", "error", restoreErr, "account_id", accountID)
 		}
 		if _, restoreErr := s.db.Exec(rollbackCtx, "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", wasEnabled, accountID); restoreErr != nil {
