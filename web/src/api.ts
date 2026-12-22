@@ -2,7 +2,7 @@ export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
 export type XrayClient={id:string;email:string;flow?:string};
 export type XrayInbound={id:string;tag:string;port:number;transport:string;security:string;enabled:boolean;created_at:string;updated_at:string;clients:XrayClient[]};
-export type ServiceAccount={id:string;username:string;display_name:string|null;enabled:boolean;expires_at:string|null;quota_bytes:number|null;used_bytes:number;created_at:string;updated_at:string};
+export type ServiceAccount={id:string;username:string;display_name:string|null;enabled:boolean;expires_at:string|null;quota_bytes:number|null;used_bytes:number;created_at:string;updated_at:string;online?:boolean|null};
 export type XrayAccountBinding={account_id:string;inbound_id:string;client_email:string;enabled:boolean;created_at:string};
 export type XrayInboundCreate={
   tag:string;listen?:string;port:number;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";
