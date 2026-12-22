@@ -289,10 +289,9 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
 	apiInbound := json.RawMessage(`{"tag":"luxury-api-in","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":10085,"network":"tcp"}}`)
-	apiOutbound := json.RawMessage(`{"tag":"luxury-api-out","protocol":"freedom","settings":{}}`)
-	routingConfig := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api-in"],"outboundTag":"luxury-api-out"}]}`)
+	routingConfig := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api-in"],"outboundTag":"luxury-api-in"}]}`)
 	allInbounds := append([]json.RawMessage{apiInbound}, inbounds...)
-	allOutbounds := append(append([]json.RawMessage{}, outbounds...), apiOutbound)
+	allOutbounds := outbounds
 	combined, err := json.Marshal(struct {
 		Log       json.RawMessage   `json:"log"`
 		API       json.RawMessage   `json:"api"`
