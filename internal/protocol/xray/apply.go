@@ -79,7 +79,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 	}
 	var response struct {
 		Stats []struct {
-			Name  string `json:"name"`
+			Name  string          `json:"name"`
 			Value json.RawMessage `json:"value"`
 		} `json:"stat"`
 	}
