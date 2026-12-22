@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   go:
@@ -74,14 +74,6 @@ jobs:
             echo 'Installer must not flush or reset existing firewall policy' >&2
             exit 1
           fi
-      - name: Normalize Go formatting for diagnostic artifact
-        run: gofmt -w internal/httpapi/auth_integration_test.go
-      - name: Upload gofmt-normalized source
-        uses: actions/upload-artifact@v4
-        with:
-          name: gofmt-normalized-auth-test
-          path: internal/httpapi/auth_integration_test.go
-          retention-days: 1
       - name: Format check
         run: |
           files="$(gofmt -l .)"
@@ -92,13 +84,3 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build ./cmd/server
-      - name: Commit normalized integration test
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          if ! git diff --quiet -- internal/httpapi/auth_integration_test.go; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add internal/httpapi/auth_integration_test.go
-            git commit -m 'Fix Go formatting in auth integration tests'
-            git push origin HEAD:main
-          fi
