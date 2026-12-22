@@ -283,10 +283,7 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	}
 	// Xray's management API is exposed only on loopback. The stats policy
 	// enables the 20-second online-session signal and per-user traffic counters.
-	apiInbound := json.RawMessage(`{"tag":"luxury-api","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1"}}`)
-	inbounds = append(inbounds, apiInbound)
-	routing := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api"],"outboundTag":"api"}]}`)
-	apiConfig := json.RawMessage(`{"tag":"luxury-api","services":["StatsService"]}`)
+	apiConfig := json.RawMessage(`{"tag":"luxury-api","listen":"127.0.0.1:10085","services":["StatsService"]}`)
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
 	combined, err := json.Marshal(struct {
@@ -294,10 +291,9 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 		API       json.RawMessage   `json:"api"`
 		Stats     json.RawMessage   `json:"stats"`
 		Policy    json.RawMessage   `json:"policy"`
-		Routing   json.RawMessage   `json:"routing"`
 		Inbounds  []json.RawMessage `json:"inbounds"`
 		Outbounds []json.RawMessage `json:"outbounds"`
-	}{Log: logConfig, API: apiConfig, Stats: statsConfig, Policy: policyConfig, Routing: routing, Inbounds: inbounds, Outbounds: outbounds})
+	}{Log: logConfig, API: apiConfig, Stats: statsConfig, Policy: policyConfig, Inbounds: inbounds, Outbounds: outbounds})
 	if err != nil {
 		return err
 	}
