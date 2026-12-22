@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   go:
@@ -92,3 +92,13 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build ./cmd/server
+      - name: Commit normalized integration test
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if ! git diff --quiet -- internal/httpapi/auth_integration_test.go; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add internal/httpapi/auth_integration_test.go
+            git commit -m 'Fix Go formatting in auth integration tests'
+            git push origin HEAD:main
+          fi
