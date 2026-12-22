@@ -48,7 +48,7 @@ type UserTrafficRate struct {
 }
 
 type trafficCounterSnapshot struct {
-	at time.Time
+	at     time.Time
 	values map[string]trafficCounters
 }
 
@@ -126,7 +126,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 			continue // Xray was restarted or counters were reset.
 		}
 		rates[email] = UserTrafficRate{
-			UploadBytesPerSecond: int64(float64(counters.upload-old.upload) / elapsed),
+			UploadBytesPerSecond:   int64(float64(counters.upload-old.upload) / elapsed),
 			DownloadBytesPerSecond: int64(float64(counters.download-old.download) / elapsed),
 		}
 	}
