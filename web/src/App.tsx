@@ -285,6 +285,38 @@ export default function App() {
     }
   }
 
+  async function handleToggleAccount(item: ServiceAccount) {
+    if (accountBusy) return;
+    setAccountBusy(true);
+    setAccountError("");
+    try {
+      await api.updateAccount(item.id, csrf, { enabled: !item.enabled });
+      await loadAccounts();
+      await refreshStatus();
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "account_update_failed");
+    } finally {
+      setAccountBusy(false);
+    }
+  }
+
+  async function handleRenewAccount(item: ServiceAccount) {
+    if (accountBusy) return;
+    setAccountBusy(true);
+    setAccountError("");
+    try {
+      const base = item.expires_at && new Date(item.expires_at).getTime() > Date.now()
+        ? new Date(item.expires_at).getTime() : Date.now();
+      await api.renewAccount(item.id, csrf, new Date(base + 30 * 86400000).toISOString());
+      await loadAccounts();
+      await refreshStatus();
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : "account_renewal_failed");
+    } finally {
+      setAccountBusy(false);
+    }
+  }
+
   async function loadXrayInbounds() {
     setXrayError("");
     try {
@@ -771,7 +803,7 @@ export default function App() {
           {issuedClientID && <div className="xray-issued-secret"><strong>{isFA ? "UUID ساخته‌شده — آن را ذخیره کنید" : "Generated UUID — save it now"}</strong><code>{issuedClientID}</code><button type="button" className="refresh-button" onClick={() => { void navigator.clipboard?.writeText(issuedClientID); }}>{isFA ? "کپی UUID" : "Copy UUID"}</button></div>}
         </form>
         <div className="xray-list-heading"><div><small>{isFA ? "فهرست پایگاه داده" : "DATABASE RECORDS"}</small><h2>{isFA ? "اکانت‌های ثبت‌شده" : "Registered accounts"}</h2></div><button className="refresh-button" type="button" onClick={() => void loadAccounts()}>{isFA ? "بازخوانی" : "Reload"}</button></div>
-        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")} · <b className={item.online === true ? "session-state is-online" : item.online === false ? "session-state is-offline" : "session-state is-unknown"}>{item.online === true ? (isFA ? "آنلاین" : "Online") : item.online === false ? (isFA ? "آفلاین" : "Offline") : (isFA ? "نامشخص" : "Unknown")}</b></span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small><small className="account-live-speed"><b>LIVE SPEED</b> <span>↓ {formatRate(item.download_bytes_per_second)}</span> <span>↑ {formatRate(item.upload_bytes_per_second)}</span></small></div></article>)}</div>
+        <div className="xray-inbound-list">{accounts.length === 0 ? <div className="xray-empty">{isFA ? "هنوز اکانتی ثبت نشده است." : "No service accounts yet."}</div> : accounts.map(item => <article className="xray-inbound-card" key={item.id}><div className="xray-inbound-symbol">A</div><div className="xray-inbound-info"><strong>{item.username}</strong><span>{item.enabled ? (isFA ? "فعال" : "Enabled") : (isFA ? "غیرفعال" : "Disabled")} · {item.expires_at ? new Date(item.expires_at).toLocaleString(isFA ? "fa-IR" : "en-US") : (isFA ? "بدون انقضا" : "No expiry")} · <b className={item.online === true ? "session-state is-online" : item.online === false ? "session-state is-offline" : "session-state is-unknown"}>{item.online === true ? (isFA ? "آنلاین" : "Online") : item.online === false ? (isFA ? "آفلاین" : "Offline") : (isFA ? "نامشخص" : "Unknown")}</b></span><small>{isFA ? "مصرف ثبت‌شده" : "Recorded usage"}: {formatBytes(item.used_bytes)} · {isFA ? "سهمیه" : "Quota"}: {item.quota_bytes === null ? (isFA ? "نامحدود" : "Unlimited") : formatBytes(item.quota_bytes)}</small><small className="account-live-speed"><b>LIVE SPEED</b> <span>↓ {formatRate(item.download_bytes_per_second)}</span> <span>↑ {formatRate(item.upload_bytes_per_second)}</span></small><div className="account-actions"><button type="button" className="refresh-button" disabled={accountBusy} onClick={() => void handleRenewAccount(item)}>{isFA ? "تمدید ۳۰ روزه" : "Renew 30 days"}</button><button type="button" className="refresh-button" disabled={accountBusy} onClick={() => void handleToggleAccount(item)}>{item.enabled ? (isFA ? "غیرفعال‌سازی" : "Disable") : (isFA ? "فعال‌سازی" : "Enable")}</button></div></div></article>)}</div>
       </section>}
       <footer className="dashboard-footer">LUXURY PANEL <span>•</span> {isFA ? "نسخه توسعه — قابلیت‌های ناقص فعال نمایش داده نمی‌شوند" : "Development build — incomplete features are never shown as active"}</footer>
     </section>
