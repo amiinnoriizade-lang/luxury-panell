@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,7 @@ type accountDTO struct {
 	UsedBytes   int64      `json:"used_bytes"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	Online      *bool      `json:"online"`
 }
 
 func (s *Server) accountAuthorization(w http.ResponseWriter, r *http.Request, write bool) (accountActor, bool) {
@@ -70,6 +72,44 @@ func scanAccount(row interface{ Scan(...any) error }) (accountDTO, error) {
 	return a, err
 }
 
+
+type xrayAccountBinding struct { id, email string }
+
+func (s *Server) xrayOnlineStatuses(ctx context.Context, bindings []xrayAccountBinding) (map[string]bool, map[string]bool) {
+	statuses := make(map[string]bool, len(bindings))
+	known := make(map[string]bool, len(bindings))
+	if s.xray == nil { return statuses, known }
+	type result struct { id, email string; online bool; ok bool }
+	jobs := make(chan xrayAccountBinding)
+	results := make(chan result, len(bindings))
+	workers := 12
+	if len(bindings) < workers { workers = len(bindings) }
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for binding := range jobs {
+				online, err := s.xray.Online(ctx, binding.email)
+				results <- result{id: binding.id, email: binding.email, online: online, ok: err == nil}
+			}
+		}()
+	}
+	go func() {
+		for _, binding := range bindings { jobs <- binding }
+		close(jobs)
+		wg.Wait()
+		close(results)
+	}()
+	for item := range results {
+		if item.ok {
+			statuses[item.email] = item.online
+			known[item.id] = true
+		}
+	}
+	return statuses, known
+}
+
 func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.accountAuthorization(w, r, false)
 	if !ok {
@@ -95,6 +135,27 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "account_list_failed")
 		return
+	}
+	if s.xray != nil && len(items) > 0 {
+		ids := make([]string, 0, len(items))
+		for _, item := range items { ids = append(ids, item.ID) }
+		rows, err := s.db.Query(r.Context(), "SELECT account_id::text,client_email FROM xray_account_bindings WHERE account_id=ANY($1::uuid[])", ids)
+		if err == nil {
+			type binding struct { id, email string }
+			bindings := make([]binding, 0)
+			for rows.Next() {
+				var item binding
+				if rows.Scan(&item.id, &item.email) == nil { bindings = append(bindings, item) }
+			}
+			rows.Close()
+			statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
+			for i := range items {
+				if email, ok := known[items[i].ID]; ok {
+					value := statuses[email]
+					items[i].Online = &value
+				}
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"accounts": items})
 }
