@@ -142,6 +142,70 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 	return rates, true, nil
 }
 
+type UserTrafficTotal struct {
+	UploadBytes   int64
+	DownloadBytes int64
+}
+
+// UserTrafficTotals reads cumulative per-user counters without resetting them.
+// Both directions must be present before a user is returned.
+func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficTotal, error) {
+	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
+		return nil, errors.New("absolute Xray binary path is required")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsquery", "--server="+APIAddress, "-pattern", "user>>>")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("query Xray user traffic totals: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	var response struct {
+		Stats []struct {
+			Name  string          `json:"name"`
+			Value json.RawMessage `json:"value"`
+		} `json:"stat"`
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(output)))
+	decoder.UseNumber()
+	if err := decoder.Decode(&response); err != nil {
+		return nil, fmt.Errorf("decode Xray user traffic totals: %w", err)
+	}
+	type counters struct {
+		total UserTrafficTotal
+		up, down bool
+	}
+	current := make(map[string]counters)
+	for _, stat := range response.Stats {
+		parts := strings.Split(stat.Name, ">>>")
+		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" {
+			continue
+		}
+		value, parseErr := strconv.ParseInt(strings.Trim(string(stat.Value), `"`), 10, 64)
+		if parseErr != nil || value < 0 {
+			continue
+		}
+		entry := current[parts[1]]
+		switch parts[3] {
+		case "uplink":
+			entry.total.UploadBytes, entry.up = value, true
+		case "downlink":
+			entry.total.DownloadBytes, entry.down = value, true
+		}
+		current[parts[1]] = entry
+	}
+	result := make(map[string]UserTrafficTotal, len(current))
+	for email, entry := range current {
+		if entry.up && entry.down {
+			result[email] = entry.total
+		}
+	}
+	return result, nil
+}
+
 // CommandRunner executes a binary without a shell.
 type CommandRunner interface {
 	Run(context.Context, string, ...string) error
