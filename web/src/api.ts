@@ -2,6 +2,8 @@ export type Administrator={id:string;username:string;role:string};
 export type PanelStatus={name:string;status:string;release:string;database:string;timestamp:string;capabilities:Record<string,boolean>};
 export type XrayClient={id:string;email:string;flow?:string};
 export type XrayInbound={id:string;tag:string;port:number;transport:string;security:string;enabled:boolean;created_at:string;updated_at:string;clients:XrayClient[]};
+export type ServiceAccount={id:string;username:string;display_name:string|null;enabled:boolean;expires_at:string|null;quota_bytes:number|null;used_bytes:number;created_at:string;updated_at:string};
+export type XrayAccountBinding={account_id:string;inbound_id:string;client_email:string;enabled:boolean;created_at:string};
 export type XrayInboundCreate={
   tag:string;listen?:string;port:number;security:"tls"|"reality";transport:"raw"|"ws"|"grpc";
   path?:string;host?:string;service_name?:string;clients:{id:string;email:string;flow?:string}[];
@@ -92,6 +94,9 @@ export const api={
   csrf:()=>request<{csrf_token:string}>("/api/v1/auth/csrf"),
   login:(username:string,password:string)=>request<LoginResponse>("/api/v1/auth/login",{method:"POST",body:JSON.stringify({username,password})}),
   logout:(csrf:string)=>request<void>("/api/v1/auth/logout",{method:"POST",headers:{"X-CSRF-Token":csrf}}),
+  accounts:()=>request<{accounts:ServiceAccount[]}>("/api/v1/accounts"),
+  createAccount:(csrf:string,body:{username:string;display_name?:string;expires_at?:string|null;quota_bytes?:number|null})=>request<{account:ServiceAccount}>("/api/v1/accounts",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(body)}),
+  bindXrayAccount:(id:string,csrf:string,inbound_id:string)=>request<{binding:XrayAccountBinding;client_id:string}>("/api/v1/accounts/"+encodeURIComponent(id)+"/xray",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({inbound_id})}),
   xrayInbounds:()=>request<{inbounds:XrayInbound[]}>("/api/v1/protocols/xray/inbounds"),
   createXrayInbound:(csrf:string,body:XrayInboundCreate)=>request<{inbound:XrayInbound}>("/api/v1/protocols/xray/inbounds",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(body)}),
   deleteXrayInbound:(id:string,csrf:string)=>request<void>("/api/v1/protocols/xray/inbounds/"+encodeURIComponent(id),{method:"DELETE",headers:{"X-CSRF-Token":csrf}}),
