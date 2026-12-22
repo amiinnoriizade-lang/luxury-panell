@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -663,6 +664,73 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	unlocked := postJSON(t, handler, "/api/v1/auth/login", map[string]any{"username": "owner", "password": "a different very long password"}, nil, "")
 	if unlocked.Code != http.StatusOK {
 		t.Fatalf("login after throttle reset status=%d body=%s", unlocked.Code, unlocked.Body.String())
+	}
+
+	// Exercise durable per-account traffic accounting against PostgreSQL. The
+	// fake Xray executable exposes counters that can be advanced or reset.
+	var ownerID string
+	if err = pool.QueryRow(ctx, "SELECT id::text FROM administrators WHERE username='owner'").Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	inboundID, err := randomUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trafficAccountID, err := randomUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO xray_inbounds(id,tag,port,transport,security) VALUES($1,'quota-test',19090,'raw','reality')", inboundID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO service_accounts(id,owner_admin_id,username,quota_bytes) VALUES($1,$2,'traffic-account',1000)", trafficAccountID, ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO xray_account_bindings(account_id,inbound_id,client_id_hash,client_email) VALUES($1,$2,$3,'quota-test-user')", trafficAccountID, inboundID, bytes.Repeat([]byte{7}, 32)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes) VALUES($1,0,0)", trafficAccountID); err != nil {
+		t.Fatal(err)
+	}
+	counterFile := filepath.Join(xrayRoot, "traffic-counters.json")
+	writeCounters := func(upload, download int64) {
+		t.Helper()
+		payload := fmt.Sprintf(`{"stat":[{"name":"user>>>quota-test-user>>>traffic>>>uplink","value":"%d"},{"name":"user>>>quota-test-user>>>traffic>>>downlink","value":"%d"}]}`, upload, download)
+		if err := os.WriteFile(counterFile, []byte(payload), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = os.WriteFile(xrayBinary, []byte("#!/bin/sh\ncat "+counterFile+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	lifecycle := &Server{logger: slog.Default(), db: pool, secrets: secretRepo, xray: xrayManager}
+	writeCounters(100, 200)
+	lifecycle.accountXrayTraffic(ctx)
+	lifecycle.accountXrayTraffic(ctx) // repeated samples must not double charge
+	var used int64
+	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 300 {
+		t.Fatalf("initial Xray usage=%d err=%v, want 300", used, err)
+	}
+	writeCounters(10, 250) // uplink reset; valid downlink delta must survive
+	lifecycle.accountXrayTraffic(ctx)
+	writeCounters(40, 300)
+	lifecycle.accountXrayTraffic(ctx)
+	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 430 {
+		t.Fatalf("Xray usage after reset=%d err=%v, want 430", used, err)
+	}
+
+	// Accounts without a protocol binding must still expire safely.
+	expiredID, err := randomUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, "INSERT INTO service_accounts(id,owner_admin_id,username,expires_at) VALUES($1,$2,'already-expired',now()-interval '1 minute')", expiredID, ownerID); err != nil {
+		t.Fatal(err)
+	}
+	lifecycle.expireDueAccounts(ctx)
+	var enabled bool
+	if err = pool.QueryRow(ctx, "SELECT enabled FROM service_accounts WHERE id=$1", expiredID).Scan(&enabled); err != nil || enabled {
+		t.Fatalf("expired account enabled=%v err=%v, want disabled", enabled, err)
 	}
 }
 
