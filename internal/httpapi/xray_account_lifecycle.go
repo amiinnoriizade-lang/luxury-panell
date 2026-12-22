@@ -100,52 +100,85 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 }
 
 func extractXrayClientRaw(config []byte, tag, clientID string) ([]byte, error) {
-	root, inbounds, err := decodeXrayInboundConfig(config)
-	if err != nil { return nil, err }
+	_, inbounds, err := decodeXrayInboundConfig(config)
+	if err != nil {
+		return nil, err
+	}
 	for _, inbound := range inbounds {
 		var inboundTag string
-		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil { return nil, err }
-		if inboundTag != tag { continue }
+		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil {
+			return nil, err
+		}
+		if inboundTag != tag {
+			continue
+		}
 		var settings map[string]json.RawMessage
-		if err := json.Unmarshal(inbound["settings"], &settings); err != nil { return nil, err }
+		if err := json.Unmarshal(inbound["settings"], &settings); err != nil {
+			return nil, err
+		}
 		var clients []json.RawMessage
 		if len(settings["clients"]) > 0 {
-			if err := json.Unmarshal(settings["clients"], &clients); err != nil { return nil, err }
+			if err := json.Unmarshal(settings["clients"], &clients); err != nil {
+				return nil, err
+			}
 		}
 		for _, raw := range clients {
-			var client struct { ID string `json:"id"` }
-			if err := json.Unmarshal(raw, &client); err != nil { return nil, err }
-			if strings.EqualFold(client.ID, clientID) { return append([]byte(nil), raw...), nil }
+			var client struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(raw, &client); err != nil {
+				return nil, err
+			}
+			if strings.EqualFold(client.ID, clientID) {
+				return append([]byte(nil), raw...), nil
+			}
 		}
 		return nil, fmt.Errorf("Xray client not found")
 	}
-	_ = root
 	return nil, fmt.Errorf("Xray inbound not found")
 }
 
 func changeXrayClientRaw(config []byte, tag string, add []byte, removeID string) ([]byte, error) {
 	root, inbounds, err := decodeXrayInboundConfig(config)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	foundInbound := false
 	for _, inbound := range inbounds {
 		var inboundTag string
-		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil { return nil, err }
-		if inboundTag != tag { continue }
+		if err := json.Unmarshal(inbound["tag"], &inboundTag); err != nil {
+			return nil, err
+		}
+		if inboundTag != tag {
+			continue
+		}
 		foundInbound = true
 		var settings map[string]json.RawMessage
-		if err := json.Unmarshal(inbound["settings"], &settings); err != nil { return nil, err }
+		if err := json.Unmarshal(inbound["settings"], &settings); err != nil {
+			return nil, err
+		}
 		clients := make([]json.RawMessage, 0)
 		if len(settings["clients"]) > 0 {
-			if err := json.Unmarshal(settings["clients"], &clients); err != nil { return nil, err }
+			if err := json.Unmarshal(settings["clients"], &clients); err != nil {
+				return nil, err
+			}
 		}
 		if len(add) > 0 {
-			var candidate struct { ID string `json:"id"`; Email string `json:"email"` }
+			var candidate struct {
+				ID    string `json:"id"`
+				Email string `json:"email"`
+			}
 			if err := json.Unmarshal(add, &candidate); err != nil || candidate.ID == "" || candidate.Email == "" {
 				return nil, fmt.Errorf("invalid saved Xray client")
 			}
 			for _, raw := range clients {
-				var current struct { ID string `json:"id"`; Email string `json:"email"` }
-				if err := json.Unmarshal(raw, &current); err != nil { return nil, err }
+				var current struct {
+					ID    string `json:"id"`
+					Email string `json:"email"`
+				}
+				if err := json.Unmarshal(raw, &current); err != nil {
+					return nil, err
+				}
 				if strings.EqualFold(current.ID, candidate.ID) || strings.EqualFold(current.Email, candidate.Email) {
 					return nil, fmt.Errorf("Xray client already exists")
 				}
@@ -155,29 +188,53 @@ func changeXrayClientRaw(config []byte, tag string, add []byte, removeID string)
 			remaining := make([]json.RawMessage, 0, len(clients))
 			removed := false
 			for _, raw := range clients {
-				var current struct { ID string `json:"id"` }
-				if err := json.Unmarshal(raw, &current); err != nil { return nil, err }
-				if strings.EqualFold(current.ID, removeID) { removed = true; continue }
+				var current struct {
+					ID string `json:"id"`
+				}
+				if err := json.Unmarshal(raw, &current); err != nil {
+					return nil, err
+				}
+				if strings.EqualFold(current.ID, removeID) {
+					removed = true
+					continue
+				}
 				remaining = append(remaining, raw)
 			}
-			if !removed { return nil, fmt.Errorf("Xray client not found") }
+			if !removed {
+				return nil, fmt.Errorf("Xray client not found")
+			}
 			clients = remaining
 		}
-		encodedClients, err := json.Marshal(clients); if err != nil { return nil, err }
+		encodedClients, err := json.Marshal(clients)
+		if err != nil {
+			return nil, err
+		}
 		settings["clients"] = encodedClients
-		encodedSettings, err := json.Marshal(settings); if err != nil { return nil, err }
+		encodedSettings, err := json.Marshal(settings)
+		if err != nil {
+			return nil, err
+		}
 		inbound["settings"] = encodedSettings
 	}
-	if !foundInbound { return nil, fmt.Errorf("Xray inbound not found") }
-	encodedInbounds, err := json.Marshal(inbounds); if err != nil { return nil, err }
+	if !foundInbound {
+		return nil, fmt.Errorf("Xray inbound not found")
+	}
+	encodedInbounds, err := json.Marshal(inbounds)
+	if err != nil {
+		return nil, err
+	}
 	root["inbounds"] = encodedInbounds
 	return json.Marshal(root)
 }
 
 func decodeXrayInboundConfig(config []byte) (map[string]json.RawMessage, []map[string]json.RawMessage, error) {
 	var root map[string]json.RawMessage
-	if err := json.Unmarshal(config, &root); err != nil { return nil, nil, err }
+	if err := json.Unmarshal(config, &root); err != nil {
+		return nil, nil, err
+	}
 	var inbounds []map[string]json.RawMessage
-	if err := json.Unmarshal(root["inbounds"], &inbounds); err != nil { return nil, nil, err }
+	if err := json.Unmarshal(root["inbounds"], &inbounds); err != nil {
+		return nil, nil, err
+	}
 	return root, inbounds, nil
 }
