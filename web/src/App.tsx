@@ -748,7 +748,13 @@ export default function App() {
             <span>—</span>
             <span>{formatBytes(account.used_bytes)}</span>
             <span>{account.online===true||account.online===false?"VLESS":"—"}</span>
-            <b title={account.username}>{account.username}</b>
+            <span className="template-user-cell">
+              <b title={account.username}>{account.username}</b>
+              <small className="template-live-speed" aria-label={"Live speed: download " + formatRate(account.download_bytes_per_second) + ", upload " + formatRate(account.upload_bytes_per_second)}>
+                <span className="live-download">↓ {formatRate(account.download_bytes_per_second)}</span>
+                <span className="live-upload">↑ {formatRate(account.upload_bytes_per_second)}</span>
+              </small>
+            </span>
           </div>)}
           {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
