@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6ff">
+  <title>Luxury Panel | مدیریت VPN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">L</div>
+        <div><strong>LUXURY</strong><span>PANEL</span></div>
+      </div>
+      <div class="side-caption">مدیریت شبکه</div>
+      <nav>
+        <a class="nav-item active" href="#"><span>▦</span> داشبورد</a>
+        <a class="nav-item" href="#"><span>♙</span> مدیریت کاربران</a>
+        <a class="nav-item" href="#"><span>▤</span> مدیریت سرورها</a>
+        <a class="nav-item" href="#"><span>◎</span> موقعیت سرورها</a>
+        <a class="nav-item" href="#"><span>⌘</span> مدیریت پروتکل‌ها</a>
+        <a class="nav-item" href="#"><span>▥</span> گزارش‌ها و آمار</a>
+        <a class="nav-item" href="#"><span>◫</span> مالی و اشتراک‌ها</a>
+        <a class="nav-item" href="#"><span>⚙</span> تنظیمات پنل</a>
+      </nav>
+      <div class="sidebar-help">
+        <div class="help-icon">?</div>
+        <strong>نیاز به راهنمایی دارید؟</strong>
+        <small>مرکز پشتیبانی پنل</small>
+        <button class="soft-button" type="button">ارتباط با پشتیبانی</button>
+      </div>
+      <div class="sidebar-foot">Luxury Panel <span>نسخه نمایشی رابط</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb"><span class="dot"></span> مرکز مدیریت <b>/</b> داشبورد</div>
+        <div class="top-actions">
+          <span class="connection"><i></i><span id="connectionText">حالت نمایشی</span></span>
+          <button class="icon-button" aria-label="اعلان‌ها">♧<em>3</em></button>
+          <div class="admin"><div class="avatar">م</div><div><b>مدیر پنل</b><small>خوش آمدید</small></div></div>
+        </div>
+      </header>
+
+      <section class="welcome">
+        <div>
+          <p class="eyebrow">PREMIUM VPN MANAGEMENT</p>
+          <h1>سلام، خوش آمدید <span>✦</span></h1>
+          <p>وضعیت سرویس‌ها و کاربران را از یک نگاه بررسی کنید.</p>
+        </div>
+        <div class="welcome-art" aria-hidden="true"><div class="orb">✦</div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div></div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card purple"><div class="stat-top"><span>کل کاربران</span><span class="stat-icon">♙</span></div><strong id="totalUsers">1,248</strong><small>مجموع حساب‌های ثبت‌شده</small></article>
+        <article class="stat-card green"><div class="stat-top"><span>کاربران آنلاین</span><span class="stat-icon">⌁</span></div><strong id="onlineUsers">326</strong><small>اتصال‌های فعال در حال حاضر</small></article>
+        <article class="stat-card orange"><div class="stat-top"><span>کاربران منقضی</span><span class="stat-icon">◷</span></div><strong id="expiredUsers">87</strong><small>نیازمند تمدید اشتراک</small></article>
+        <article class="stat-card blue"><div class="stat-top"><span>کاربران فعال</span><span class="stat-icon">✓</span></div><strong id="activeUsers">871</strong><small>اشتراک معتبر</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel traffic-panel">
+          <div class="panel-heading"><div><span class="heading-icon">▥</span><h2>تحلیل مصرف ترافیک</h2></div><div class="range-tabs"><button class="selected" data-range="7d">۷ روز</button><button data-range="30d">۳۰ روز</button></div></div>
+          <div class="chart-wrap"><canvas id="trafficChart" aria-label="نمودار مصرف ترافیک"></canvas></div>
+          <div class="chart-legend"><span><i class="legend-blue"></i> دانلود</span><span><i class="legend-purple"></i> آپلود</span></div>
+        </article>
+        <article class="panel status-panel">
+          <div class="panel-heading"><div><span class="heading-icon">◉</span><h2>وضعیت کاربران</h2></div></div>
+          <div class="status-content"><div class="donut-wrap"><canvas id="statusChart"></canvas><div class="donut-center"><strong id="statusTotal">1,248</strong><small>کل کاربران</small></div></div><div class="status-legend"><div><i class="green-dot"></i><span>فعال</span><b id="activePercent">70%</b></div><div><i class="orange-dot"></i><span>منقضی</span><b id="expiredPercent">7%</b></div><div><i class="purple-dot"></i><span>سایر</span><b id="otherPercent">23%</b></div></div></div>
+        </article>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel locations-panel">
+          <div class="panel-heading"><div><span class="heading-icon">⌖</span><h2>موقعیت جغرافیایی سرورها</h2></div><span class="muted" id="serverCount">۵ سرور</span></div>
+          <div class="location-content"><div class="map-art"><div class="map-grid"></div><span class="map-pin pin-a"></span><span class="map-pin pin-b"></span><span class="map-pin pin-c"></span><span class="map-pin pin-d"></span><span class="map-pin pin-e"></span><div class="map-label">SERVER NETWORK</div></div><div class="country-list" id="countryList">
+            <div class="country"><span>🇩🇪</span><b>آلمان</b><small>12 ms</small><i></i></div>
+            <div class="country"><span>🇫🇷</span><b>فرانسه</b><small>15 ms</small><i></i></div>
+            <div class="country"><span>🇺🇸</span><b>آمریکا</b><small>28 ms</small><i></i></div>
+            <div class="country"><span>🇨🇦</span><b>کانادا</b><small>32 ms</small><i></i></div>
+            <div class="country"><span>🇮🇷</span><b>ایران</b><small>18 ms</small><i></i></div>
+          </div></div>
+        </article>
+        <article class="panel protocols-panel">
+          <div class="panel-heading"><div><span class="heading-icon">◇</span><h2>پروتکل‌های پشتیبانی‌شده</h2></div></div>
+          <div class="protocol-list" id="protocolList">
+            <div class="protocol-card p-l2tp"><span class="protocol-symbol">⌑</span><b>L2TP</b><small>پشتیبانی‌شده</small></div>
+            <div class="protocol-card p-vless"><span class="protocol-symbol">ϟ</span><b>VLESS</b><small>پشتیبانی‌شده</small></div>
+            <div class="protocol-card p-openvpn"><span class="protocol-symbol">⬡</span><b>OpenVPN</b><small>پشتیبانی‌شده</small></div>
+          </div>
+          <p class="panel-note">وضعیت پروتکل‌ها از تنظیمات واقعی سرور قابل دریافت است.</p>
+        </article>
+      </section>
+      <footer class="footer"><span>© Luxury Panel</span><span>داشبورد مدیریتی VPN</span><span id="lastUpdated">آخرین بروزرسانی: —</span></footer>
+    </main>
+  </div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
