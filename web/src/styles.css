@@ -1077,3 +1077,44 @@ button:disabled{cursor:not-allowed}
 @media(max-width:1050px){.theme-aurora .aurora-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.theme-aurora .aurora-content-grid,.theme-aurora .aurora-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.theme-aurora .pro-topbar{padding:14px;background:#ffffffeb}.theme-aurora .aurora-welcome{padding:19px}.theme-aurora .aurora-stats{gap:9px}.theme-aurora .aurora-stat{padding:13px}.theme-aurora .aurora-stat>strong{font-size:22px}.theme-aurora .aurora-account-table{margin-inline:-6px}}
 @media(max-width:420px){.theme-aurora .aurora-welcome-orb{width:48px;height:48px;font-size:20px}.theme-aurora .aurora-welcome h2{font-size:19px}.theme-aurora .aurora-stat>div{font-size:9px}.theme-aurora .aurora-stat>strong{font-size:19px}.theme-aurora .aurora-panel{padding:13px}}
+
+
+/* Remove the obsolete fixed-coordinate artwork overlay. The dashboard now renders
+   as real responsive cards; the PNG remains a visual reference, not a live backdrop. */
+.template-dashboard{
+  position:relative!important;display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;
+  height:auto!important;aspect-ratio:auto!important;overflow:visible!important;
+  background:#070b18!important;background-image:none!important;
+}
+.template-dashboard>.template-live,.template-dashboard>.template-admin,
+.template-dashboard>.template-kpi,.template-dashboard>.template-server-values,
+.template-dashboard>.template-server-visual,.template-dashboard>.template-chart,
+.template-dashboard>.template-recent,.template-dashboard>.template-protocol-dots,
+.template-dashboard>.template-system-values,.template-dashboard>.template-error{
+  position:relative!important;inset:auto!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+  width:auto!important;height:auto!important;max-width:none!important;transform:none!important;
+}
+.template-dashboard>.template-live{grid-column:span 3!important}
+.template-dashboard>.template-admin{grid-column:span 9!important}
+.template-dashboard>.template-kpi{grid-column:span 3!important;min-height:108px!important}
+.template-dashboard>.template-server-values{grid-column:span 5!important}
+.template-dashboard>.template-server-visual{grid-column:span 3!important}
+.template-dashboard>.template-chart{grid-column:span 4!important}
+.template-dashboard>.template-recent{grid-column:span 5!important}
+.template-dashboard>.template-protocol-dots{grid-column:span 3!important}
+.template-dashboard>.template-system-values{grid-column:span 4!important}
+.template-dashboard>.template-error{grid-column:1/-1!important}
+.template-dashboard>.template-nav-hitareas,.template-dashboard>.template-refresh{display:none!important}
+@media(max-width:900px){
+ .template-dashboard>.template-live{grid-column:span 4!important}.template-dashboard>.template-admin{grid-column:span 8!important}
+ .template-dashboard>.template-kpi{grid-column:span 6!important}.template-dashboard>.template-server-values{grid-column:span 7!important}
+ .template-dashboard>.template-server-visual{grid-column:span 5!important}.template-dashboard>.template-chart,.template-dashboard>.template-recent{grid-column:span 6!important}
+ .template-dashboard>.template-protocol-dots{grid-column:span 5!important}.template-dashboard>.template-system-values{grid-column:span 7!important}
+}
+@media(max-width:600px){
+ .template-dashboard>.template-live{grid-column:span 5!important}.template-dashboard>.template-admin{grid-column:span 7!important}
+ .template-dashboard>.template-kpi{grid-column:span 6!important}.template-dashboard>.template-server-values,
+ .template-dashboard>.template-server-visual,.template-dashboard>.template-chart,.template-dashboard>.template-recent{grid-column:1/-1!important}
+ .template-dashboard>.template-protocol-dots{grid-column:span 5!important}.template-dashboard>.template-system-values{grid-column:span 7!important}
+}
