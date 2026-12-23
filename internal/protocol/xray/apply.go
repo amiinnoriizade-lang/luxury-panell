@@ -8,7 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-		"strings"
+	"strings"
 	"sync"
 	"time"
 
@@ -80,7 +80,7 @@ type cachedTrafficRates struct {
 // UserTrafficRates samples cumulative per-user counters through StatsService.
 // It never resets Xray counters, so quota accounting remains independent.
 func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRate, bool, error) {
-	conn, client, err := statsClient(ctx)
+	conn, client, err := statsClient()
 	if err != nil { return nil, false, err }
 	defer conn.Close()
 	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -162,7 +162,7 @@ type UserTrafficTotal struct {
 
 // UserTrafficTotals reads cumulative per-user counters without resetting them.
 func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficTotal, error) {
-	conn, client, err := statsClient(ctx)
+	conn, client, err := statsClient()
 	if err != nil { return nil, err }
 	defer conn.Close()
 	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
