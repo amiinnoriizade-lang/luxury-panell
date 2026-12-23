@@ -64,7 +64,9 @@ func newStatsFixture(t *testing.T) (*testStatsServer, Manager) {
 	server := grpc.NewServer()
 	service := &testStatsServer{}
 	statsService.RegisterStatsServiceServer(server, service)
-	go func() { _ = server.Serve(listener) }()
+	go func() {
+		_ = server.Serve(listener)
+	}()
 	t.Cleanup(func() {
 		server.Stop()
 		_ = listener.Close()
