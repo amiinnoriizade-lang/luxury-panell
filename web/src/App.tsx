@@ -128,7 +128,16 @@ export default function App() {
       return "en";
     }
   });
+  const [dashboardTheme, setDashboardTheme] = useState<"neon" | "aurora">(() => {
+    try { return window.localStorage.getItem("luxury-panel-theme") === "aurora" ? "aurora" : "neon"; }
+    catch { return "neon"; }
+  });
   const isFA = language === "fa";
+
+  useEffect(() => {
+    try { window.localStorage.setItem("luxury-panel-theme", dashboardTheme); }
+    catch { /* Theme remains usable when browser storage is disabled. */ }
+  }, [dashboardTheme]);
 
   useEffect(() => {
     if (view === "login") loginHeadingRef.current?.focus();
@@ -609,7 +618,7 @@ export default function App() {
     return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*22}`).join(" ");
   };
 
-  return <main className="dashboard-shell pro-dashboard" dir="ltr">
+  return <main className={"dashboard-shell pro-dashboard" + (dashboardTheme === "aurora" ? " theme-aurora" : "")} dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
@@ -647,6 +656,7 @@ export default function App() {
         </div>
         <div className="header-actions">
           <div className={apiHealthy && databaseHealthy ? "live-status live-ok" : "live-status live-warn"}><i />{stateLabel}</div>
+          <button className="theme-toggle" type="button" onClick={() => setDashboardTheme(current => current === "aurora" ? "neon" : "aurora")} aria-label={dashboardTheme === "aurora" ? (isFA ? "تغییر به تم نئونی" : "Switch to neon theme") : (isFA ? "تغییر به تم روشن" : "Switch to light theme")} title={dashboardTheme === "aurora" ? (isFA ? "تم نئونی" : "Neon theme") : (isFA ? "تم روشن" : "Light theme")}><span aria-hidden="true">{dashboardTheme === "aurora" ? "◐" : "☀"}</span><span>{dashboardTheme === "aurora" ? (isFA ? "تم نئونی" : "Neon") : (isFA ? "تم روشن" : "Light")}</span></button>
           <button className="refresh-button" type="button" onClick={() => void refreshStatus()} disabled={refreshing} aria-label={isFA ? "به‌روزرسانی وضعیت" : "Refresh system status"}>
             <span className={refreshing ? "refresh-symbol spinning" : "refresh-symbol"} aria-hidden="true">↻</span>
             <span>{refreshing ? (isFA ? "در حال بررسی" : "Refreshing") : (isFA ? "به‌روزرسانی" : "Refresh")}</span>
@@ -661,7 +671,53 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
-      {view === "dashboard" ? <div className="template-dashboard" dir="ltr">
+      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir="rtl">
+        <section className="aurora-welcome">
+          <div><small>PREMIUM VPN MANAGEMENT</small><h2>{isFA ? "سلام، خوش آمدید" : "Welcome back"} <span>✦</span></h2><p>{isFA ? "وضعیت واقعی سرویس‌ها و کاربران شما" : "Your live infrastructure and account overview"}</p></div>
+          <div className="aurora-welcome-orb" aria-hidden="true">✦</div>
+        </section>
+        <section className="aurora-stats">
+          <article className="aurora-stat aurora-purple"><div><span>{isFA ? "کل کاربران" : "TOTAL USERS"}</span><i>♙</i></div><strong>{dashboardData ? dashboardData.accounts.total.toLocaleString(isFA ? "fa-IR" : "en-US") : "—"}</strong><small>{isFA ? "حساب‌های ثبت‌شده" : "Registered accounts"}</small></article>
+          <article className="aurora-stat aurora-green"><div><span>{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</span><i>⌁</i></div><strong>{dashboardData?.accounts.online == null ? "—" : dashboardData.accounts.online.toLocaleString(isFA ? "fa-IR" : "en-US")}</strong><small>{isFA ? "اتصال‌های فعال" : "Active connections"}</small></article>
+          <article className="aurora-stat aurora-orange"><div><span>{isFA ? "کاربران منقضی" : "EXPIRED USERS"}</span><i>◷</i></div><strong>{dashboardData ? dashboardData.accounts.expired.toLocaleString(isFA ? "fa-IR" : "en-US") : "—"}</strong><small>{isFA ? "نیازمند تمدید" : "Need renewal"}</small></article>
+          <article className="aurora-stat aurora-blue"><div><span>{isFA ? "کاربران معتبر" : "ACTIVE USERS"}</span><i>✓</i></div><strong>{dashboardData ? Math.max(0,dashboardData.accounts.total-dashboardData.accounts.expired).toLocaleString(isFA ? "fa-IR" : "en-US") : "—"}</strong><small>{isFA ? "حساب‌های منقضی‌نشده" : "Non-expired accounts"}</small></article>
+        </section>
+        <section className="aurora-content-grid">
+          <article className="aurora-panel aurora-traffic">
+            <div className="aurora-panel-head"><div><span>▥</span><h3>{isFA ? "تحلیل ترافیک زنده" : "Live network traffic"}</h3></div><small>{isFA ? "نمونه‌برداری لحظه‌ای" : "LIVE SAMPLING"}</small></div>
+            <div className="aurora-traffic-values"><b>{isFA ? "دریافت" : "DOWNLOAD"} <strong>{downloadRate === null ? "—" : formatRate(downloadRate)}</strong></b><b>{isFA ? "ارسال" : "UPLOAD"} <strong>{uploadRate === null ? "—" : formatRate(uploadRate)}</strong></b></div>
+            <svg className="aurora-traffic-chart" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label={isFA ? "نمودار ترافیک زنده" : "Live traffic chart"}>
+              <path d="M0 7H100M0 15H100M0 23H100" />
+              {trafficHistory.length > 1 ? <><polyline className="aurora-rx" points={chartLine("rx")}/><polyline className="aurora-tx" points={chartLine("tx")}/></> : <text x="50" y="17" textAnchor="middle">{isFA ? "در انتظار نمونه‌های واقعی ترافیک..." : "Waiting for live traffic samples..."}</text>}
+            </svg>
+            <div className="aurora-chart-legend"><span><i className="rx-dot"/> {isFA ? "دریافت" : "RX"}</span><span><i className="tx-dot"/> {isFA ? "ارسال" : "TX"}</span><b>{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)} {isFA ? "مجموع ترافیک" : "total transferred"}</b></div>
+          </article>
+          <article className="aurora-panel aurora-user-status">
+            <div className="aurora-panel-head"><div><span>◉</span><h3>{isFA ? "وضعیت کاربران" : "Account status"}</h3></div></div>
+            <div className="aurora-donut-wrap"><div className="aurora-donut" style={{background:dashboardData ? `conic-gradient(#21b982 0 ${dashboardData.accounts.total ? Math.max(0,dashboardData.accounts.total-dashboardData.accounts.expired)/dashboardData.accounts.total*100 : 0}%,#f2a94c ${dashboardData.accounts.total ? Math.max(0,dashboardData.accounts.total-dashboardData.accounts.expired)/dashboardData.accounts.total*100 : 0}% 100%)` : "conic-gradient(#dfe4f2 0 100%)"}}/><div><strong>{dashboardData ? dashboardData.accounts.total.toLocaleString(isFA ? "fa-IR" : "en-US") : "—"}</strong><small>{isFA ? "کل حساب‌ها" : "TOTAL"}</small></div></div>
+            <div className="aurora-status-legend"><span><i className="good"/> {isFA ? "معتبر" : "Not expired"} <b>{dashboardData ? Math.max(0,dashboardData.accounts.total-dashboardData.accounts.expired) : "—"}</b></span><span><i className="expired"/> {isFA ? "منقضی" : "Expired"} <b>{dashboardData?.accounts.expired ?? "—"}</b></span><span><i className="unknown"/> {isFA ? "آنلاین" : "Online now"} <b>{dashboardData?.accounts.online ?? "—"}</b></span></div>
+          </article>
+        </section>
+        <section className="aurora-bottom-grid">
+          <article className="aurora-panel aurora-server-panel">
+            <div className="aurora-panel-head"><div><span>⌖</span><h3>{isFA ? "وضعیت سرور فعلی" : "Current server"}</h3></div><small>{apiHealthy && databaseHealthy ? (isFA ? "عملیاتی" : "OPERATIONAL") : (isFA ? "نیازمند بررسی" : "ATTENTION")}</small></div>
+            <div className="aurora-server-summary"><div className="aurora-server-flag">{countryFlag(dashboardData?.telemetry.country_code)}</div><div><strong>{dashboardData?.telemetry.city || dashboardData?.telemetry.country || (isFA ? "موقعیت نامشخص" : "Location unavailable")}</strong><small>{dashboardData?.telemetry.country ?? "—"} · {dashboardData?.telemetry.hostname ?? "—"}</small></div></div>
+            <div className="aurora-server-details"><span>{isFA ? "آدرس IP" : "PUBLIC IP"}<b>{dashboardData?.telemetry.public_ip ?? "—"}</b></span><span>{isFA ? "سیستم‌عامل" : "OPERATING SYSTEM"}<b>{dashboardData?.telemetry.os ?? "—"}</b></span><span>{isFA ? "زمان فعالیت" : "UPTIME"}<b>{dashboardData?.telemetry.uptime_seconds !== undefined ? formatUptime(dashboardData.telemetry.uptime_seconds,isFA) : "—"}</b></span><span>CPU<b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b></span><span>RAM<b>{dashboardData ? formatBytes(dashboardData.telemetry.memory_used_bytes)+" / "+formatBytes(dashboardData.telemetry.memory_total_bytes) : "—"}</b></span><span>DISK<b>{dashboardData ? formatBytes(dashboardData.telemetry.disk_used_bytes)+" / "+formatBytes(dashboardData.telemetry.disk_total_bytes) : "—"}</b></span></div>
+          </article>
+          <article className="aurora-panel aurora-protocol-panel">
+            <div className="aurora-panel-head"><div><span>◇</span><h3>{isFA ? "وضعیت پروتکل‌ها" : "Protocol capabilities"}</h3></div></div>
+            <div className="aurora-protocol-list">{(["xray","openvpn","l2tp_ipsec","ikev2","wireguard"] as const).map((key,index)=><div className="aurora-protocol" key={key}><i className={"aurora-protocol-icon p"+index}>{["ϟ","⬡","⌑","◇","◈"][index]}</i><b>{protocolLabels[key]}</b><span className={capabilities[key] ? "supported" : "unavailable"}>{capabilities[key] ? (isFA ? "فعال" : "AVAILABLE") : (isFA ? "غیرفعال" : "UNAVAILABLE")}</span></div>)}</div>
+            <p className="aurora-note">{isFA ? "وضعیت از قابلیت‌های گزارش‌شده توسط سرور خوانده می‌شود." : "Status is read from capabilities reported by this server."}</p>
+          </article>
+        </section>
+        <section className="aurora-panel aurora-recent-panel">
+          <div className="aurora-panel-head"><div><span>♙</span><h3>{isFA ? "آخرین حساب‌های ثبت‌شده" : "Recent accounts"}</h3></div><small>{accounts.length.toLocaleString(isFA ? "fa-IR" : "en-US")} {isFA ? "حساب" : "ACCOUNTS"}</small></div>
+          <div className="aurora-account-table"><div className="aurora-account-row aurora-account-header"><span>{isFA ? "وضعیت" : "STATUS"}</span><span>{isFA ? "نام کاربری" : "USERNAME"}</span><span>{isFA ? "مصرف" : "USED"}</span><span>{isFA ? "سرعت دانلود" : "DOWNLOAD"}</span><span>{isFA ? "سرعت آپلود" : "UPLOAD"}</span></div>
+            {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map(account=><div className="aurora-account-row" key={account.id}><span className={account.online===true?"is-online":account.online===false?"is-offline":"is-unknown"}>{account.online===true?(isFA?"آنلاین":"Online"):account.online===false?(isFA?"آفلاین":"Offline"):(isFA?"نامشخص":"Unknown")}</span><b title={account.username}>{account.username}</b><span>{formatBytes(account.used_bytes)}</span><span>{formatRate(account.download_bytes_per_second)}</span><span>{formatRate(account.upload_bytes_per_second)}</span></div>)}
+            {accounts.length===0 && <div className="aurora-empty">{accountError || (isFA ? "حسابی برای نمایش وجود ندارد." : "No accounts available.")}</div>}
+          </div>
+        </section>
+      </div> : <div className="template-dashboard" dir="ltr">
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
@@ -715,7 +771,7 @@ export default function App() {
         </div>
         <button className="template-refresh" onClick={()=>void refreshStatus()} aria-label={isFA?"به‌روزرسانی":"Refresh"}>↻</button>
         {dashboardError && <div className="template-error">{dashboardError}</div>}
-      </div> : <section className="xray-management-page">
+      </div>) : <section className="xray-management-page">
         <div className="xray-page-heading">
           <div><small>{isFA ? "VLESS · مدیریت ورودی" : "VLESS · INBOUND MANAGEMENT"}</small><h2>{isFA ? "ساخت ورودی جدید" : "Create an inbound"}</h2><p>{isFA ? "هر ورودی پس از اعتبارسنجی هسته، به‌صورت اتمیک اعمال می‌شود." : "Each inbound is validated by Xray and applied atomically with rollback on failure."}</p></div>
           <div className="xray-count"><strong>{xrayInbounds.length}</strong><span>{isFA ? "ورودی فعال در فهرست" : "Configured inbounds"}</span></div>
