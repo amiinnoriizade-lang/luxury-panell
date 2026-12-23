@@ -39,7 +39,7 @@ async function signedIn(page) {
   }));
   await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "LUXURY PANEL dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
 }
 
 test("signed-out login renders and language switch preserves LTR geometry", async ({ page }) => {
@@ -152,8 +152,8 @@ test("successful login opens the dashboard with honest protocol states", async (
   await page.getByLabel("USERNAME").fill("qa-owner");
   await page.locator("#password").fill("test-password");
   await page.getByRole("button", { name: /Sign in securely/ }).click();
-  await expect(page.getByRole("heading", { name: "LUXURY PANEL dashboard" })).toBeVisible();
-  await expect(page.getByText("Not implemented").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
+  await expect(page.locator(".template-dashboard")).toBeVisible();
   await expect(page.getByText("27", { exact: true })).toBeVisible();
   await expect(page.locator(".server-meta-grid")).toContainText("Germany");
   await expect(page.locator(".overview-stats .overview-card")).toHaveCount(3);
@@ -179,7 +179,7 @@ test("dashboard reports degraded control plane when database is unavailable", as
   }));
   await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "LUXURY PANEL dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.getByText("Needs attention", { exact: true })).toBeVisible();
   await expect(page.locator(".topbar-brand").getByText("LUXURY PANEL")).toBeVisible();
   await expect(page.getByText("AMIN PANEL")).toHaveCount(0);
@@ -278,7 +278,7 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   }));
   await page.route("**/api/v1/dashboard", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboard) }));
   await page.reload();
-  await expect(page.getByRole("heading", { name: "LUXURY PANEL dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("dashboard-mobile.png"), fullPage: true });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
