@@ -14,12 +14,12 @@ import (
 
 type testHandlerServer struct {
 	command.UnimplementedHandlerServiceServer
-	mu          sync.Mutex
-	addedTag    string
-	addedEmail  string
-	addedID     string
-	addedFlow   string
-	removedTag  string
+	mu           sync.Mutex
+	addedTag     string
+	addedEmail   string
+	addedID      string
+	addedFlow    string
+	removedTag   string
 	removedEmail string
 }
 
