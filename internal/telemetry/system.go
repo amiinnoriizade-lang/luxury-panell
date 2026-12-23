@@ -28,7 +28,7 @@ type Snapshot struct {
 	DiskPercent   float64   `json:"disk_percent"`
 	NetworkRx     uint64    `json:"network_rx_bytes"`
 	NetworkTx     uint64    `json:"network_tx_bytes"`
-	UptimeSeconds float64 `json:"uptime_seconds"`
+	UptimeSeconds float64   `json:"uptime_seconds"`
 	PublicIP      string    `json:"public_ip,omitempty"`
 	City          string    `json:"city,omitempty"`
 	Country       string    `json:"country,omitempty"`
