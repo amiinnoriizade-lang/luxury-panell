@@ -73,6 +73,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go app.RunAccountLifecycle(ctx)
+	go (&xray.Manager{BinaryPath: "/usr/local/lib/luxury-panel/xray", ConfigPath: "/var/lib/luxury-panel/xray/config.json"}).RunTrafficSampler(ctx, 3*time.Second, logger)
 	go func() {
 		logger.Info("LUXURY PANEL API starting", "address", cfg.ListenAddress)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
