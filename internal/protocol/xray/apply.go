@@ -270,7 +270,9 @@ type Manager struct {
 }
 
 func (m Manager) apiAddress() string {
-	if m.APIAddress != "" { return m.APIAddress }
+	if m.APIAddress != "" {
+		return m.APIAddress
+	}
 	return APIAddress
 }
 
