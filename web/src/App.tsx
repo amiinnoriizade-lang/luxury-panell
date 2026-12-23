@@ -728,6 +728,7 @@ export default function App() {
         <div className="template-server-values">
           <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
           <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
+          <span>{dashboardData?.telemetry.os ?? "—"}</span>
           <span>{dashboardData?.telemetry.public_ip ?? "—"}</span>
           <span>{dashboardData?.telemetry.uptime_seconds !== undefined ? formatUptime(dashboardData.telemetry.uptime_seconds,isFA) : "—"}</span>
           <span>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</span>
