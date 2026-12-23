@@ -1,10 +1,12 @@
 module github.com/amiinnoriizade-lang/luxury-panell
 
-go 1.24
+go 1.26.2
 
 require (
 	github.com/jackc/pgx/v5 v5.7.2
-	golang.org/x/crypto v0.36.0
+	github.com/xtls/xray-core v1.260327.0
+	golang.org/x/crypto v0.50.0
+	google.golang.org/grpc v1.80.0
 )
 
 require (
