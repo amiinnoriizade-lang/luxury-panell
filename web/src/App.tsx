@@ -609,7 +609,7 @@ export default function App() {
     return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*22}`).join(" ");
   };
 
-  return <main className={"dashboard-shell pro-dashboard " + (view === "dashboard" ? "template-mode" : "")} dir="ltr">
+  return <main className="dashboard-shell pro-dashboard" dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
@@ -662,7 +662,7 @@ export default function App() {
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
       {view === "dashboard" ? <div className="template-dashboard" dir="ltr">
-        <h1 ref={dashboardHeadingRef} className="template-sr-only">{isFA ? "داشبورد مدیریت" : "LUXURY PANEL dashboard"}</h1>
+        
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
         <div className="template-kpi template-kpi-users">{dashboardData?.accounts.total ?? "—"}</div>
