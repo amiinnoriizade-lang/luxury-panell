@@ -994,7 +994,7 @@ button:disabled{cursor:not-allowed}
 .template-chart .template-rx{stroke:#28e6df;filter:drop-shadow(0 0 2px #28e6df)}
 .template-chart .template-tx{stroke:#fa50d4;filter:drop-shadow(0 0 2px #fa50d4)}
 .template-recent{position:absolute;left:1.8%;top:78.5%;width:38.2%;height:15.2%;display:grid;grid-template-rows:repeat(5,1fr);gap:1.5%;overflow:hidden}
-.template-recent-row{display:grid;grid-template-columns:5% 19% 19% 18% 29%;align-items:center;min-width:0;border:1px solid #263341;border-radius:6px;background:#030a13e8;padding:0 2%;font-size:clamp(6px,.68vw,11px);color:#eaf4ff;gap:2%}
+.template-recent-row{display:grid;grid-template-columns:4% 14% 14% 12% 50%;align-items:center;min-width:0;border:1px solid #263341;border-radius:6px;background:#030a13e8;padding:0 2%;font-size:clamp(6px,.68vw,11px);color:#eaf4ff;gap:1.5%}
 .template-recent-row>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .template-recent-row b{font-size:1.02em}
 .template-recent-row .online{color:#00ef8c}.template-recent-row .offline{color:#ff547c}.template-recent-row .unknown{color:#ffc64c}
