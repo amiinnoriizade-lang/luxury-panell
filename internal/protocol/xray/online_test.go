@@ -39,6 +39,12 @@ func (s *testStatsServer) QueryStats(_ context.Context, req *statsService.QueryS
 	return response, nil
 }
 
+func (s *testStatsServer) setUsers(users ...string) {
+	s.mu.Lock()
+	s.users = users
+	s.mu.Unlock()
+}
+
 func (s *testStatsServer) setStats(stats ...*statsService.Stat) {
 	s.mu.Lock()
 	s.stats = stats
@@ -81,7 +87,7 @@ func setPreviousSampleTime(t *testing.T, binary string, ago time.Duration) {
 
 func TestOnlineUsersReturnsAllActiveEmails(t *testing.T) {
 	service, manager := newStatsFixture(t)
-	service.users = []string{"one@example.com", "two@example.com"}
+	service.setUsers("one@example.com", "two@example.com")
 	users, err := manager.OnlineUsers(context.Background())
 	if err != nil {
 		t.Fatal(err)
