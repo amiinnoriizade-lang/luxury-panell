@@ -24,8 +24,9 @@ const APIAddress = "127.0.0.1:10085"
 // statsUserOnline window is short (approximately 20 seconds).
 // statsClient opens the loopback-only Xray StatsService. Each call owns its
 // connection so the manager remains safe to copy in tests and dependency wiring.
-func statsClient() (*grpc.ClientConn, statsService.StatsServiceClient, error) {
-	conn, err := grpc.NewClient(APIAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+func statsClient(address string) (*grpc.ClientConn, statsService.StatsServiceClient, error) {
+	if address == "" { address = APIAddress }
+	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, nil, fmt.Errorf("create Xray StatsService connection: %w", err)
 	}
@@ -36,7 +37,7 @@ func statsClient() (*grpc.ClientConn, statsService.StatsServiceClient, error) {
 // OnlineUsers returns the users Xray currently considers active. It uses the
 // same StatsService RPC as Sanaei rather than parsing CLI output.
 func (m Manager) OnlineUsers(ctx context.Context) ([]string, error) {
-	conn, client, err := statsClient()
+	conn, client, err := statsClient(m.apiAddress())
 	if err != nil { return nil, err }
 	defer conn.Close()
 	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -222,7 +223,13 @@ func allowedXraySystemctl(args []string) bool {
 type Manager struct {
 	BinaryPath string
 	ConfigPath string
+	APIAddress string
 	Runner     CommandRunner
+}
+
+func (m Manager) apiAddress() string {
+	if m.APIAddress != "" { return m.APIAddress }
+	return APIAddress
 }
 
 func (m Manager) Apply(ctx context.Context, config []byte) error {
