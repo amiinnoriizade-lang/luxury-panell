@@ -1118,3 +1118,12 @@ button:disabled{cursor:not-allowed}
  .template-dashboard>.template-server-visual,.template-dashboard>.template-chart,.template-dashboard>.template-recent{grid-column:1/-1!important}
  .template-dashboard>.template-protocol-dots{grid-column:span 5!important}.template-dashboard>.template-system-values{grid-column:span 7!important}
 }
+
+
+/* Per-account live speed, shown directly beside each username. */
+.template-user-cell{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.template-user-cell>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.template-live-speed{display:flex;flex:0 0 auto;align-items:center;gap:7px;font-size:clamp(6px,.62vw,10px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.template-live-speed .live-download{color:#55e8d2;text-shadow:0 0 8px #55e8d255}
+.template-live-speed .live-upload{color:#ff83d2;text-shadow:0 0 8px #ff83d255}
+@media(max-width:900px){.template-user-cell{align-items:flex-start;flex-direction:column;gap:2px}.template-live-speed{font-size:9px}}
