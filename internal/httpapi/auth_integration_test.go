@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,14 +31,26 @@ func (fakeXrayCommandRunner) Run(context.Context, string, ...string) error { ret
 type fakeXrayAPI struct {
 	command.UnimplementedHandlerServiceServer
 	statsService.UnimplementedStatsServiceServer
+	stats []*statsService.Stat
+}
+
+func (f *fakeXrayAPI) setStats(stats ...*statsService.Stat) {
+	f.stats = stats
 }
 
 func (fakeXrayAPI) AlterInbound(context.Context, *command.AlterInboundRequest) (*command.AlterInboundResponse, error) {
 	return &command.AlterInboundResponse{}, nil
 }
 
-func (fakeXrayAPI) QueryStats(context.Context, *statsService.QueryStatsRequest) (*statsService.QueryStatsResponse, error) {
-	return &statsService.QueryStatsResponse{}, nil
+func (f *fakeXrayAPI) QueryStats(_ context.Context, req *statsService.QueryStatsRequest) (*statsService.QueryStatsResponse, error) {
+	response := &statsService.QueryStatsResponse{}
+	for _, stat := range f.stats {
+		if req.GetPattern() == "" || strings.Contains(stat.GetName(), req.GetPattern()) {
+			copy := *stat
+			response.Stat = append(response.Stat, &copy)
+		}
+	}
+	return response, nil
 }
 
 func (fakeXrayAPI) GetAllOnlineUsers(context.Context, *statsService.GetAllOnlineUsersRequest) (*statsService.GetAllOnlineUsersResponse, error) {
@@ -727,28 +740,24 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if _, err = pool.Exec(ctx, "INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes) VALUES($1,0,0)", trafficAccountID); err != nil {
 		t.Fatal(err)
 	}
-	counterFile := filepath.Join(xrayRoot, "traffic-counters.json")
-	writeCounters := func(upload, download int64) {
+	setTrafficCounters := func(upload, download int64) {
 		t.Helper()
-		payload := fmt.Sprintf(`{"stat":[{"name":"user>>>quota-test-user>>>traffic>>>uplink","value":"%d"},{"name":"user>>>quota-test-user>>>traffic>>>downlink","value":"%d"}]}`, upload, download)
-		if err := os.WriteFile(counterFile, []byte(payload), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err = os.WriteFile(xrayBinary, []byte("#!/bin/sh\ncat "+counterFile+"\n"), 0700); err != nil {
-		t.Fatal(err)
+		fakeAPI.setStats(
+			&statsService.Stat{Name: "user>>>quota-test-user>>>traffic>>>uplink", Value: upload},
+			&statsService.Stat{Name: "user>>>quota-test-user>>>traffic>>>downlink", Value: download},
+		)
 	}
 	lifecycle := &Server{logger: slog.Default(), db: pool, secrets: secretRepo, xray: xrayManager}
-	writeCounters(100, 200)
+	setTrafficCounters(100, 200)
 	lifecycle.accountXrayTraffic(ctx)
 	lifecycle.accountXrayTraffic(ctx) // repeated samples must not double charge
 	var used int64
 	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 300 {
 		t.Fatalf("initial Xray usage=%d err=%v, want 300", used, err)
 	}
-	writeCounters(10, 250) // uplink reset; valid downlink delta must survive
+	setTrafficCounters(10, 250) // uplink reset; valid downlink delta must survive
 	lifecycle.accountXrayTraffic(ctx)
-	writeCounters(40, 300)
+	setTrafficCounters(40, 300)
 	lifecycle.accountXrayTraffic(ctx)
 	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 430 {
 		t.Fatalf("Xray usage after reset=%d err=%v, want 430", used, err)
