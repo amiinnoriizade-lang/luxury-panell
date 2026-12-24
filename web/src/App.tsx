@@ -147,7 +147,7 @@ export default function App() {
   useEffect(() => {
     // Language selection controls page direction; credential inputs stay explicitly LTR.
     document.documentElement.lang = language;
-    document.documentElement.dir = isFA ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
     try {
       window.localStorage.setItem("luxury-panel-language", language);
@@ -528,7 +528,7 @@ export default function App() {
   }
 
   if (view === "login") {
-    return <main className="login-shell" dir={isFA ? "rtl" : "ltr"}>
+    return <main className="login-shell" dir="ltr">
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <header className="login-topbar">
@@ -567,7 +567,7 @@ export default function App() {
           <div className="art-caption"><i />{isFA ? "مرکز کنترل هوشمند" : "INTELLIGENT CONTROL CENTER"}</div>
         </div>
 
-        <div className="login-card" dir={isFA ? "rtl" : "ltr"}>
+        <div className="login-card" dir="ltr">
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
@@ -618,7 +618,7 @@ export default function App() {
     return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*22}`).join(" ");
   };
 
-  return <main className={"dashboard-shell pro-dashboard" + (dashboardTheme === "aurora" ? " theme-aurora" : "")} dir={isFA ? "rtl" : "ltr"}>
+  return <main className={"dashboard-shell pro-dashboard" + (dashboardTheme === "aurora" ? " theme-aurora" : "")} dir="ltr">
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
@@ -671,7 +671,7 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
-      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir={isFA ? "rtl" : "ltr"}>
+      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir="ltr">
         <section className="aurora-welcome">
           <div><small>PREMIUM VPN MANAGEMENT</small><h2>{isFA ? "سلام، خوش آمدید" : "Welcome back"} <span>✦</span></h2><p>{isFA ? "وضعیت واقعی سرویس‌ها و کاربران شما" : "Your live infrastructure and account overview"}</p></div>
           <div className="aurora-welcome-orb" aria-hidden="true">✦</div>
@@ -717,7 +717,7 @@ export default function App() {
             {accounts.length===0 && <div className="aurora-empty">{accountError || (isFA ? "حسابی برای نمایش وجود ندارد." : "No accounts available.")}</div>}
           </div>
         </section>
-      </div> : <div className="template-dashboard" dir={isFA ? "rtl" : "ltr"}>
+      </div> : <div className="template-dashboard" dir="ltr">
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
