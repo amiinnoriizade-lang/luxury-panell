@@ -1127,3 +1127,6 @@ button:disabled{cursor:not-allowed}
 .template-live-speed .live-download{color:#55e8d2;text-shadow:0 0 8px #55e8d255}
 .template-live-speed .live-upload{color:#ff83d2;text-shadow:0 0 8px #ff83d255}
 @media(max-width:900px){.template-user-cell{align-items:flex-start;flex-direction:column;gap:2px}.template-live-speed{font-size:9px}}
+
+/* Keep the dashboard language control geometrically stable across translations. */
+.pro-dashboard .dashboard-header .language-toggle{width:44px;min-width:44px;flex:0 0 44px;text-align:center;white-space:nowrap}
