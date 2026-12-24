@@ -155,9 +155,9 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
 		return
 	}
-	if err = s.applyStoredXrayConfig(r); err != nil {
+	if err = s.xray.AddVLESSClient(r.Context(), tag, email, clientID, req.Flow); err != nil {
 		rollbackBinding()
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		writeError(w, http.StatusBadGateway, "xray_client_apply_failed")
 		return
 	}
 	s.audit(r, actor.Principal.ID, "xray.account.bound", "service_account", accountID, "success")
@@ -249,14 +249,18 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_binding_delete_failed")
 		return
 	}
-	if err = s.applyStoredXrayConfig(r); err != nil {
+	if err = s.xray.RemoveClient(r.Context(), tag, email); err != nil {
 		_, restoreErr := s.db.Exec(r.Context(), `INSERT INTO xray_account_bindings(account_id,inbound_id,client_id_hash,client_email)
 			VALUES($1,$2,$3,$4)`, accountID, inboundID, xrayClientHash(string(clientID)), email)
 		configErr := s.secrets.Put(r.Context(), &actor.Principal.ID, "xray_inbound", inboundID, "config", oldConfig)
 		if restoreErr != nil || configErr != nil {
-			s.logger.Error("restore Xray binding after apply failure", "database_error", restoreErr, "config_error", configErr, "account_id", accountID)
+			s.logger.Error("restore Xray binding after HandlerService failure", "database_error", restoreErr, "config_error", configErr, "account_id", accountID)
 		}
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		// If Xray applied the removal but the RPC response was lost, restore it.
+		if reconcileErr := s.xray.AddVLESSClient(r.Context(), tag, email, string(clientID), ""); reconcileErr != nil {
+			s.logger.Error("reconcile Xray client after unbind failure", "error", reconcileErr, "account_id", accountID)
+		}
+		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
 		return
 	}
 	for _, field := range []string{"client_id", "client_config"} {
