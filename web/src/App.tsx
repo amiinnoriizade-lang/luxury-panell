@@ -538,7 +538,7 @@ export default function App() {
       </header>
 
       <a className="skip-link" href="#login-form">{isFA ? "رفتن به فرم ورود" : "Skip to sign in"}</a>
-      <section className="login-content">
+      <section className="login-content" dir="ltr">
         <div className="login-art" aria-hidden="true">
           <div className="art-ring ring-a" />
           <div className="art-ring ring-b" />
@@ -567,7 +567,7 @@ export default function App() {
           <div className="art-caption"><i />{isFA ? "مرکز کنترل هوشمند" : "INTELLIGENT CONTROL CENTER"}</div>
         </div>
 
-        <div className="login-card">
+        <div className="login-card" dir={isFA ? "rtl" : "ltr"}>
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
