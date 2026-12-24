@@ -67,6 +67,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Resolve and verify Go module checksums
+        run: go mod download all
       - name: Validate installer syntax and firewall safety
         run: |
           bash -n install.sh
