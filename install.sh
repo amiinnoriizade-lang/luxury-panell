@@ -252,6 +252,9 @@ fi
 if ss -H -ltn "sport = :$BACKEND_PORT" | grep -q .; then
   die "Internal API port $BACKEND_PORT is already in use"
 fi
+if ss -H -ltn 'sport = :10085' | grep -q .; then
+  die "Xray management API port 10085 is already in use"
+fi
 
 log "Installing operating-system dependencies"
 export DEBIAN_FRONTEND=noninteractive
