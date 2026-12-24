@@ -132,6 +132,8 @@ func TestRejectInvalidInbound(t *testing.T) {
 	}{
 		{"bad uuid", func(i *Inbound) { i.Clients[0].ID = "not-a-uuid" }},
 		{"bad port", func(i *Inbound) { i.Port = 70000 }},
+		{"management API port is reserved", func(i *Inbound) { i.Port = ManagementAPIPort }},
+		{"management API tag is reserved", func(i *Inbound) { i.Tag = ManagementAPITag }},
 		{"missing cert", func(i *Inbound) { i.Certificate = "" }},
 		{"duplicate clients", func(i *Inbound) { i.Clients = append(i.Clients, i.Clients[0]) }},
 	}
