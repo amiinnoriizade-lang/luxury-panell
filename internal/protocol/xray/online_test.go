@@ -11,6 +11,7 @@ import (
 
 	statsService "github.com/xtls/xray-core/app/stats/command"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 )
 
 type testStatsServer struct {
@@ -32,8 +33,7 @@ func (s *testStatsServer) QueryStats(_ context.Context, req *statsService.QueryS
 	response := &statsService.QueryStatsResponse{}
 	for _, stat := range s.stats {
 		if req.GetPattern() == "" || strings.Contains(stat.GetName(), req.GetPattern()) {
-			copy := *stat
-			response.Stat = append(response.Stat, &copy)
+			response.Stat = append(response.Stat, proto.Clone(stat).(*statsService.Stat))
 		}
 	}
 	return response, nil
