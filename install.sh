@@ -346,10 +346,17 @@ XRAY_STATE_DIR_CREATED=1
 cat > "$XRAY_CONFIG_PATH" <<'XRAYCFG'
 {
   "log": {"loglevel": "warning"},
-  "inbounds": [],
+  "api": {"tag": "luxury-api-in", "services": ["HandlerService", "StatsService"]},
+  "stats": {},
+  "policy": {"levels": {"0": {"statsUserOnline": true, "statsUserUplink": true, "statsUserDownlink": true}}},
+  "routing": {"rules": [{"type": "field", "inboundTag": ["luxury-api-in"], "outboundTag": "luxury-api-in"}]},
+  "inbounds": [
+    {"tag": "luxury-api-in", "listen": "127.0.0.1", "port": 10085, "protocol": "dokodemo-door", "settings": {"address": "127.0.0.1", "port": 10085, "network": "tcp"}}
+  ],
   "outbounds": [
     {"tag": "direct", "protocol": "freedom", "settings": {}},
-    {"tag": "blocked", "protocol": "blackhole", "settings": {}}
+    {"tag": "blocked", "protocol": "blackhole", "settings": {}},
+    {"tag": "luxury-api-in", "protocol": "freedom", "settings": {}}
   ]
 }
 XRAYCFG
