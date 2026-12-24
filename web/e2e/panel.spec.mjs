@@ -366,3 +366,34 @@ test("dashboard language switch preserves layout at tablet and mobile widths", a
   }
 });
 
+
+test("login language switch preserves card, artwork and toggle geometry on tablet and mobile", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("luxury-panel-language"));
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  for (const viewport of [{ width: 768, height: 900 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
+    const selectors = [".login-card", ".login-art", ".language-toggle"];
+    const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+      const box = await page.locator(selector).boundingBox();
+      return [selector, box];
+    })));
+    const before = await measure();
+    await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+    await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
+    const after = await measure();
+    for (const selector of selectors) {
+      expect(after[selector], selector + " disappeared at " + viewport.width).not.toBeNull();
+      for (const dimension of ["x", "y", "width", "height"]) {
+        expect(
+          after[selector][dimension],
+          selector + " " + dimension + " changed at " + viewport.width,
+        ).toBeCloseTo(before[selector][dimension], 1);
+      }
+    }
+  }
+});
