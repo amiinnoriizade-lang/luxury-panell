@@ -59,7 +59,7 @@ func (m Manager) RemoveClient(ctx context.Context, tag, email string) error {
 	defer cancel()
 	client := command.NewHandlerServiceClient(conn)
 	request := &command.AlterInboundRequest{
-		Tag: tag,
+		Tag:       tag,
 		Operation: serial.ToTypedMessage(&command.RemoveUserOperation{Email: email}),
 	}
 	if _, err := client.AlterInbound(callCtx, request); err != nil {
