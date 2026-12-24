@@ -89,6 +89,27 @@ jobs:
             echo 'Installer must not flush or reset existing firewall policy' >&2
             exit 1
           fi
+      - name: Validate initial config with the pinned Xray binary
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip" -o /tmp/xray-release.zip
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  /tmp/xray-release.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import json, pathlib, re, zipfile
+          source = pathlib.Path("install.sh").read_text()
+          match = re.search(r"""cat > "\$XRAY_CONFIG_PATH" <<'XRAYCFG'\n(.*?)\nXRAYCFG""", source, re.S)
+          if not match:
+              raise SystemExit("Initial Xray config heredoc was not found")
+          config = json.loads(match.group(1))
+          with zipfile.ZipFile("/tmp/xray-release.zip") as archive:
+              info = archive.getinfo("xray")
+              if info.file_size <= 0 or info.file_size > 64 * 1024 * 1024:
+                  raise SystemExit("Unexpected Xray executable size")
+              pathlib.Path("/tmp/luxury-xray").write_bytes(archive.read(info))
+          pathlib.Path("/tmp/luxury-xray").chmod(0o755)
+          pathlib.Path("/tmp/luxury-xray-config.json").write_text(json.dumps(config))
+          PY
+          /tmp/luxury-xray run -test -config /tmp/luxury-xray-config.json
       - name: Format check
         run: |
           files="$(gofmt -l .)"
