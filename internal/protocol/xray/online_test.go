@@ -129,13 +129,12 @@ func TestUserTrafficRatesCalculatesPerUserByteRates(t *testing.T) {
 
 func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
 	service, manager := newStatsFixture(t)
-	service.setStats(stat("user>>>bob>>>traffic>>>uplink", 1000))
+	service.setStats()
 	if _, ready, err := manager.UserTrafficRates(context.Background()); err != nil || ready {
 		t.Fatalf("partial first sample ready=%v err=%v", ready, err)
 	}
 	service.setStats(
 		stat("user>>>bob>>>traffic>>>uplink", 2000),
-		stat("user>>>bob>>>traffic>>>downlink", 3000),
 	)
 	if _, ready, err := manager.UserTrafficRates(context.Background()); err != nil || !ready {
 		t.Fatalf("second sample ready=%v err=%v", ready, err)
@@ -154,7 +153,26 @@ func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
 	}
 }
 
-func TestUserTrafficTotalsReturnsOnlyCompleteNonNegativeCounters(t *testing.T) {
+
+func TestUserTrafficRatesSupportsSingleDirectionUsers(t *testing.T) {
+	service, manager := newStatsFixture(t)
+	service.setStats(stat("user>>>download-only>>>traffic>>>downlink", 1000))
+	if _, ready, err := manager.UserTrafficRates(context.Background()); err != nil || ready {
+		t.Fatalf("first sample ready=%v err=%v", ready, err)
+	}
+	service.setStats(stat("user>>>download-only>>>traffic>>>downlink", 3000))
+	setPreviousSampleTime(t, manager.BinaryPath, 2*time.Second)
+	rates, ready, err := manager.UserTrafficRates(context.Background())
+	if err != nil || !ready {
+		t.Fatalf("second sample ready=%v err=%v", ready, err)
+	}
+	got, ok := rates["download-only"]
+	if !ok || got.UploadBytesPerSecond != 0 || got.DownloadBytesPerSecond < 900 {
+		t.Fatalf("unexpected one-direction rate: %+v (present=%v)", got, ok)
+	}
+}
+
+func TestUserTrafficTotalsDefaultsMissingDirectionToZero(t *testing.T) {
 	service, manager := newStatsFixture(t)
 	service.setStats(
 		stat("user>>>alice>>>traffic>>>uplink", 1234),
@@ -162,15 +180,26 @@ func TestUserTrafficTotalsReturnsOnlyCompleteNonNegativeCounters(t *testing.T) {
 		stat("user>>>partial>>>traffic>>>uplink", 9),
 		stat("user>>>negative>>>traffic>>>uplink", -1),
 		stat("user>>>negative>>>traffic>>>downlink", 2),
+		stat("user>>>invalid>>>traffic>>>uplink", -1),
+		stat("user>>>invalid>>>traffic>>>downlink", -2),
 	)
 	totals, err := manager.UserTrafficTotals(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(totals) != 1 {
-		t.Fatalf("got totals %#v, want only complete Alice counters", totals)
+	if len(totals) != 3 {
+		t.Fatalf("got totals %#v, want Alice, partial and negative-direction counters", totals)
 	}
 	if got := totals["alice"]; got.UploadBytes != 1234 || got.DownloadBytes != 5678 {
 		t.Fatalf("unexpected Alice totals: %+v", got)
+	}
+	if got := totals["partial"]; got.UploadBytes != 9 || got.DownloadBytes != 0 {
+		t.Fatalf("missing download counter was not treated as zero: %+v", got)
+	}
+	if got := totals["negative"]; got.UploadBytes != 0 || got.DownloadBytes != 2 {
+		t.Fatalf("negative upload counter was not ignored: %+v", got)
+	}
+	if _, ok := totals["invalid"]; ok {
+		t.Fatal("user with no valid traffic counters should be omitted")
 	}
 }
