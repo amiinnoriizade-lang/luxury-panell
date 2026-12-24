@@ -72,6 +72,29 @@ test("signed-out login language switch preserves exact layout positions", async 
 });
 
 
+test("dashboard language switch preserves exact layout positions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signedIn(page);
+  await expect(page.locator(".template-dashboard")).toBeVisible();
+  const selectors = [".pro-dashboard > .sidebar", ".pro-dashboard > .dashboard-main", ".pro-topbar", ".template-dashboard", ".language-toggle"];
+  const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+    const box = await page.locator(selector).boundingBox();
+    return [selector, box];
+  })));
+  const before = await measure();
+  await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+  await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
+  await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "ltr");
+  const after = await measure();
+  for (const selector of selectors) {
+    expect(after[selector]).not.toBeNull();
+    for (const dimension of ["x", "y", "width", "height"]) {
+      expect(after[selector][dimension]).toBeCloseTo(before[selector][dimension], 1);
+    }
+  }
+});
+
+
 test("login uses the exact supplied artwork without stretching it", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 401, contentType: "application/json",
