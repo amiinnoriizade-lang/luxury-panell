@@ -112,6 +112,17 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 		}
 		current[parts[1]] = counters
 	}
+	// Xray creates user counters lazily per direction. Once either direction
+	// exists, the absent direction is a real zero counter, not a missing user.
+	for email, counters := range current {
+		if !counters.hasUpload && !counters.hasDownload {
+			delete(current, email)
+			continue
+		}
+		counters.hasUpload = true
+		counters.hasDownload = true
+		current[email] = counters
+	}
 
 	now := time.Now()
 	trafficSnapshots.Lock()
@@ -222,7 +233,7 @@ func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficT
 	}
 	result := make(map[string]UserTrafficTotal, len(current))
 	for email, entry := range current {
-		if entry.up && entry.down {
+		if entry.up || entry.down {
 			result[email] = entry.total
 		}
 	}
