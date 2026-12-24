@@ -355,9 +355,10 @@ test("dashboard language switch preserves layout at tablet and mobile widths", a
     const after = await measure();
     for (const selector of selectors) {
       expect(after[selector], selector + " disappeared at " + viewport.width).not.toBeNull();
-      // Sidebar height follows the tallest dashboard content; translated text may
-      // change that scrollable extent without moving the sidebar itself.
-      const dimensions = selector === ".pro-dashboard > .sidebar"
+      // These two columns grow with translated content. Their height is the
+      // scrollable document extent, not a layout position; keep their anchors
+      // fixed and verify full geometry on the actual dashboard and top bar.
+      const dimensions = [".pro-dashboard > .sidebar", ".pro-dashboard > .dashboard-main"].includes(selector)
         ? ["x", "y", "width"]
         : ["x", "y", "width", "height"];
       for (const dimension of dimensions) {
