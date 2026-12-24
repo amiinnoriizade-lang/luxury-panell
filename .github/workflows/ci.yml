@@ -75,7 +75,7 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re
           source = pathlib.Path("install.sh").read_text()
-          match = re.search(r"""cat > "\$XRAY_CONFIG_PATH" <<'XRAYCFG'\\n(.*?)\\nXRAYCFG""", source, re.S)
+          match = re.search(r"""cat > "\$XRAY_CONFIG_PATH" <<'XRAYCFG'\n(.*?)\nXRAYCFG""", source, re.S)
           if not match:
               raise SystemExit("Initial Xray config heredoc was not found")
           config = json.loads(match.group(1))
