@@ -72,8 +72,10 @@ func main() {
 	server := &http.Server{Addr: cfg.ListenAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go app.RunAccountLifecycle(ctx)
-	go (&xray.Manager{BinaryPath: "/usr/local/lib/luxury-panel/xray", ConfigPath: "/var/lib/luxury-panel/xray/config.json"}).RunTrafficSampler(ctx, 3*time.Second, logger)
+	if pool != nil {
+		go app.RunAccountLifecycle(ctx)
+		go (&xray.Manager{BinaryPath: "/usr/local/lib/luxury-panel/xray", ConfigPath: "/var/lib/luxury-panel/xray/config.json"}).RunTrafficSampler(ctx, 3*time.Second, logger)
+	}
 	go func() {
 		logger.Info("LUXURY PANEL API starting", "address", cfg.ListenAddress)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
