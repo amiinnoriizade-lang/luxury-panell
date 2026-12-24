@@ -358,7 +358,7 @@ cat > "$XRAY_CONFIG_PATH" <<'XRAYCFG'
   ],
   "outbounds": [
     {"tag": "direct", "protocol": "freedom", "settings": {}},
-    {"tag": "blocked", "protocol": "blackhole", "settings": {}},
+    {"tag": "blocked", "protocol": "blackhole", "settings": {}}
   ]
 }
 XRAYCFG
