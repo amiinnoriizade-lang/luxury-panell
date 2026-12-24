@@ -86,7 +86,16 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 		_ = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", oldConfig)
 		return fmt.Errorf("update Xray binding state: %w", err)
 	}
-	if err = s.applyStoredXrayConfig(r); err != nil {
+	var client xrayClientDTO
+	if err := json.Unmarshal(savedClient, &client); err != nil {
+		return fmt.Errorf("decode saved Xray client configuration: %w", err)
+	}
+	if enabled {
+		err = s.xray.AddVLESSClient(r.Context(), tag, client.Email, client.ID, client.Flow)
+	} else {
+		err = s.xray.RemoveClient(r.Context(), tag, client.Email)
+	}
+	if err != nil {
 		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
 		if restoreErr := s.secrets.Put(rollbackCtx, secretOwner, "xray_inbound", inboundID, "config", oldConfig); restoreErr != nil {
@@ -95,10 +104,16 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 		if _, restoreErr := s.db.Exec(rollbackCtx, "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", wasEnabled, accountID); restoreErr != nil {
 			s.logger.Error("restore Xray binding state after account state failure", "error", restoreErr, "account_id", accountID)
 		}
-		if restoreErr := s.applyStoredXrayConfig(r.WithContext(rollbackCtx)); restoreErr != nil {
-			s.logger.Error("reapply restored Xray config", "error", restoreErr, "account_id", accountID)
+		// Best-effort reconciliation handles an RPC whose response was lost after
+		// Xray may already have applied the operation.
+		if wasEnabled {
+			if reconcileErr := s.xray.AddVLESSClient(rollbackCtx, tag, client.Email, client.ID, client.Flow); reconcileErr != nil {
+				s.logger.Error("reconcile Xray client after state rollback", "error", reconcileErr, "account_id", accountID)
+			}
+		} else if reconcileErr := s.xray.RemoveClient(rollbackCtx, tag, client.Email); reconcileErr != nil {
+			s.logger.Error("reconcile Xray client removal after state rollback", "error", reconcileErr, "account_id", accountID)
 		}
-		return fmt.Errorf("apply Xray account state: %w", err)
+		return fmt.Errorf("apply Xray account state through HandlerService: %w", err)
 	}
 	return nil
 }
