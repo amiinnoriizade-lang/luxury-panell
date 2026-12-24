@@ -1128,5 +1128,6 @@ button:disabled{cursor:not-allowed}
 .template-live-speed .live-upload{color:#ff83d2;text-shadow:0 0 8px #ff83d255}
 @media(max-width:900px){.template-user-cell{align-items:flex-start;flex-direction:column;gap:2px}.template-live-speed{font-size:9px}}
 
-/* Keep the dashboard language control geometrically stable across translations. */
-.pro-dashboard .dashboard-header .language-toggle{width:44px;min-width:44px;flex:0 0 44px;text-align:center;white-space:nowrap}
+/* Anchor the dashboard language control independently of translated sibling widths. */
+.pro-dashboard .pro-topbar .header-actions{position:relative;padding-inline-end:52px}
+.pro-dashboard .pro-topbar .header-actions>.language-toggle{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);width:44px;min-width:44px;height:36px;padding:8px 0;margin:0;flex:none;text-align:center;white-space:nowrap}
