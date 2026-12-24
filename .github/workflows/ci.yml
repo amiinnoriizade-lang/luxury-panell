@@ -82,6 +82,13 @@ jobs:
           services = set(config.get("api", {}).get("services", []))
           if not {"HandlerService", "StatsService"} <= services:
               raise SystemExit("Xray HandlerService and StatsService must both be enabled")
+          api_tag = config.get("api", {}).get("tag")
+          outbounds = config.get("outbounds", [])
+          if not api_tag or not any(item.get("tag") == api_tag and item.get("protocol") == "freedom" for item in outbounds):
+              raise SystemExit("Xray management API must have a matching freedom outbound")
+          for rule in config.get("routing", {}).get("rules", []):
+              if api_tag in rule.get("inboundTag", []) and rule.get("outboundTag") != api_tag:
+                  raise SystemExit("Xray management API inbound must route to its matching outbound")
           if not isinstance(config.get("stats"), dict) or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserUplink") or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserDownlink"):
               raise SystemExit("Xray per-user traffic counters are not enabled")
           PY
