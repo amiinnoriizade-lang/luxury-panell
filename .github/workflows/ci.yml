@@ -86,9 +86,10 @@ jobs:
           outbounds = config.get("outbounds", [])
           if not api_tag or not any(item.get("tag") == api_tag and item.get("protocol") == "freedom" for item in outbounds):
               raise SystemExit("Xray management API must have a matching freedom outbound")
-          for rule in config.get("routing", {}).get("rules", []):
-              if api_tag in rule.get("inboundTag", []) and rule.get("outboundTag") != api_tag:
-                  raise SystemExit("Xray management API inbound must route to its matching outbound")
+          if not any(item.get("tag") == api_tag and item.get("protocol") == "dokodemo-door" for item in config.get("inbounds", [])):
+              raise SystemExit("Xray management API inbound is missing")
+          if not any(api_tag in rule.get("inboundTag", []) and rule.get("outboundTag") == api_tag for rule in config.get("routing", {}).get("rules", [])):
+              raise SystemExit("Xray management API inbound must route to its matching outbound")
           if not isinstance(config.get("stats"), dict) or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserUplink") or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserDownlink"):
               raise SystemExit("Xray per-user traffic counters are not enabled")
           PY
