@@ -248,6 +248,10 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func xrayManagementAPIOutbound() json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{"tag":%q,"protocol":"freedom","settings":{}}`, xray.ManagementAPITag))
+}
+
 func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	rows, err := s.db.Query(r.Context(), "SELECT id::text FROM xray_inbounds WHERE enabled=TRUE ORDER BY created_at,id")
 	if err != nil {
@@ -255,7 +259,11 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	}
 	defer rows.Close()
 	inbounds := make([]json.RawMessage, 0)
-	outbounds := []json.RawMessage{json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`), json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`)}
+	outbounds := []json.RawMessage{
+		xrayManagementAPIOutbound(),
+		json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`),
+		json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`),
+	}
 	logConfig := json.RawMessage(`{"loglevel":"warning"}`)
 	for rows.Next() {
 		var id string
