@@ -89,7 +89,7 @@ test("dashboard language switch preserves exact layout positions", async ({ page
   for (const selector of selectors) {
     expect(after[selector]).not.toBeNull();
     for (const dimension of ["x", "y", "width", "height"]) {
-      expect(after[selector][dimension]).toBeCloseTo(before[selector][dimension], 1);
+      expect(after[selector][dimension], selector + " " + dimension + " changed").toBeCloseTo(before[selector][dimension], 1);
     }
   }
 });
