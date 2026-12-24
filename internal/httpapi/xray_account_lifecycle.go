@@ -79,16 +79,16 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 	if err != nil {
 		return fmt.Errorf("prepare Xray client state: %w", err)
 	}
+	var client xrayClientDTO
+	if err := json.Unmarshal(savedClient, &client); err != nil || client.ID == "" || client.Email == "" {
+		return fmt.Errorf("decode saved Xray client configuration")
+	}
 	if err = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", updated); err != nil {
 		return fmt.Errorf("save Xray inbound config: %w", err)
 	}
 	if _, err = s.db.Exec(r.Context(), "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", enabled, accountID); err != nil {
 		_ = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", oldConfig)
 		return fmt.Errorf("update Xray binding state: %w", err)
-	}
-	var client xrayClientDTO
-	if err := json.Unmarshal(savedClient, &client); err != nil {
-		return fmt.Errorf("decode saved Xray client configuration: %w", err)
 	}
 	if enabled {
 		err = s.xray.AddVLESSClient(r.Context(), tag, client.Email, client.ID, client.Flow)
