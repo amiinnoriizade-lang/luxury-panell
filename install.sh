@@ -357,6 +357,7 @@ cat > "$XRAY_CONFIG_PATH" <<'XRAYCFG'
     {"tag": "luxury-api-in", "listen": "127.0.0.1", "port": 10085, "protocol": "dokodemo-door", "settings": {"address": "127.0.0.1", "port": 10085, "network": "tcp"}}
   ],
   "outbounds": [
+    {"tag": "luxury-api-in", "protocol": "freedom", "settings": {}},
     {"tag": "direct", "protocol": "freedom", "settings": {}},
     {"tag": "blocked", "protocol": "blackhole", "settings": {}}
   ]
