@@ -82,7 +82,7 @@ jobs:
           services = set(config.get("api", {}).get("services", []))
           if not {"HandlerService", "StatsService"} <= services:
               raise SystemExit("Xray HandlerService and StatsService must both be enabled")
-          if not config.get("stats") or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserUplink"):
+          if not isinstance(config.get("stats"), dict) or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserUplink") or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserDownlink"):
               raise SystemExit("Xray per-user traffic counters are not enabled")
           PY
           if grep -Eiq 'nft[[:space:]]+flush|iptables[[:space:]]+-F|ufw[[:space:]]+reset' install.sh; then
