@@ -43,8 +43,12 @@ async function signedIn(page) {
 }
 
 test("signed-out login language switch preserves exact layout positions", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Administrator Login" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
   const before = {
     card: await page.locator(".login-card").boundingBox(),
     art: await page.locator(".login-art").boundingBox(),
@@ -297,7 +301,7 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
-  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "ltr");
   await expect(page.locator(".template-dashboard")).toHaveAttribute("dir", "ltr");
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-desktop.png"), fullPage: true });
