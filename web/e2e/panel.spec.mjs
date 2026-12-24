@@ -332,3 +332,36 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-mobile.png"), fullPage: true });
 });
 
+test("dashboard language switch preserves layout at tablet and mobile widths", async ({ page }) => {
+  for (const viewport of [{ width: 768, height: 900 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize(viewport);
+    await signedIn(page);
+    const selectors = [
+      ".pro-dashboard > .sidebar",
+      ".pro-dashboard > .dashboard-main",
+      ".pro-topbar",
+      ".template-dashboard",
+      ".language-toggle",
+    ];
+    const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+      const element = page.locator(selector).first();
+      const box = await element.boundingBox();
+      return [selector, box];
+    })));
+    const before = await measure();
+    await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+    await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
+    const after = await measure();
+    for (const selector of selectors) {
+      expect(after[selector], selector + " disappeared at " + viewport.width).not.toBeNull();
+      for (const dimension of ["x", "y", "width", "height"]) {
+        expect(
+          after[selector][dimension],
+          selector + " " + dimension + " changed at " + viewport.width,
+        ).toBeCloseTo(before[selector][dimension], 1);
+      }
+    }
+    await page.reload();
+  }
+});
+
