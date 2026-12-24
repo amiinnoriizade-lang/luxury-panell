@@ -145,9 +145,9 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    // Language changes translate copy only; the control-plane layout remains LTR.
+    // Language selection controls page direction; credential inputs stay explicitly LTR.
     document.documentElement.lang = language;
-    document.documentElement.dir = "ltr";
+    document.documentElement.dir = isFA ? "rtl" : "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
     try {
       window.localStorage.setItem("luxury-panel-language", language);
@@ -528,7 +528,7 @@ export default function App() {
   }
 
   if (view === "login") {
-    return <main className="login-shell" dir="ltr">
+    return <main className="login-shell" dir={isFA ? "rtl" : "ltr"}>
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
       <header className="login-topbar">
@@ -618,7 +618,7 @@ export default function App() {
     return values.map((value,index)=>`${(index/(values.length-1))*100},${34-((value-low)/span)*22}`).join(" ");
   };
 
-  return <main className={"dashboard-shell pro-dashboard" + (dashboardTheme === "aurora" ? " theme-aurora" : "")} dir="ltr">
+  return <main className={"dashboard-shell pro-dashboard" + (dashboardTheme === "aurora" ? " theme-aurora" : "")} dir={isFA ? "rtl" : "ltr"}>
     {mobileNavOpen && <button className="mobile-nav-backdrop" type="button" aria-label={isFA ? "بستن منو" : "Close navigation"} onClick={closeMobileNavigation} />}
     <aside ref={sidebarRef} className={mobileNavOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand">
@@ -671,7 +671,7 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
-      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir="rtl">
+      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir={isFA ? "rtl" : "ltr"}>
         <section className="aurora-welcome">
           <div><small>PREMIUM VPN MANAGEMENT</small><h2>{isFA ? "سلام، خوش آمدید" : "Welcome back"} <span>✦</span></h2><p>{isFA ? "وضعیت واقعی سرویس‌ها و کاربران شما" : "Your live infrastructure and account overview"}</p></div>
           <div className="aurora-welcome-orb" aria-hidden="true">✦</div>
@@ -717,7 +717,7 @@ export default function App() {
             {accounts.length===0 && <div className="aurora-empty">{accountError || (isFA ? "حسابی برای نمایش وجود ندارد." : "No accounts available.")}</div>}
           </div>
         </section>
-      </div> : <div className="template-dashboard" dir="ltr">
+      </div> : <div className="template-dashboard" dir={isFA ? "rtl" : "ltr"}>
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
