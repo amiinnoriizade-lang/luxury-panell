@@ -255,7 +255,7 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	}
 	defer rows.Close()
 	inbounds := make([]json.RawMessage, 0)
-	outbounds := []json.RawMessage{json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`), json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`), json.RawMessage(`{"tag":"luxury-api-in","protocol":"freedom","settings":{}}`)}
+	outbounds := []json.RawMessage{json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`), json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`)}
 	logConfig := json.RawMessage(`{"loglevel":"warning"}`)
 	for rows.Next() {
 		var id string
