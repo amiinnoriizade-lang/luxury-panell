@@ -156,7 +156,7 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	xrayGRPC := grpc.NewServer()
-	fakeAPI := fakeXrayAPI{}
+	fakeAPI := &fakeXrayAPI{}
 	command.RegisterHandlerServiceServer(xrayGRPC, fakeAPI)
 	statsService.RegisterStatsServiceServer(xrayGRPC, fakeAPI)
 	go func() { _ = xrayGRPC.Serve(xrayListener) }()
