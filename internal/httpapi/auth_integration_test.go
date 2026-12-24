@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,11 +18,31 @@ import (
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xtls/xray-core/app/proxyman/command"
+	statsService "github.com/xtls/xray-core/app/stats/command"
+	"google.golang.org/grpc"
 )
 
 type fakeXrayCommandRunner struct{}
 
 func (fakeXrayCommandRunner) Run(context.Context, string, ...string) error { return nil }
+
+type fakeXrayAPI struct {
+	command.UnimplementedHandlerServiceServer
+	statsService.UnimplementedStatsServiceServer
+}
+
+func (fakeXrayAPI) AlterInbound(context.Context, *command.AlterInboundRequest) (*command.AlterInboundResponse, error) {
+	return &command.AlterInboundResponse{}, nil
+}
+
+func (fakeXrayAPI) QueryStats(context.Context, *statsService.QueryStatsRequest) (*statsService.QueryStatsResponse, error) {
+	return &statsService.QueryStatsResponse{}, nil
+}
+
+func (fakeXrayAPI) GetAllOnlineUsers(context.Context, *statsService.GetAllOnlineUsersRequest) (*statsService.GetAllOnlineUsersResponse, error) {
+	return &statsService.GetAllOnlineUsersResponse{}, nil
+}
 
 func TestAuthLifecyclePostgres(t *testing.T) {
 	dsn := os.Getenv("LUXURY_TEST_DATABASE_URL")
@@ -117,9 +138,23 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = os.Mkdir(xrayConfigDir, 0700); err != nil {
 		t.Fatal(err)
 	}
+	xrayListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xrayGRPC := grpc.NewServer()
+	fakeAPI := fakeXrayAPI{}
+	command.RegisterHandlerServiceServer(xrayGRPC, fakeAPI)
+	statsService.RegisterStatsServiceServer(xrayGRPC, fakeAPI)
+	go func() { _ = xrayGRPC.Serve(xrayListener) }()
+	t.Cleanup(func() {
+		xrayGRPC.Stop()
+		_ = xrayListener.Close()
+	})
 	xrayManager := &xray.Manager{
 		BinaryPath: xrayBinary,
 		ConfigPath: filepath.Join(xrayConfigDir, "config.json"),
+		APIAddress: xrayListener.Addr().String(),
 		Runner:     fakeXrayCommandRunner{},
 	}
 	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true, Secrets: secretRepo, Xray: xrayManager})
