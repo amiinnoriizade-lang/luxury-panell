@@ -285,11 +285,17 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	// API listener and a dedicated dokodemo-door inbound routed to the API
 	// outbound; configuring the API service alone does not make it reachable.
 	// The stats policy enables online-session signals and per-user counters.
-	apiConfig := json.RawMessage(`{"tag":"luxury-api-in","services":["HandlerService","StatsService"]}`)
+	apiConfig := json.RawMessage(fmt.Sprintf(`{"tag":%q,"services":["HandlerService","StatsService"]}`, xray.ManagementAPITag))
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
-	apiInbound := json.RawMessage(`{"tag":"luxury-api-in","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":10085,"network":"tcp"}}`)
-	routingConfig := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api-in"],"outboundTag":"luxury-api-in"}]}`)
+	apiInbound := json.RawMessage(fmt.Sprintf(
+		`{"tag":%q,"listen":"127.0.0.1","port":%d,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":%d,"network":"tcp"}}`,
+		xray.ManagementAPITag, xray.ManagementAPIPort, xray.ManagementAPIPort,
+	))
+	routingConfig := json.RawMessage(fmt.Sprintf(
+		`{"rules":[{"type":"field","inboundTag":[%q],"outboundTag":%q}]}`,
+		xray.ManagementAPITag, xray.ManagementAPITag,
+	))
 	allInbounds := append([]json.RawMessage{apiInbound}, inbounds...)
 	allOutbounds := outbounds
 	combined, err := json.Marshal(struct {
