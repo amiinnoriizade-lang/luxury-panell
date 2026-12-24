@@ -19,6 +19,11 @@ const (
 	TransportRaw  Transport = "raw"
 	TransportWS   Transport = "ws"
 	TransportGRPC Transport = "grpc"
+
+	// ManagementAPITag and ManagementAPIPort are reserved for the loopback-only
+	// Xray HandlerService/StatsService endpoint managed by LUXURY PANEL.
+	ManagementAPITag  = "luxury-api-in"
+	ManagementAPIPort = 10085
 )
 
 type Client struct {
@@ -116,6 +121,12 @@ func Validate(in Inbound) error {
 	}
 	if in.Port < 1 || in.Port > 65535 {
 		return fmt.Errorf("inbound port must be between 1 and 65535")
+	}
+	if in.Port == ManagementAPIPort {
+		return fmt.Errorf("inbound port is reserved for the Xray management API")
+	}
+	if in.Tag == ManagementAPITag {
+		return fmt.Errorf("inbound tag is reserved for the Xray management API")
 	}
 	if in.Listen != "" && net.ParseIP(strings.TrimSpace(in.Listen)) == nil {
 		return fmt.Errorf("listen must be an IP address")
