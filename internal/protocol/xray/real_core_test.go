@@ -59,8 +59,12 @@ func TestRealCoreHandlerAndStatsServices(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start real Xray core: %v", err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	done := make(chan struct{})
+	var processErr error
+	go func() {
+		processErr = cmd.Wait()
+		close(done)
+	}()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -78,8 +82,8 @@ func TestRealCoreHandlerAndStatsServices(t *testing.T) {
 			break
 		}
 		select {
-		case err := <-done:
-			t.Fatalf("Xray core exited before API became ready: %v", err)
+		case <-done:
+			t.Fatalf("Xray core exited before API became ready: %v", processErr)
 		default:
 		}
 		if time.Now().After(deadline) {
