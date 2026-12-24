@@ -22,6 +22,7 @@ import (
 	"github.com/xtls/xray-core/app/proxyman/command"
 	statsService "github.com/xtls/xray-core/app/stats/command"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 )
 
 type fakeXrayCommandRunner struct{}
@@ -46,8 +47,7 @@ func (f *fakeXrayAPI) QueryStats(_ context.Context, req *statsService.QueryStats
 	response := &statsService.QueryStatsResponse{}
 	for _, stat := range f.stats {
 		if req.GetPattern() == "" || strings.Contains(stat.GetName(), req.GetPattern()) {
-			copy := *stat
-			response.Stat = append(response.Stat, &copy)
+			response.Stat = append(response.Stat, proto.Clone(stat).(*statsService.Stat))
 		}
 	}
 	return response, nil
