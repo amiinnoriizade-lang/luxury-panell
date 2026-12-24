@@ -42,20 +42,19 @@ async function signedIn(page) {
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
 }
 
-test("signed-out login renders and language switch preserves LTR geometry", async ({ page }) => {
+test("signed-out login switches to RTL Persian while keeping credentials LTR", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
     status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
   }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
-  const before = await page.locator(".login-card").boundingBox();
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  const after = await page.locator(".login-card").boundingBox();
-  expect(after.x).toBeCloseTo(before.x, 0);
-  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("main.login-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("#username")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("#password")).toHaveAttribute("dir", "ltr");
 });
 
 
@@ -258,7 +257,8 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
-  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("main.login-shell")).toHaveAttribute("dir", "rtl");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: testInfo.outputPath("login-fa-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
@@ -287,7 +287,9 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
-  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".template-dashboard")).toHaveAttribute("dir", "rtl");
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-mobile.png"), fullPage: true });
