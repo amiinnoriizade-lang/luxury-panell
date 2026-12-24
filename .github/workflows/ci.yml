@@ -69,9 +69,22 @@ jobs:
           cache: true
       - name: Resolve and verify Go module checksums
         run: go mod download all
-      - name: Validate installer syntax and firewall safety
+      - name: Validate installer syntax, Xray JSON, and firewall safety
         run: |
           bash -n install.sh
+          python3 - <<'PY'
+          import json, pathlib, re
+          source = pathlib.Path("install.sh").read_text()
+          match = re.search(r"""cat > "\$XRAY_CONFIG_PATH" <<'XRAYCFG'\\n(.*?)\\nXRAYCFG""", source, re.S)
+          if not match:
+              raise SystemExit("Initial Xray config heredoc was not found")
+          config = json.loads(match.group(1))
+          services = set(config.get("api", {}).get("services", []))
+          if not {"HandlerService", "StatsService"} <= services:
+              raise SystemExit("Xray HandlerService and StatsService must both be enabled")
+          if not config.get("stats") or not config.get("policy", {}).get("levels", {}).get("0", {}).get("statsUserUplink"):
+              raise SystemExit("Xray per-user traffic counters are not enabled")
+          PY
           if grep -Eiq 'nft[[:space:]]+flush|iptables[[:space:]]+-F|ufw[[:space:]]+reset' install.sh; then
             echo 'Installer must not flush or reset existing firewall policy' >&2
             exit 1
