@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
 
 func TestChangeXrayClientsPreservesUnknownClientFields(t *testing.T) {
