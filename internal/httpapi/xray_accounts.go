@@ -157,6 +157,9 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.xray.AddVLESSClient(r.Context(), tag, email, clientID, req.Flow); err != nil {
 		rollbackBinding()
+		if reconcileErr := s.xray.RemoveClient(r.Context(), tag, email); reconcileErr != nil {
+			s.logger.Error("reconcile Xray client after bind failure", "error", reconcileErr, "account_id", accountID)
+		}
 		writeError(w, http.StatusBadGateway, "xray_client_apply_failed")
 		return
 	}
@@ -235,6 +238,16 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_credential_unavailable")
 		return
 	}
+	savedClient, err := extractXrayClientRaw(oldConfig, tag, string(clientID))
+	if err != nil {
+		writeError(w, http.StatusConflict, "xray_client_missing")
+		return
+	}
+	var client xrayClientDTO
+	if err := json.Unmarshal(savedClient, &client); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_config_invalid")
+		return
+	}
 	updatedConfig, _, err := changeXrayClients(oldConfig, tag, nil, string(clientID))
 	if err != nil {
 		writeError(w, http.StatusConflict, "xray_client_missing")
@@ -257,7 +270,7 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 			s.logger.Error("restore Xray binding after HandlerService failure", "database_error", restoreErr, "config_error", configErr, "account_id", accountID)
 		}
 		// If Xray applied the removal but the RPC response was lost, restore it.
-		if reconcileErr := s.xray.AddVLESSClient(r.Context(), tag, email, string(clientID), ""); reconcileErr != nil {
+		if reconcileErr := s.xray.AddVLESSClient(r.Context(), tag, email, string(clientID), client.Flow); reconcileErr != nil {
 			s.logger.Error("reconcile Xray client after unbind failure", "error", reconcileErr, "account_id", accountID)
 		}
 		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
