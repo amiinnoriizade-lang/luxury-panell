@@ -153,7 +153,6 @@ func TestUserTrafficRatesIgnoresIncompleteSamples(t *testing.T) {
 	}
 }
 
-
 func TestUserTrafficRatesSupportsSingleDirectionUsers(t *testing.T) {
 	service, manager := newStatsFixture(t)
 	service.setStats(stat("user>>>download-only>>>traffic>>>downlink", 1000))
