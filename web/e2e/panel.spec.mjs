@@ -53,6 +53,8 @@ test("signed-out login switches to RTL Persian while keeping credentials LTR", a
   await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("main.login-shell")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".login-content")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".login-card")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("#username")).toHaveAttribute("dir", "ltr");
   await expect(page.locator("#password")).toHaveAttribute("dir", "ltr");
 });
