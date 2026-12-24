@@ -333,6 +333,7 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
 });
 
 test("dashboard language switch preserves layout at tablet and mobile widths", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("luxury-panel-language"));
   for (const viewport of [{ width: 768, height: 900 }, { width: 393, height: 852 }]) {
     await page.setViewportSize(viewport);
     await signedIn(page);
