@@ -117,10 +117,17 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "xray_binding_conflict")
 		return
 	}
-	// Start the durable baseline at zero before the client is applied, so
-	// traffic in the first accounting interval is not silently discarded.
+	// Seed accounting from the current Xray counters. This prevents a rebind
+	// from charging traffic accumulated before the new binding was created.
+	totals, err := s.xray.UserTrafficTotals(r.Context())
+	if err != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		writeError(w, http.StatusBadGateway, "xray_traffic_baseline_unavailable")
+		return
+	}
+	baseline := totals[email]
 	if _, err = s.db.Exec(r.Context(), `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
-		VALUES($1,0,0)`, accountID); err != nil {
+		VALUES($1,$2,$3)`, accountID, baseline.UploadBytes, baseline.DownloadBytes); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
 		writeError(w, http.StatusInternalServerError, "xray_traffic_baseline_failed")
 		return
@@ -280,6 +287,9 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
 		return
+	}
+	if _, err = s.db.Exec(r.Context(), "DELETE FROM xray_traffic_counters WHERE account_id=$1", accountID); err != nil {
+		s.logger.Error("delete detached Xray traffic baseline", "error", err, "account_id", accountID)
 	}
 	for _, field := range []string{"client_id", "client_config"} {
 		if _, err = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, field); err != nil {
