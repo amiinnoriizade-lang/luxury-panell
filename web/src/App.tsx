@@ -758,8 +758,8 @@ export default function App() {
           </div>)}
           {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
-        <div className="template-protocol-dots">
-          {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map(key=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
+        <div className="template-protocol-dots" aria-label={isFA ? "وضعیت پروتکل‌ها" : "Protocol status"}>
+          {(["xray","openvpn","l2tp_ipsec","ikev2","wireguard"] as const).map((key,index)=><span key={key} className={"template-protocol-item "+(capabilities[key]===true?"ready":"not-ready")} title={protocolLabels[key]}><i aria-hidden="true"/><b>{["XR","OV","L2","IK","WG"][index]}</b></span>)}
         </div>
         <div className="template-system-values">
           <div><b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "پردازنده" : "CPU"}</small></div>
