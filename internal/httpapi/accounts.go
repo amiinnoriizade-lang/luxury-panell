@@ -141,10 +141,7 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 			}
 			rows.Close()
 			statuses, known := s.xrayOnlineStatuses(r.Context(), bindings)
-			rates, ratesReady, ratesErr := s.xray.UserTrafficRates(r.Context())
-			if ratesErr != nil {
-				s.logger.Warn("read Xray live traffic rates", "error", ratesErr)
-			}
+			rates, ratesReady := s.xray.CachedUserTrafficRates()
 			for i := range items {
 				for _, binding := range bindings {
 					if binding.id != items[i].ID {
@@ -154,7 +151,7 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 						value := statuses[binding.email]
 						items[i].Online = &value
 					}
-					if ratesReady && ratesErr == nil {
+					if ratesReady {
 						if rate, exists := rates[binding.email]; exists {
 							upload, download := rate.UploadBytesPerSecond, rate.DownloadBytesPerSecond
 							items[i].UploadBytesPerSecond = &upload

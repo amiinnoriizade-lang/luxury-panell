@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
 
 func TestChangeXrayClientsPreservesUnknownClientFields(t *testing.T) {
@@ -80,4 +82,21 @@ func assertXrayClientMetadata(t *testing.T, config []byte, clientID string) {
 		return
 	}
 	t.Fatalf("client %s not found in updated config", clientID)
+}
+
+func TestXrayManagementAPIOutboundUsesReservedTagAndFreedomProtocol(t *testing.T) {
+	var outbound struct {
+		Tag      string         `json:"tag"`
+		Protocol string         `json:"protocol"`
+		Settings map[string]any `json:"settings"`
+	}
+	if err := json.Unmarshal(xrayManagementAPIOutbound(), &outbound); err != nil {
+		t.Fatalf("decode management API outbound: %v", err)
+	}
+	if outbound.Tag != xray.ManagementAPITag || outbound.Protocol != "freedom" {
+		t.Fatalf("unexpected management API outbound: %+v", outbound)
+	}
+	if outbound.Settings == nil {
+		t.Fatal("management API outbound settings must be an object")
+	}
 }

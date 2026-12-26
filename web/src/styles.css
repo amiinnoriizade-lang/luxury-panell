@@ -1015,13 +1015,13 @@ button:disabled{cursor:not-allowed}
 .template-live,.template-admin,.template-kpi,.template-server-values,.template-server-visual,.template-chart,.template-recent,.template-protocol-dots,.template-system-values{min-width:0;border:1px solid #ffffff17;border-radius:16px;background:linear-gradient(145deg,#ffffff0d,#ffffff05);box-shadow:0 12px 32px #0002}
 .template-live{grid-column:span 3;display:flex;align-items:center;gap:10px;padding:17px;color:#b9b2c7;font-size:12px}.template-live i{width:9px;height:9px;border-radius:50%;background:#20d8c5;box-shadow:0 0 14px #20d8c5}.template-live i.is-offline{background:#e8b65b;box-shadow:0 0 14px #e8b65b}.template-live b{font-size:13px;color:#fff}
 .template-admin{grid-column:span 9;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 18px;font-size:13px}.template-admin small{color:#a49bb4;font-size:10px}
-.template-kpi{grid-column:span 3;padding:18px 20px;min-height:105px;display:flex;flex-direction:column;justify-content:center;font-size:clamp(20px,2.4vw,30px);font-weight:800;font-variant-numeric:tabular-nums}.template-kpi:before{font-size:9px;letter-spacing:1.5px;color:#9991a9;font-weight:600;margin-bottom:9px}.template-kpi-users:before{content:"TOTAL ACCOUNTS"}.template-kpi-online:before{content:"ONLINE USERS"}.template-kpi-gateways:before{content:"ACTIVE GATEWAYS"}.template-kpi-traffic:before{content:"NETWORK TRAFFIC"}.template-kpi-users{color:#f27bb8}.template-kpi-online{color:#35dfc9}.template-kpi-gateways{color:#b89aff}.template-kpi-traffic{color:#edc76e}
+.template-kpi{grid-column:span 3;padding:18px 20px;min-height:105px;display:flex;flex-direction:column;justify-content:center;font-size:clamp(20px,2.4vw,30px);font-weight:800;font-variant-numeric:tabular-nums}.template-kpi:before{display:none}.template-kpi-label{display:block;font-size:9px;letter-spacing:1.5px;color:#9991a9;font-weight:600;margin-bottom:9px;line-height:1.4}.template-kpi-users{color:#f27bb8}.template-kpi-online{color:#35dfc9}.template-kpi-gateways{color:#b89aff}.template-kpi-traffic{color:#edc76e}
 .template-server-values{grid-column:span 5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 18px}.template-server-values span{padding:11px 8px;border-bottom:1px solid #ffffff0d;color:#d4cede;font-size:11px;overflow-wrap:anywhere}.template-server-values span:nth-last-child(-n+2){border-bottom:0}
 .template-server-visual{grid-column:span 3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;text-align:center}.template-server-visual strong{font-size:42px}.template-server-visual span{font-size:15px}.template-server-visual b{font-size:10px;color:#8f879f;font-weight:500;overflow-wrap:anywhere}
 .template-chart{grid-column:span 4;padding:16px;min-height:180px}.template-chart-head{display:flex;justify-content:space-between;gap:10px;color:#42dfc5;font-size:10px;flex-wrap:wrap}.template-chart svg{width:100%;height:115px;margin-top:10px;overflow:visible}.template-chart svg text{fill:#938ba1;font-size:3px}.template-chart polyline{fill:none;stroke-width:1.2;vector-effect:non-scaling-stroke}.template-chart .template-rx{stroke:#36ddc8}.template-chart .template-tx{stroke:#ee69ad}
-.template-recent{grid-column:span 5;padding:16px;display:flex;flex-direction:column}.template-recent:before{content:"RECENT CONNECTIONS";font-size:9px;letter-spacing:1.5px;color:#a49bb4;margin-bottom:12px}.template-recent-row{display:grid;grid-template-columns:14px 20px minmax(50px,1fr) 65px minmax(70px,1.2fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid #ffffff0d;font-size:10px;color:#bfb7cb}.template-recent-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4effa}.template-recent-row .online{color:#35dfc4}.template-recent-row .offline{color:#7e8797}.template-recent-row .unknown{color:#edbd62}.template-empty{font-size:11px;color:#a49bb4;padding:12px 0}
+.template-recent{grid-column:span 5;padding:16px;display:flex;flex-direction:column}.template-recent:before{display:none}.template-section-label{font-size:9px;letter-spacing:1.5px;color:#a49bb4;margin-bottom:12px;line-height:1.4}.template-recent-row{display:grid;grid-template-columns:14px 20px minmax(50px,1fr) 65px minmax(70px,1.2fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid #ffffff0d;font-size:10px;color:#bfb7cb}.template-recent-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4effa}.template-recent-row .online{color:#35dfc4}.template-recent-row .offline{color:#7e8797}.template-recent-row .unknown{color:#edbd62}.template-empty{font-size:11px;color:#a49bb4;padding:12px 0}
 .template-protocol-dots{grid-column:span 3;display:flex;align-items:center;justify-content:space-evenly;padding:16px}.template-protocol-dots i{width:13px;height:13px;border-radius:50%;background:#4b4656}.template-protocol-dots i.ready{background:#35dfc4;box-shadow:0 0 12px #35dfc477}
-.template-system-values{grid-column:span 4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center;padding:18px 10px}.template-system-values b{font-size:18px;color:#d9c4ef;font-variant-numeric:tabular-nums}.template-system-values b:after{display:block;font-size:8px;letter-spacing:1px;color:#8f879f;margin-top:7px;font-weight:500}.template-system-values b:nth-child(1):after{content:"CPU"}.template-system-values b:nth-child(2):after{content:"MEMORY"}.template-system-values b:nth-child(3):after{content:"DISK"}
+.template-system-values{grid-column:span 4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;text-align:center;padding:18px 10px}.template-system-values>div{display:grid;justify-items:center;gap:7px;min-width:0}.template-system-values b{font-size:18px;color:#d9c4ef;font-variant-numeric:tabular-nums}.template-system-values small{font-size:8px;letter-spacing:1px;color:#8f879f;font-weight:500;text-align:center}
 .template-nav-hitareas,.template-refresh{display:none}.template-error{grid-column:1/-1;color:#f0ca7e;font-size:11px}
 @media(max-width:900px){.template-dashboard{gap:12px}.template-live{grid-column:span 4}.template-admin{grid-column:span 8}.template-kpi{grid-column:span 6}.template-server-values{grid-column:span 7}.template-server-visual{grid-column:span 5}.template-chart,.template-recent{grid-column:span 6}.template-protocol-dots{grid-column:span 5}.template-system-values{grid-column:span 7}}
 @media(max-width:600px){.template-dashboard{gap:10px;margin-top:4px}.template-live{grid-column:span 5;padding:13px;font-size:10px}.template-admin{grid-column:span 7;padding:12px;font-size:11px}.template-kpi{grid-column:span 6;min-height:92px;padding:14px;font-size:22px}.template-server-values,.template-server-visual,.template-chart,.template-recent{grid-column:1/-1}.template-server-visual{min-height:120px}.template-protocol-dots{grid-column:span 5}.template-system-values{grid-column:span 7}.template-recent-row{grid-template-columns:12px 12px minmax(48px,1fr) 55px minmax(65px,1fr);gap:5px;font-size:9px}.template-system-values b{font-size:15px}}
@@ -1127,3 +1127,47 @@ button:disabled{cursor:not-allowed}
 .template-live-speed .live-download{color:#55e8d2;text-shadow:0 0 8px #55e8d255}
 .template-live-speed .live-upload{color:#ff83d2;text-shadow:0 0 8px #ff83d255}
 @media(max-width:900px){.template-user-cell{align-items:flex-start;flex-direction:column;gap:2px}.template-live-speed{font-size:9px}}
+
+/* Anchor the dashboard language control independently of translated sibling widths. */
+.pro-dashboard .pro-topbar .header-actions{position:relative;padding-inline-end:52px}
+.pro-dashboard .pro-topbar .header-actions>.language-toggle{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);width:44px;min-width:44px;height:36px;padding:8px 0;margin:0;flex:none;text-align:center;white-space:nowrap}
+
+
+/* Keep the tablet dashboard header geometry stable across language changes.
+   A fixed two-row action grid prevents translated labels from adding/removing
+   a flex row; the description reserves the same two-line space in both locales. */
+@media (min-width:761px) and (max-width:1100px){
+  .pro-dashboard .pro-topbar .topbar-title{width:100%;min-width:0}
+  .pro-dashboard .pro-topbar .topbar-title h1{line-height:1.3;min-height:1.3em}
+  .pro-dashboard .pro-topbar .topbar-title p{
+    height:2.8em;min-height:2.8em;max-height:2.8em;
+    line-height:1.4;overflow:hidden;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  }
+  .pro-dashboard .pro-topbar .header-actions{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:40px 40px;align-items:stretch;gap:8px;
+    width:100%;padding-inline-end:52px;
+  }
+  .pro-dashboard .pro-topbar .header-actions>.live-status,
+  .pro-dashboard .pro-topbar .header-actions>.theme-toggle,
+  .pro-dashboard .pro-topbar .header-actions>.refresh-button,
+  .pro-dashboard .pro-topbar .header-actions>.admin-chip,
+  .pro-dashboard .pro-topbar .header-actions>.logout-button{
+    width:100%;min-width:0;min-height:40px;max-width:100%;
+    justify-content:center;overflow:hidden;
+  }
+  .pro-dashboard .pro-topbar .header-actions>.admin-chip>div:last-child{min-width:0}
+  .pro-dashboard .pro-topbar .header-actions>.admin-chip strong,
+  .pro-dashboard .pro-topbar .header-actions>.admin-chip small{
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+}
+
+
+/* Keep protocol capability indicators understandable without changing card geometry. */
+.template-dashboard .template-protocol-dots{display:flex;align-items:center;justify-content:space-evenly;gap:6px;flex-wrap:wrap}
+.template-dashboard .template-protocol-item{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;color:#a9a1b7;font-size:9px;font-weight:700;letter-spacing:.3px}
+.template-dashboard .template-protocol-item i{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:#ff526b;box-shadow:0 0 7px #ff526b}
+.template-dashboard .template-protocol-item.ready i{background:#35dfc4;box-shadow:0 0 8px #35dfc477}
+.template-dashboard .template-protocol-item b{font-size:9px;line-height:1;color:inherit}

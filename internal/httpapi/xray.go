@@ -216,6 +216,15 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
 		return
 	}
+	var hasBoundAccounts bool
+	if err = s.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM xray_account_bindings WHERE inbound_id=$1)", id).Scan(&hasBoundAccounts); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_binding_check_failed")
+		return
+	}
+	if hasBoundAccounts {
+		writeError(w, http.StatusConflict, "xray_inbound_has_bound_accounts")
+		return
+	}
 	secret, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
@@ -248,6 +257,10 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func xrayManagementAPIOutbound() json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{"tag":%q,"protocol":"freedom","settings":{}}`, xray.ManagementAPITag))
+}
+
 func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	rows, err := s.db.Query(r.Context(), "SELECT id::text FROM xray_inbounds WHERE enabled=TRUE ORDER BY created_at,id")
 	if err != nil {
@@ -255,7 +268,11 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	}
 	defer rows.Close()
 	inbounds := make([]json.RawMessage, 0)
-	outbounds := []json.RawMessage{json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`), json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`)}
+	outbounds := []json.RawMessage{
+		xrayManagementAPIOutbound(),
+		json.RawMessage(`{"tag":"direct","protocol":"freedom","settings":{}}`),
+		json.RawMessage(`{"tag":"blocked","protocol":"blackhole","settings":{}}`),
+	}
 	logConfig := json.RawMessage(`{"loglevel":"warning"}`)
 	for rows.Next() {
 		var id string
@@ -285,11 +302,17 @@ func (s *Server) applyStoredXrayConfig(r *http.Request) error {
 	// API listener and a dedicated dokodemo-door inbound routed to the API
 	// outbound; configuring the API service alone does not make it reachable.
 	// The stats policy enables online-session signals and per-user counters.
-	apiConfig := json.RawMessage(`{"tag":"luxury-api-in","services":["StatsService"]}`)
+	apiConfig := json.RawMessage(fmt.Sprintf(`{"tag":%q,"services":["HandlerService","StatsService"]}`, xray.ManagementAPITag))
 	statsConfig := json.RawMessage(`{}`)
 	policyConfig := json.RawMessage(`{"levels":{"0":{"statsUserOnline":true,"statsUserUplink":true,"statsUserDownlink":true}}}`)
-	apiInbound := json.RawMessage(`{"tag":"luxury-api-in","listen":"127.0.0.1","port":10085,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":10085,"network":"tcp"}}`)
-	routingConfig := json.RawMessage(`{"rules":[{"type":"field","inboundTag":["luxury-api-in"],"outboundTag":"luxury-api-in"}]}`)
+	apiInbound := json.RawMessage(fmt.Sprintf(
+		`{"tag":%q,"listen":"127.0.0.1","port":%d,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":%d,"network":"tcp"}}`,
+		xray.ManagementAPITag, xray.ManagementAPIPort, xray.ManagementAPIPort,
+	))
+	routingConfig := json.RawMessage(fmt.Sprintf(
+		`{"rules":[{"type":"field","inboundTag":[%q],"outboundTag":%q}]}`,
+		xray.ManagementAPITag, xray.ManagementAPITag,
+	))
 	allInbounds := append([]json.RawMessage{apiInbound}, inbounds...)
 	allOutbounds := outbounds
 	combined, err := json.Marshal(struct {
@@ -522,9 +545,9 @@ func (s *Server) addXrayClient(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
-			s.logger.Error("restore Xray client config after apply failure", "error", restoreErr, "inbound_id", id)
+			s.logger.Error("restore Xray client config after failed apply", "error", restoreErr, "inbound_id", id)
 		}
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		writeError(w, http.StatusBadGateway, "xray_client_apply_failed")
 		return
 	}
 	s.audit(r, actor.ID, "xray.client.created", "xray_inbound", id, "success")
@@ -557,6 +580,31 @@ func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
 		return
 	}
+	originalClients, err := extractXrayClients(oldConfig, tag)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_inbound_config_invalid")
+		return
+	}
+	var removed xrayClientDTO
+	for _, client := range originalClients {
+		if strings.EqualFold(client.ID, clientID) {
+			removed = client
+			break
+		}
+	}
+	if removed.ID == "" {
+		writeError(w, http.StatusNotFound, "xray_client_not_found")
+		return
+	}
+	var managed bool
+	if err = s.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM xray_account_bindings WHERE inbound_id=$1 AND client_email=$2)", id, removed.Email).Scan(&managed); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_binding_check_failed")
+		return
+	}
+	if managed {
+		writeError(w, http.StatusConflict, "xray_client_managed_by_account")
+		return
+	}
 	updated, _, err := changeXrayClients(oldConfig, tag, nil, clientID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "xray_client_not_found")
@@ -568,9 +616,9 @@ func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
-			s.logger.Error("restore Xray client config after apply failure", "error", restoreErr, "inbound_id", id)
+			s.logger.Error("restore Xray client config after failed apply", "error", restoreErr, "inbound_id", id)
 		}
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
 		return
 	}
 	s.audit(r, actor.ID, "xray.client.deleted", "xray_inbound", id, "success")

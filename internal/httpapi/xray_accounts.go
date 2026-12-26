@@ -117,10 +117,17 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "xray_binding_conflict")
 		return
 	}
-	// Start the durable baseline at zero before the client is applied, so
-	// traffic in the first accounting interval is not silently discarded.
+	// Seed accounting from the current Xray counters. This prevents a rebind
+	// from charging traffic accumulated before the new binding was created.
+	totals, err := s.xray.UserTrafficTotals(r.Context())
+	if err != nil {
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		writeError(w, http.StatusBadGateway, "xray_traffic_baseline_unavailable")
+		return
+	}
+	baseline := totals[email]
 	if _, err = s.db.Exec(r.Context(), `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
-		VALUES($1,0,0)`, accountID); err != nil {
+		VALUES($1,$2,$3)`, accountID, baseline.UploadBytes, baseline.DownloadBytes); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
 		writeError(w, http.StatusInternalServerError, "xray_traffic_baseline_failed")
 		return
@@ -128,6 +135,9 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	rollbackBinding := func() {
 		if _, cleanupErr := s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID); cleanupErr != nil {
 			s.logger.Error("rollback Xray account binding", "error", cleanupErr, "account_id", accountID)
+		}
+		if _, cleanupErr := s.db.Exec(r.Context(), "DELETE FROM xray_traffic_counters WHERE account_id=$1", accountID); cleanupErr != nil {
+			s.logger.Error("rollback Xray traffic baseline", "error", cleanupErr, "account_id", accountID)
 		}
 		for _, field := range []string{"client_id", "client_config"} {
 			if _, cleanupErr := s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, field); cleanupErr != nil {
@@ -140,12 +150,14 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.secrets.Put(r.Context(), &actor.Principal.ID, xrayAccountSecretType, accountID, "client_id", []byte(clientID)); err != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_traffic_counters WHERE account_id=$1", accountID)
 		writeError(w, http.StatusInternalServerError, "xray_credential_store_failed")
 		return
 	}
 	clientConfig, marshalErr := json.Marshal(xrayClientDTO{ID: clientID, Email: email, Flow: req.Flow})
 	if marshalErr != nil || s.secrets.Put(r.Context(), &actor.Principal.ID, xrayAccountSecretType, accountID, "client_config", clientConfig) != nil {
 		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_account_bindings WHERE account_id=$1", accountID)
+		_, _ = s.db.Exec(r.Context(), "DELETE FROM xray_traffic_counters WHERE account_id=$1", accountID)
 		_, _ = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, "client_id")
 		writeError(w, http.StatusInternalServerError, "xray_client_config_store_failed")
 		return
@@ -157,7 +169,7 @@ func (s *Server) bindXrayAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		rollbackBinding()
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		writeError(w, http.StatusBadGateway, "xray_client_apply_failed")
 		return
 	}
 	s.audit(r, actor.Principal.ID, "xray.account.bound", "service_account", accountID, "success")
@@ -235,6 +247,16 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_credential_unavailable")
 		return
 	}
+	savedClient, err := extractXrayClientRaw(oldConfig, tag, string(clientID))
+	if err != nil {
+		writeError(w, http.StatusConflict, "xray_client_missing")
+		return
+	}
+	var client xrayClientDTO
+	if err := json.Unmarshal(savedClient, &client); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_config_invalid")
+		return
+	}
 	updatedConfig, _, err := changeXrayClients(oldConfig, tag, nil, string(clientID))
 	if err != nil {
 		writeError(w, http.StatusConflict, "xray_client_missing")
@@ -254,10 +276,13 @@ func (s *Server) unbindXrayAccount(w http.ResponseWriter, r *http.Request) {
 			VALUES($1,$2,$3,$4)`, accountID, inboundID, xrayClientHash(string(clientID)), email)
 		configErr := s.secrets.Put(r.Context(), &actor.Principal.ID, "xray_inbound", inboundID, "config", oldConfig)
 		if restoreErr != nil || configErr != nil {
-			s.logger.Error("restore Xray binding after apply failure", "database_error", restoreErr, "config_error", configErr, "account_id", accountID)
+			s.logger.Error("restore Xray binding after failed config apply", "database_error", restoreErr, "config_error", configErr, "account_id", accountID)
 		}
-		writeError(w, http.StatusBadGateway, "xray_apply_failed")
+		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
 		return
+	}
+	if _, err = s.db.Exec(r.Context(), "DELETE FROM xray_traffic_counters WHERE account_id=$1", accountID); err != nil {
+		s.logger.Error("delete detached Xray traffic baseline", "error", err, "account_id", accountID)
 	}
 	for _, field := range []string{"client_id", "client_config"} {
 		if _, err = s.secrets.Delete(r.Context(), xrayAccountSecretType, accountID, field); err != nil {

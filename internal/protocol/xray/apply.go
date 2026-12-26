@@ -8,38 +8,47 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	statsService "github.com/xtls/xray-core/app/stats/command"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 const ServiceName = "luxury-panel-xray.service"
 const APIAddress = "127.0.0.1:10085"
 
-// OnlineUsers returns the users Xray currently considers active. Xray's
-// statsUserOnline window is short (approximately 20 seconds).
-func (m Manager) OnlineUsers(ctx context.Context) ([]string, error) {
-	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
-		return nil, errors.New("absolute Xray binary path is required")
+// statsClient opens the loopback-only Xray StatsService. Each call owns its
+// connection so the manager remains safe to copy in tests and dependency wiring.
+func statsClient(address string) (*grpc.ClientConn, statsService.StatsServiceClient, error) {
+	if address == "" {
+		address = APIAddress
 	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsgetallonlineusers", "--server="+APIAddress)
-	output, err := cmd.CombinedOutput()
+	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, fmt.Errorf("query Xray online users: %w: %s", err, strings.TrimSpace(string(output)))
+		return nil, nil, fmt.Errorf("create Xray StatsService connection: %w", err)
 	}
-	var response struct {
-		Users []string `json:"users"`
+	client := statsService.NewStatsServiceClient(conn)
+	return conn, client, nil
+}
+
+// OnlineUsers returns the users Xray currently considers active. It uses the
+// same StatsService RPC as Sanaei rather than parsing CLI output.
+func (m Manager) OnlineUsers(ctx context.Context) ([]string, error) {
+	conn, client, err := statsClient(m.apiAddress())
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(output, &response); err != nil {
-		return nil, fmt.Errorf("decode Xray online users response: %w", err)
+	defer conn.Close()
+	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	response, err := client.GetAllOnlineUsers(callCtx, &statsService.GetAllOnlineUsersRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("query Xray online users: %w", err)
 	}
-	return response.Users, nil
+	return response.GetUsers(), nil
 }
 
 type UserTrafficRate struct {
@@ -62,58 +71,71 @@ var trafficSnapshots = struct {
 	byBinary map[string]trafficCounterSnapshot
 }{byBinary: make(map[string]trafficCounterSnapshot)}
 
-// UserTrafficRates samples Xray's cumulative per-user counters and calculates
-// byte-per-second rates without resetting counters used by quota accounting.
+var trafficRateCache = struct {
+	sync.RWMutex
+	byBinary map[string]cachedTrafficRates
+}{byBinary: make(map[string]cachedTrafficRates)}
+
+type cachedTrafficRates struct {
+	at    time.Time
+	rates map[string]UserTrafficRate
+	ready bool
+}
+
+// trafficInstanceKey isolates rate snapshots for independent Xray instances,
+// including tests or deployments that share a binary but use different
+// config files or loopback API endpoints.
+func (m Manager) trafficInstanceKey() string {
+	return m.BinaryPath + "\x00" + m.ConfigPath + "\x00" + m.apiAddress()
+}
+
+// UserTrafficRates samples cumulative per-user counters through StatsService.
+// It never resets Xray counters, so quota accounting remains independent.
 func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRate, bool, error) {
-	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
-		return nil, false, errors.New("absolute Xray binary path is required")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsquery", "--server="+APIAddress, "-pattern", "user>>>")
-	output, err := cmd.CombinedOutput()
+	conn, client, err := statsClient(m.apiAddress())
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
-		}
-		return nil, false, fmt.Errorf("query Xray user traffic: %w: %s", err, strings.TrimSpace(string(output)))
+		return nil, false, err
 	}
-	var response struct {
-		Stats []struct {
-			Name  string          `json:"name"`
-			Value json.RawMessage `json:"value"`
-		} `json:"stat"`
+	defer conn.Close()
+	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	response, err := client.QueryStats(callCtx, &statsService.QueryStatsRequest{Pattern: "user>>>"})
+	if err != nil {
+		return nil, false, fmt.Errorf("query Xray user traffic: %w", err)
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(output)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&response); err != nil {
-		return nil, false, fmt.Errorf("decode Xray user traffic: %w", err)
-	}
+
 	current := make(map[string]trafficCounters)
-	for _, stat := range response.Stats {
-		parts := strings.Split(stat.Name, ">>>")
-		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" {
-			continue
-		}
-		value, parseErr := strconv.ParseInt(strings.Trim(string(stat.Value), `"`), 10, 64)
-		if parseErr != nil || value < 0 {
+	for _, stat := range response.GetStat() {
+		parts := strings.Split(stat.GetName(), ">>>")
+		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" || stat.GetValue() < 0 {
 			continue
 		}
 		counters := current[parts[1]]
 		switch parts[3] {
 		case "uplink":
-			counters.upload = value
-			counters.hasUpload = true
+			counters.upload, counters.hasUpload = stat.GetValue(), true
 		case "downlink":
-			counters.download = value
-			counters.hasDownload = true
+			counters.download, counters.hasDownload = stat.GetValue(), true
 		}
 		current[parts[1]] = counters
 	}
+	// Xray creates user counters lazily per direction. Once either direction
+	// exists, the absent direction is a real zero counter, not a missing user.
+	for email, counters := range current {
+		if !counters.hasUpload && !counters.hasDownload {
+			delete(current, email)
+			continue
+		}
+		counters.hasUpload = true
+		counters.hasDownload = true
+		current[email] = counters
+	}
+
 	now := time.Now()
 	trafficSnapshots.Lock()
-	previous, exists := trafficSnapshots.byBinary[m.BinaryPath]
-	trafficSnapshots.byBinary[m.BinaryPath] = trafficCounterSnapshot{at: now, values: current}
+	key := m.trafficInstanceKey()
+	previous, exists := trafficSnapshots.byBinary[key]
+	trafficSnapshots.byBinary[key] = trafficCounterSnapshot{at: now, values: current}
 	trafficSnapshots.Unlock()
 	if !exists || !now.After(previous.at) {
 		return nil, false, nil
@@ -122,84 +144,106 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 	if elapsed <= 0 || elapsed > 60 {
 		return nil, false, nil
 	}
+
 	rates := make(map[string]UserTrafficRate, len(current))
 	for email, counters := range current {
 		if !counters.hasUpload || !counters.hasDownload {
-			continue // Never turn a missing counter into a misleading zero rate.
+			continue
 		}
 		old := previous.values[email]
-		if !old.hasUpload || !old.hasDownload {
-			continue // Both directions need a complete previous sample too.
-		}
-		if counters.upload < old.upload || counters.download < old.download {
-			continue // Xray was restarted or counters were reset.
+		if !old.hasUpload || !old.hasDownload || counters.upload < old.upload || counters.download < old.download {
+			continue
 		}
 		rates[email] = UserTrafficRate{
 			UploadBytesPerSecond:   int64(float64(counters.upload-old.upload) / elapsed),
 			DownloadBytesPerSecond: int64(float64(counters.download-old.download) / elapsed),
 		}
 	}
+	trafficRateCache.Lock()
+	trafficRateCache.byBinary[key] = cachedTrafficRates{at: now, rates: rates, ready: true}
+	trafficRateCache.Unlock()
 	return rates, true, nil
+}
+
+// CachedUserTrafficRates returns the most recent background sample. A stale
+// sample is deliberately unavailable rather than displayed as live traffic.
+func (m Manager) CachedUserTrafficRates() (map[string]UserTrafficRate, bool) {
+	trafficRateCache.RLock()
+	cached, ok := trafficRateCache.byBinary[m.trafficInstanceKey()]
+	trafficRateCache.RUnlock()
+	if !ok || !cached.ready || time.Since(cached.at) > 15*time.Second {
+		return nil, false
+	}
+	copyRates := make(map[string]UserTrafficRate, len(cached.rates))
+	for email, rate := range cached.rates {
+		copyRates[email] = rate
+	}
+	return copyRates, true
+}
+
+// RunTrafficSampler polls Xray independently of dashboard/API requests.
+func (m Manager) RunTrafficSampler(ctx context.Context, interval time.Duration, logger interface {
+	Warn(string, ...any)
+}) {
+	if interval < time.Second {
+		interval = 3 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		if _, _, err := m.UserTrafficRates(ctx); err != nil && logger != nil {
+			logger.Warn("sample Xray per-user traffic", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 type UserTrafficTotal struct {
 	UploadBytes   int64
 	DownloadBytes int64
+	UploadKnown   bool
+	DownloadKnown bool
 }
 
 // UserTrafficTotals reads cumulative per-user counters without resetting them.
-// Both directions must be present before a user is returned.
 func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficTotal, error) {
-	if m.BinaryPath == "" || !filepath.IsAbs(m.BinaryPath) {
-		return nil, errors.New("absolute Xray binary path is required")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, m.BinaryPath, "api", "statsquery", "--server="+APIAddress, "-pattern", "user>>>")
-	output, err := cmd.CombinedOutput()
+	conn, client, err := statsClient(m.apiAddress())
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, fmt.Errorf("query Xray user traffic totals: %w: %s", err, strings.TrimSpace(string(output)))
+		return nil, err
 	}
-	var response struct {
-		Stats []struct {
-			Name  string          `json:"name"`
-			Value json.RawMessage `json:"value"`
-		} `json:"stat"`
-	}
-	decoder := json.NewDecoder(strings.NewReader(string(output)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&response); err != nil {
-		return nil, fmt.Errorf("decode Xray user traffic totals: %w", err)
+	defer conn.Close()
+	callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	response, err := client.QueryStats(callCtx, &statsService.QueryStatsRequest{Pattern: "user>>>"})
+	if err != nil {
+		return nil, fmt.Errorf("query Xray user traffic totals: %w", err)
 	}
 	type counters struct {
 		total    UserTrafficTotal
 		up, down bool
 	}
 	current := make(map[string]counters)
-	for _, stat := range response.Stats {
-		parts := strings.Split(stat.Name, ">>>")
-		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" {
-			continue
-		}
-		value, parseErr := strconv.ParseInt(strings.Trim(string(stat.Value), `"`), 10, 64)
-		if parseErr != nil || value < 0 {
+	for _, stat := range response.GetStat() {
+		parts := strings.Split(stat.GetName(), ">>>")
+		if len(parts) != 4 || parts[0] != "user" || parts[2] != "traffic" || stat.GetValue() < 0 {
 			continue
 		}
 		entry := current[parts[1]]
 		switch parts[3] {
 		case "uplink":
-			entry.total.UploadBytes, entry.up = value, true
+			entry.total.UploadBytes, entry.total.UploadKnown, entry.up = stat.GetValue(), true, true
 		case "downlink":
-			entry.total.DownloadBytes, entry.down = value, true
+			entry.total.DownloadBytes, entry.total.DownloadKnown, entry.down = stat.GetValue(), true, true
 		}
 		current[parts[1]] = entry
 	}
 	result := make(map[string]UserTrafficTotal, len(current))
 	for email, entry := range current {
-		if entry.up && entry.down {
+		if entry.up || entry.down {
 			result[email] = entry.total
 		}
 	}
@@ -242,7 +286,15 @@ func allowedXraySystemctl(args []string) bool {
 type Manager struct {
 	BinaryPath string
 	ConfigPath string
+	APIAddress string
 	Runner     CommandRunner
+}
+
+func (m Manager) apiAddress() string {
+	if m.APIAddress != "" {
+		return m.APIAddress
+	}
+	return APIAddress
 }
 
 func (m Manager) Apply(ctx context.Context, config []byte) error {

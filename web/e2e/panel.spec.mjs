@@ -42,20 +42,62 @@ async function signedIn(page) {
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
 }
 
-test("signed-out login renders and language switch preserves LTR geometry", async ({ page }) => {
+test("signed-out login language switch preserves exact layout positions", async ({ page }) => {
   await page.route("**/api/v1/auth/me", route => route.fulfill({
-    status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }),
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
   }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
-  await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
-  const before = await page.locator(".login-card").boundingBox();
+  const before = {
+    card: await page.locator(".login-card").boundingBox(),
+    art: await page.locator(".login-art").boundingBox(),
+    toggle: await page.locator(".language-toggle").boundingBox()
+  };
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  const after = await page.locator(".login-card").boundingBox();
-  expect(after.x).toBeCloseTo(before.x, 0);
-  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+  await expect(page.locator("main.login-shell")).toHaveAttribute("dir", "ltr");
+  const after = {
+    card: await page.locator(".login-card").boundingBox(),
+    art: await page.locator(".login-art").boundingBox(),
+    toggle: await page.locator(".language-toggle").boundingBox()
+  };
+  for (const key of ["card", "art", "toggle"]) {
+    expect(after[key].x).toBeCloseTo(before[key].x, 1);
+    expect(after[key].y).toBeCloseTo(before[key].y, 1);
+    expect(after[key].width).toBeCloseTo(before[key].width, 1);
+    expect(after[key].height).toBeCloseTo(before[key].height, 1);
+  }
+});
+
+
+test("dashboard language switch preserves exact layout positions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signedIn(page);
+  await expect(page.locator(".template-dashboard")).toBeVisible();
+  const selectors = [".pro-dashboard > .sidebar", ".pro-dashboard > .dashboard-main", ".pro-topbar", ".template-dashboard", ".language-toggle"];
+  const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+    const box = await page.locator(selector).boundingBox();
+    return [selector, box];
+  })));
+  const before = await measure();
+  await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+  await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
+  await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".template-kpi-label").nth(0)).toHaveText("کل اکانت‌ها");
+  await expect(page.locator(".template-kpi-label").nth(1)).toHaveText("کاربران آنلاین");
+  await expect(page.locator(".template-section-label")).toHaveText("آخرین اتصال‌ها");
+  await expect(page.locator(".template-system-values")).toContainText("پردازنده");
+  await expect(page.locator(".template-system-values")).toContainText("حافظه");
+  await expect(page.locator(".template-system-values")).toContainText("فضای دیسک");
+  const after = await measure();
+  for (const selector of selectors) {
+    expect(after[selector]).not.toBeNull();
+    for (const dimension of ["x", "y", "width", "height"]) {
+      expect(after[selector][dimension], selector + " " + dimension + " changed").toBeCloseTo(before[selector][dimension], 1);
+    }
+  }
 });
 
 
@@ -154,10 +196,11 @@ test("successful login opens the dashboard with honest protocol states", async (
   await page.getByRole("button", { name: /Sign in securely/ }).click();
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.locator(".template-dashboard")).toBeVisible();
-  await expect(page.getByText("27", { exact: true })).toBeVisible();
+  await expect(page.locator(".template-kpi-value").first()).toHaveText("27");
   await expect(page.locator(".template-server-values")).toContainText("Germany");
   await expect(page.locator(".template-kpi")).toHaveCount(4);
-  await expect(page.locator(".template-protocol-dots i")).toHaveCount(5);
+  await expect(page.locator(".template-protocol-item")).toHaveCount(5);
+  await expect(page.locator(".template-protocol-item").first()).toContainText("XR");
   await expect(page.locator(".topbar-brand")).toBeVisible();
   await expect(page.locator(".template-server-values")).toContainText("Ubuntu 24.04 LTS");
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
@@ -259,6 +302,7 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("main.login-shell")).toHaveAttribute("dir", "ltr");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: testInfo.outputPath("login-fa-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
@@ -288,8 +332,81 @@ test("capture reviewable login and dashboard screenshots at desktop and mobile s
   await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fa");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".template-dashboard")).toHaveAttribute("dir", "ltr");
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.screenshot({ path: testInfo.outputPath("dashboard-fa-mobile.png"), fullPage: true });
 });
 
+test("dashboard language switch preserves layout at tablet and mobile widths", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("luxury-panel-language"));
+  for (const viewport of [{ width: 768, height: 900 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize(viewport);
+    await signedIn(page);
+    const selectors = [
+      ".pro-dashboard > .sidebar",
+      ".pro-dashboard > .dashboard-main",
+      ".pro-topbar",
+      ".template-dashboard",
+      ".language-toggle",
+    ];
+    const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+      const element = page.locator(selector).first();
+      const box = await element.boundingBox();
+      return [selector, box];
+    })));
+    const before = await measure();
+    await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+    await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
+    const after = await measure();
+    for (const selector of selectors) {
+      expect(after[selector], selector + " disappeared at " + viewport.width).not.toBeNull();
+      // These two columns grow with translated content. Their height is the
+      // scrollable document extent, not a layout position; keep their anchors
+      // fixed and verify full geometry on the actual dashboard and top bar.
+      const dimensions = [".pro-dashboard > .sidebar", ".pro-dashboard > .dashboard-main"].includes(selector)
+        ? ["x", "y", "width"]
+        : ["x", "y", "width", "height"];
+      for (const dimension of dimensions) {
+        expect(
+          after[selector][dimension],
+          selector + " " + dimension + " changed at " + viewport.width,
+        ).toBeCloseTo(before[selector][dimension], 1);
+      }
+    }
+    await page.reload();
+  }
+});
+
+
+test("login language switch preserves card, artwork and toggle geometry on tablet and mobile", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("luxury-panel-language"));
+  await page.route("**/api/v1/auth/me", route => route.fulfill({
+    status: 401, contentType: "application/json",
+    body: JSON.stringify({ error: "authentication_required" }),
+  }));
+  for (const viewport of [{ width: 768, height: 900 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Admin Sign In" })).toBeVisible();
+    const selectors = [".login-card", ".login-art", ".language-toggle"];
+    const measure = async () => Object.fromEntries(await Promise.all(selectors.map(async selector => {
+      const box = await page.locator(selector).boundingBox();
+      return [selector, box];
+    })));
+    const before = await measure();
+    await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
+    await expect(page.getByRole("heading", { name: "ورود مدیر" })).toBeVisible();
+    const after = await measure();
+    for (const selector of selectors) {
+      expect(after[selector], selector + " disappeared at " + viewport.width).not.toBeNull();
+      for (const dimension of ["x", "y", "width", "height"]) {
+        expect(
+          after[selector][dimension],
+          selector + " " + dimension + " changed at " + viewport.width,
+        ).toBeCloseTo(before[selector][dimension], 1);
+      }
+    }
+  }
+});

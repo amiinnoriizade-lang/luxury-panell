@@ -1,13 +1,11 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -79,6 +77,10 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 	if err != nil {
 		return fmt.Errorf("prepare Xray client state: %w", err)
 	}
+	var client xrayClientDTO
+	if err := json.Unmarshal(savedClient, &client); err != nil || client.ID == "" || client.Email == "" {
+		return fmt.Errorf("decode saved Xray client configuration")
+	}
 	if err = s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", updated); err != nil {
 		return fmt.Errorf("save Xray inbound config: %w", err)
 	}
@@ -87,18 +89,13 @@ func (s *Server) setXrayAccountEnabled(r *http.Request, actorID, accountID strin
 		return fmt.Errorf("update Xray binding state: %w", err)
 	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
-		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
-		defer cancel()
-		if restoreErr := s.secrets.Put(rollbackCtx, secretOwner, "xray_inbound", inboundID, "config", oldConfig); restoreErr != nil {
+		if restoreErr := s.secrets.Put(r.Context(), secretOwner, "xray_inbound", inboundID, "config", oldConfig); restoreErr != nil {
 			s.logger.Error("restore Xray config after account state failure", "error", restoreErr, "account_id", accountID)
 		}
-		if _, restoreErr := s.db.Exec(rollbackCtx, "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", wasEnabled, accountID); restoreErr != nil {
+		if _, restoreErr := s.db.Exec(r.Context(), "UPDATE xray_account_bindings SET enabled=$1,updated_at=now() WHERE account_id=$2", wasEnabled, accountID); restoreErr != nil {
 			s.logger.Error("restore Xray binding state after account state failure", "error", restoreErr, "account_id", accountID)
 		}
-		if restoreErr := s.applyStoredXrayConfig(r.WithContext(rollbackCtx)); restoreErr != nil {
-			s.logger.Error("reapply restored Xray config", "error", restoreErr, "account_id", accountID)
-		}
-		return fmt.Errorf("apply Xray account state: %w", err)
+		return fmt.Errorf("apply persistent Xray account state: %w", err)
 	}
 	return nil
 }

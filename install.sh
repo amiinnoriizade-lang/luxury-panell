@@ -252,6 +252,9 @@ fi
 if ss -H -ltn "sport = :$BACKEND_PORT" | grep -q .; then
   die "Internal API port $BACKEND_PORT is already in use"
 fi
+if ss -H -ltn 'sport = :10085' | grep -q .; then
+  die "Xray management API port 10085 is already in use"
+fi
 
 log "Installing operating-system dependencies"
 export DEBIAN_FRONTEND=noninteractive
@@ -346,8 +349,15 @@ XRAY_STATE_DIR_CREATED=1
 cat > "$XRAY_CONFIG_PATH" <<'XRAYCFG'
 {
   "log": {"loglevel": "warning"},
-  "inbounds": [],
+  "api": {"tag": "luxury-api-in", "services": ["HandlerService", "StatsService"]},
+  "stats": {},
+  "policy": {"levels": {"0": {"statsUserOnline": true, "statsUserUplink": true, "statsUserDownlink": true}}},
+  "routing": {"rules": [{"type": "field", "inboundTag": ["luxury-api-in"], "outboundTag": "luxury-api-in"}]},
+  "inbounds": [
+    {"tag": "luxury-api-in", "listen": "127.0.0.1", "port": 10085, "protocol": "dokodemo-door", "settings": {"address": "127.0.0.1", "port": 10085, "network": "tcp"}}
+  ],
   "outbounds": [
+    {"tag": "luxury-api-in", "protocol": "freedom", "settings": {}},
     {"tag": "direct", "protocol": "freedom", "settings": {}},
     {"tag": "blocked", "protocol": "blackhole", "settings": {}}
   ]

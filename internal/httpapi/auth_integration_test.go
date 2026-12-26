@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,11 +19,43 @@ import (
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/secure"
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xtls/xray-core/app/proxyman/command"
+	statsService "github.com/xtls/xray-core/app/stats/command"
+	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 )
 
 type fakeXrayCommandRunner struct{}
 
 func (fakeXrayCommandRunner) Run(context.Context, string, ...string) error { return nil }
+
+type fakeXrayAPI struct {
+	command.UnimplementedHandlerServiceServer
+	statsService.UnimplementedStatsServiceServer
+	stats []*statsService.Stat
+}
+
+func (f *fakeXrayAPI) setStats(stats ...*statsService.Stat) {
+	f.stats = stats
+}
+
+func (fakeXrayAPI) AlterInbound(context.Context, *command.AlterInboundRequest) (*command.AlterInboundResponse, error) {
+	return &command.AlterInboundResponse{}, nil
+}
+
+func (f *fakeXrayAPI) QueryStats(_ context.Context, req *statsService.QueryStatsRequest) (*statsService.QueryStatsResponse, error) {
+	response := &statsService.QueryStatsResponse{}
+	for _, stat := range f.stats {
+		if req.GetPattern() == "" || strings.Contains(stat.GetName(), req.GetPattern()) {
+			response.Stat = append(response.Stat, proto.Clone(stat).(*statsService.Stat))
+		}
+	}
+	return response, nil
+}
+
+func (fakeXrayAPI) GetAllOnlineUsers(context.Context, *statsService.GetAllOnlineUsersRequest) (*statsService.GetAllOnlineUsersResponse, error) {
+	return &statsService.GetAllOnlineUsersResponse{}, nil
+}
 
 func TestAuthLifecyclePostgres(t *testing.T) {
 	dsn := os.Getenv("LUXURY_TEST_DATABASE_URL")
@@ -117,9 +151,23 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if err = os.Mkdir(xrayConfigDir, 0700); err != nil {
 		t.Fatal(err)
 	}
+	xrayListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	xrayGRPC := grpc.NewServer()
+	fakeAPI := &fakeXrayAPI{}
+	command.RegisterHandlerServiceServer(xrayGRPC, fakeAPI)
+	statsService.RegisterStatsServiceServer(xrayGRPC, fakeAPI)
+	go func() { _ = xrayGRPC.Serve(xrayListener) }()
+	t.Cleanup(func() {
+		xrayGRPC.Stop()
+		_ = xrayListener.Close()
+	})
 	xrayManager := &xray.Manager{
 		BinaryPath: xrayBinary,
 		ConfigPath: filepath.Join(xrayConfigDir, "config.json"),
+		APIAddress: xrayListener.Addr().String(),
 		Runner:     fakeXrayCommandRunner{},
 	}
 	handler := New(nil, Dependencies{DB: pool, SetupToken: "one-time-setup-secret", SecureCookies: true, Secrets: secretRepo, Xray: xrayManager})
@@ -692,28 +740,24 @@ func TestAuthLifecyclePostgres(t *testing.T) {
 	if _, err = pool.Exec(ctx, "INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes) VALUES($1,0,0)", trafficAccountID); err != nil {
 		t.Fatal(err)
 	}
-	counterFile := filepath.Join(xrayRoot, "traffic-counters.json")
-	writeCounters := func(upload, download int64) {
+	setTrafficCounters := func(upload, download int64) {
 		t.Helper()
-		payload := fmt.Sprintf(`{"stat":[{"name":"user>>>quota-test-user>>>traffic>>>uplink","value":"%d"},{"name":"user>>>quota-test-user>>>traffic>>>downlink","value":"%d"}]}`, upload, download)
-		if err := os.WriteFile(counterFile, []byte(payload), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err = os.WriteFile(xrayBinary, []byte("#!/bin/sh\ncat "+counterFile+"\n"), 0700); err != nil {
-		t.Fatal(err)
+		fakeAPI.setStats(
+			&statsService.Stat{Name: "user>>>quota-test-user>>>traffic>>>uplink", Value: upload},
+			&statsService.Stat{Name: "user>>>quota-test-user>>>traffic>>>downlink", Value: download},
+		)
 	}
 	lifecycle := &Server{logger: slog.Default(), db: pool, secrets: secretRepo, xray: xrayManager}
-	writeCounters(100, 200)
+	setTrafficCounters(100, 200)
 	lifecycle.accountXrayTraffic(ctx)
 	lifecycle.accountXrayTraffic(ctx) // repeated samples must not double charge
 	var used int64
 	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 300 {
 		t.Fatalf("initial Xray usage=%d err=%v, want 300", used, err)
 	}
-	writeCounters(10, 250) // uplink reset; valid downlink delta must survive
+	setTrafficCounters(10, 250) // uplink reset; valid downlink delta must survive
 	lifecycle.accountXrayTraffic(ctx)
-	writeCounters(40, 300)
+	setTrafficCounters(40, 300)
 	lifecycle.accountXrayTraffic(ctx)
 	if err = pool.QueryRow(ctx, "SELECT used_bytes FROM service_accounts WHERE id=$1", trafficAccountID).Scan(&used); err != nil || used != 430 {
 		t.Fatalf("Xray usage after reset=%d err=%v, want 430", used, err)

@@ -145,7 +145,7 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    // Language changes translate copy only; the control-plane layout remains LTR.
+    // Language selection controls page direction; credential inputs stay explicitly LTR.
     document.documentElement.lang = language;
     document.documentElement.dir = "ltr";
     document.title = isFA ? "لوکسری پنل | مدیریت امن" : "LUXURY PANEL | Secure Control Plane";
@@ -538,7 +538,7 @@ export default function App() {
       </header>
 
       <a className="skip-link" href="#login-form">{isFA ? "رفتن به فرم ورود" : "Skip to sign in"}</a>
-      <section className="login-content">
+      <section className="login-content" dir="ltr">
         <div className="login-art" aria-hidden="true">
           <div className="art-ring ring-a" />
           <div className="art-ring ring-b" />
@@ -567,7 +567,7 @@ export default function App() {
           <div className="art-caption"><i />{isFA ? "مرکز کنترل هوشمند" : "INTELLIGENT CONTROL CENTER"}</div>
         </div>
 
-        <div className="login-card">
+        <div className="login-card" dir="ltr">
           <div className="eyebrow"><span />{isFA ? "خوش آمدید" : "WELCOME BACK"}</div>
           <h1 ref={loginHeadingRef} className="view-heading" tabIndex={-1}>{isFA ? "ورود مدیر" : "Admin Sign In"}</h1>
           <p className="muted">{isFA ? "برای ورود به پنل امن خود مشخصات را وارد کنید." : "Enter your credentials to access your secure workspace."}</p>
@@ -671,7 +671,7 @@ export default function App() {
       {statusError && <div className="dashboard-alert" role="alert"><span>{statusError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "تلاش دوباره" : "Try again"}</button></div>}
       {dashboardError && <div className="dashboard-alert" role="alert"><span>{dashboardError}</span><button type="button" onClick={() => void refreshStatus()} disabled={refreshing}>{isFA ? "دریافت دوباره اطلاعات" : "Retry dashboard data"}</button></div>}
 
-      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir="rtl">
+      {view === "dashboard" ? (dashboardTheme === "aurora" ? <div className="aurora-dashboard" dir="ltr">
         <section className="aurora-welcome">
           <div><small>PREMIUM VPN MANAGEMENT</small><h2>{isFA ? "سلام، خوش آمدید" : "Welcome back"} <span>✦</span></h2><p>{isFA ? "وضعیت واقعی سرویس‌ها و کاربران شما" : "Your live infrastructure and account overview"}</p></div>
           <div className="aurora-welcome-orb" aria-hidden="true">✦</div>
@@ -721,10 +721,10 @@ export default function App() {
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
-        <div className="template-kpi template-kpi-users">{dashboardData?.accounts.total ?? "—"}</div>
-        <div className="template-kpi template-kpi-online">{dashboardData?.accounts.online ?? "—"}</div>
-        <div className="template-kpi template-kpi-gateways">{xrayInbounds.filter(item=>item.enabled).length}</div>
-        <div className="template-kpi template-kpi-traffic">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
+        <div className="template-kpi template-kpi-users"><span className="template-kpi-label">{isFA ? "کل اکانت‌ها" : "TOTAL ACCOUNTS"}</span><span className="template-kpi-value">{dashboardData?.accounts.total ?? "—"}</span></div>
+        <div className="template-kpi template-kpi-online"><span className="template-kpi-label">{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</span><span className="template-kpi-value">{dashboardData?.accounts.online ?? "—"}</span></div>
+        <div className="template-kpi template-kpi-gateways"><span className="template-kpi-label">{isFA ? "ورودی‌های فعال" : "ACTIVE INBOUNDS"}</span><span className="template-kpi-value">{xrayInbounds.filter(item=>item.enabled).length}</span></div>
+        <div className="template-kpi template-kpi-traffic"><span className="template-kpi-label">{isFA ? "مجموع ترافیک" : "NETWORK TRAFFIC"}</span><span className="template-kpi-value">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</span></div>
         <div className="template-server-values">
           <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
           <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
@@ -742,7 +742,7 @@ export default function App() {
             {trafficHistory.length > 1 ? <><polyline className="template-rx" points={chartLine("rx")}/><polyline className="template-tx" points={chartLine("tx")}/></> : <text x="50" y="16" textAnchor="middle">{isFA ? "در حال جمع‌آوری داده واقعی..." : "Collecting live samples..."}</text>}
           </svg>
         </div>
-        <div className="template-recent">
+        <div className="template-recent"><div className="template-section-label">{isFA ? "آخرین اتصال‌ها" : "RECENT CONNECTIONS"}</div>
           {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map(account=><div className="template-recent-row" key={account.id}>
             <span className={account.online===true?"online":account.online===false?"offline":"unknown"}>{account.online===true?"●":account.online===false?"●":"?"}</span>
             <span>—</span>
@@ -758,13 +758,13 @@ export default function App() {
           </div>)}
           {accounts.length===0 && <div className="template-empty">{accountError || (isFA ? "هنوز اکانتی ثبت نشده است" : "No accounts recorded yet")}</div>}
         </div>
-        <div className="template-protocol-dots">
-          {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map(key=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
+        <div className="template-protocol-dots" aria-label={isFA ? "وضعیت پروتکل‌ها" : "Protocol status"}>
+          {(["xray","openvpn","l2tp_ipsec","ikev2","wireguard"] as const).map((key,index)=><span key={key} className={"template-protocol-item "+(capabilities[key]===true?"ready":"not-ready")} title={protocolLabels[key]}><i aria-hidden="true"/><b>{["XR","OV","L2","IK","WG"][index]}</b></span>)}
         </div>
         <div className="template-system-values">
-          <b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b>
-          <b>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(1)+"%" : "—"}</b>
-          <b>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(1)+"%" : "—"}</b>
+          <div><b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "پردازنده" : "CPU"}</small></div>
+          <div><b>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "حافظه" : "MEMORY"}</small></div>
+          <div><b>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "فضای دیسک" : "DISK"}</small></div>
         </div>
         <div className="template-nav-hitareas">
           <button style={{top:"10.5%",height:"7%"}} aria-label="Dashboard" onClick={()=>setView("dashboard")}/>
