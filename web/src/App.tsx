@@ -721,10 +721,10 @@ export default function App() {
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
-        <div className="template-kpi template-kpi-users"><span className="template-kpi-label">{isFA ? "کل اکانت‌ها" : "TOTAL ACCOUNTS"}</span>{dashboardData?.accounts.total ?? "—"}</div>
-        <div className="template-kpi template-kpi-online"><span className="template-kpi-label">{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</span>{dashboardData?.accounts.online ?? "—"}</div>
-        <div className="template-kpi template-kpi-gateways"><span className="template-kpi-label">{isFA ? "ورودی‌های فعال" : "ACTIVE INBOUNDS"}</span>{xrayInbounds.filter(item=>item.enabled).length}</div>
-        <div className="template-kpi template-kpi-traffic"><span className="template-kpi-label">{isFA ? "مجموع ترافیک" : "NETWORK TRAFFIC"}</span>{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
+        <div className="template-kpi template-kpi-users"><span className="template-kpi-label">{isFA ? "کل اکانت‌ها" : "TOTAL ACCOUNTS"}</span><span className="template-kpi-value">{dashboardData?.accounts.total ?? "—"}</span></div>
+        <div className="template-kpi template-kpi-online"><span className="template-kpi-label">{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</span><span className="template-kpi-value">{dashboardData?.accounts.online ?? "—"}</span></div>
+        <div className="template-kpi template-kpi-gateways"><span className="template-kpi-label">{isFA ? "ورودی‌های فعال" : "ACTIVE INBOUNDS"}</span><span className="template-kpi-value">{xrayInbounds.filter(item=>item.enabled).length}</span></div>
+        <div className="template-kpi template-kpi-traffic"><span className="template-kpi-label">{isFA ? "مجموع ترافیک" : "NETWORK TRAFFIC"}</span><span className="template-kpi-value">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</span></div>
         <div className="template-server-values">
           <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
           <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
