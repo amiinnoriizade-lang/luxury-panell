@@ -205,6 +205,8 @@ func (m Manager) RunTrafficSampler(ctx context.Context, interval time.Duration, 
 type UserTrafficTotal struct {
 	UploadBytes   int64
 	DownloadBytes int64
+	UploadKnown   bool
+	DownloadKnown bool
 }
 
 // UserTrafficTotals reads cumulative per-user counters without resetting them.
@@ -233,9 +235,9 @@ func (m Manager) UserTrafficTotals(ctx context.Context) (map[string]UserTrafficT
 		entry := current[parts[1]]
 		switch parts[3] {
 		case "uplink":
-			entry.total.UploadBytes, entry.up = stat.GetValue(), true
+			entry.total.UploadBytes, entry.total.UploadKnown, entry.up = stat.GetValue(), true, true
 		case "downlink":
-			entry.total.DownloadBytes, entry.down = stat.GetValue(), true
+			entry.total.DownloadBytes, entry.total.DownloadKnown, entry.down = stat.GetValue(), true, true
 		}
 		current[parts[1]] = entry
 	}
