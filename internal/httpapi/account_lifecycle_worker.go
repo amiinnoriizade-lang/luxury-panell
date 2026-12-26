@@ -108,6 +108,16 @@ func accountTrafficDelta(previousUpload, previousDownload int64, current xray.Us
 	return nextUpload, nextDownload, delta
 }
 
+// initialAccountTrafficBaseline treats a direction with no Xray stat yet as
+// zero on the first observation. Once a durable row exists, later missing
+// directions are handled by accountTrafficDelta and keep their prior baseline.
+func initialAccountTrafficBaseline(current xray.UserTrafficTotal) (upload, download int64, ok bool) {
+	if !current.UploadKnown && !current.DownloadKnown {
+		return 0, 0, false
+	}
+	return current.UploadBytes, current.DownloadBytes, true
+}
+
 // accountXrayTraffic persists deltas from Xray's cumulative per-user counters.
 // A durable baseline prevents duplicate charging and survives panel restarts.
 func (s *Server) accountXrayTraffic(ctx context.Context) {
@@ -161,16 +171,14 @@ func (s *Server) accountXrayTraffic(ctx context.Context) {
 			FROM xray_traffic_counters WHERE account_id=$1 FOR UPDATE`, item.id).
 			Scan(&previousUpload, &previousDownload)
 		if errors.Is(err, pgx.ErrNoRows) {
-			// The schema stores both baselines as non-null integers. Do not
-			// invent zero for a missing direction: wait for a complete sample
-			// so its later appearance cannot charge historical traffic.
-			if !current.UploadKnown || !current.DownloadKnown {
+			upload, download, ok := initialAccountTrafficBaseline(current)
+			if !ok {
 				_ = tx.Rollback(ctx)
 				continue
 			}
 			_, err = tx.Exec(ctx, `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
 				VALUES($1,$2,$3) ON CONFLICT(account_id) DO NOTHING`,
-				item.id, current.UploadBytes, current.DownloadBytes)
+				item.id, upload, download)
 			if err == nil {
 				err = tx.Commit(ctx)
 			} else {
