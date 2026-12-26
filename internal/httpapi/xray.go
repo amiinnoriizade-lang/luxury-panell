@@ -216,6 +216,15 @@ func (s *Server) deleteXrayInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "xray_inbound_not_found")
 		return
 	}
+	var hasBoundAccounts bool
+	if err = s.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM xray_account_bindings WHERE inbound_id=$1)", id).Scan(&hasBoundAccounts); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_binding_check_failed")
+		return
+	}
+	if hasBoundAccounts {
+		writeError(w, http.StatusConflict, "xray_inbound_has_bound_accounts")
+		return
+	}
 	secret, err := s.secrets.Get(r.Context(), "xray_inbound", id, "config")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
