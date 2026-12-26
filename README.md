@@ -9,7 +9,7 @@
 
 **A modular, multi-node VPN control plane** — Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard, with an extensible architecture.
 
-> **Project status: phase 2 (login and professional dashboard) is in progress.** The phase-1 development gate has passed. PostgreSQL migrations, administrator bootstrap, session authentication, API-token lifecycle, responsive login and dashboard, live host telemetry and Persian/English text switching are implemented and under final review. Experimental VLESS/Xray management code exists on the development branch, but phase 3 has not been accepted and no VPN protocol is production-ready. The installer remains a development draft. Do not deploy this project on a production server.
+> **Project status: phase 3 (Xray and Inbound/Outbound management) is in progress.** The phase-1 development gate has passed. PostgreSQL migrations, administrator bootstrap, session authentication, API-token lifecycle, responsive login and dashboard, live host telemetry and Persian/English text switching are implemented and under final review. Experimental VLESS/Xray management code exists on the development branch, but phase 3 has not been accepted and no VPN protocol is production-ready. The installer remains a development draft. Do not deploy this project on a production server.
 
 ## Vision
 
@@ -78,7 +78,7 @@ The following 12 phases are the required development order. Do not start a later
 11. Full testing, bug fixing and clean installation on a test server.
 12. Bilingual documentation and stable release.
 
-The project is currently in phase 2. Experimental Xray/VLESS code is present on the development branch, but it does not mark phase 3 complete and must not be represented as production-ready. Roadmap items are goals, not claims that those features already exist. Each phase is complete only after implementation, tests and acceptance criteria pass. See [the canonical project brief](docs/PROJECT-MASTER.md).
+The project is currently in phase 3. Xray/VLESS work is experimental and must not be represented as production-ready until the phase-3 acceptance gate passes. Roadmap items are goals, not claims that those features already exist. Each phase is complete only after implementation, tests and acceptance criteria pass. See [the canonical project brief](docs/PROJECT-MASTER.md).
 
 ## Documentation
 
