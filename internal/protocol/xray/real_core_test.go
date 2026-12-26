@@ -112,7 +112,8 @@ type realCoreServiceRunner struct {
 	binary, config string
 	apiPort        int
 	cmd            *exec.Cmd
-	done           chan error
+	exited         chan struct{}
+	processErr     error
 }
 
 func (r *realCoreServiceRunner) stop() error {
@@ -120,10 +121,10 @@ func (r *realCoreServiceRunner) stop() error {
 		return nil
 	}
 	_ = r.cmd.Process.Kill()
-	if r.done != nil {
-		<-r.done
+	if r.exited != nil {
+		<-r.exited
 	}
-	r.cmd, r.done = nil, nil
+	r.cmd, r.exited, r.processErr = nil, nil, nil
 	return nil
 }
 
@@ -135,14 +136,18 @@ func (r *realCoreServiceRunner) start(ctx context.Context) error {
 	if err := r.cmd.Start(); err != nil {
 		return err
 	}
-	r.done = make(chan error, 1)
-	go func() { r.done <- r.cmd.Wait() }()
+	r.exited = make(chan struct{})
+	r.processErr = nil
+	go func() {
+		r.processErr = r.cmd.Wait()
+		close(r.exited)
+	}()
 	address := fmt.Sprintf("127.0.0.1:%d", r.apiPort)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		select {
-		case err := <-r.done:
-			return fmt.Errorf("Xray exited before API startup: %w", err)
+		case <-r.exited:
+			return fmt.Errorf("Xray exited before API startup: %w", r.processErr)
 		default:
 		}
 		conn, err := net.DialTimeout("tcp", address, 150*time.Millisecond)
@@ -180,8 +185,8 @@ func (r *realCoreServiceRunner) Run(ctx context.Context, name string, args ...st
 			return fmt.Errorf("Xray process is not running")
 		}
 		select {
-		case err := <-r.done:
-			return fmt.Errorf("Xray process exited: %w", err)
+		case <-r.exited:
+			return fmt.Errorf("Xray process exited: %w", r.processErr)
 		default:
 			return nil
 		}
@@ -236,8 +241,11 @@ func TestRealCoreApplyKeepsManagedClientsAcrossRestart(t *testing.T) {
 	if err := runner.Run(context.Background(), "systemctl", "restart", ServiceName); err != nil {
 		t.Fatalf("restart real Xray core: %v", err)
 	}
-	if err := manager.RemoveClient(context.Background(), tag, email); err != nil {
-		t.Fatalf("client was not restored from durable config after restart: %v", err)
+	// Adding the same identity must fail if the client was restored from the
+	// canonical config. If it succeeds, the restart lost the configured client.
+	if err := manager.AddVLESSClient(context.Background(), tag, email, clientID, ""); err == nil {
+		_ = manager.RemoveClient(context.Background(), tag, email)
+		t.Fatal("client was not restored from durable config after restart")
 	}
 	if _, err := manager.UserTrafficTotals(context.Background()); err != nil {
 		t.Fatalf("query real StatsService after restart: %v", err)
