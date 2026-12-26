@@ -605,10 +605,6 @@ func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
 		return
 	}
-	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
-		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
-		return
-	}
 	if err = s.applyStoredXrayConfig(r); err != nil {
 		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
 			s.logger.Error("restore Xray client config after failed apply", "error", restoreErr, "inbound_id", id)
