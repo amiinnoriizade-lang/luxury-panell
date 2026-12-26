@@ -196,7 +196,7 @@ test("successful login opens the dashboard with honest protocol states", async (
   await page.getByRole("button", { name: /Sign in securely/ }).click();
   await expect(page.getByRole("heading", { name: "Control Dashboard" })).toBeVisible();
   await expect(page.locator(".template-dashboard")).toBeVisible();
-  await expect(page.getByText("27", { exact: true })).toBeVisible();
+  await expect(page.locator(".template-kpi-value").first()).toHaveText("27");
   await expect(page.locator(".template-server-values")).toContainText("Germany");
   await expect(page.locator(".template-kpi")).toHaveCount(4);
   await expect(page.locator(".template-protocol-dots i")).toHaveCount(5);
