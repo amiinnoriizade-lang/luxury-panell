@@ -30,7 +30,7 @@ func TestAccountTrafficDeltaSaturatesOnOverflow(t *testing.T) {
 		UploadBytes: int64(^uint64(0) >> 1), UploadKnown: true,
 		DownloadBytes: 1, DownloadKnown: true,
 	})
-	if delta != int64(^uint64(0) >> 1) {
+	if delta != int64(^uint64(0)>>1) {
 		t.Fatalf("delta = %d, want saturated MaxInt64", delta)
 	}
 }
