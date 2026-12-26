@@ -6,6 +6,22 @@ import (
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 )
 
+func TestInitialAccountTrafficBaselineAllowsOneDirection(t *testing.T) {
+	upload, download, ok := initialAccountTrafficBaseline(xray.UserTrafficTotal{
+		UploadBytes: 120, UploadKnown: true,
+	})
+	if !ok || upload != 120 || download != 0 {
+		t.Fatalf("got baseline=(%d,%d) ok=%v, want (120,0) true", upload, download, ok)
+	}
+}
+
+func TestInitialAccountTrafficBaselineRejectsNoCounters(t *testing.T) {
+	upload, download, ok := initialAccountTrafficBaseline(xray.UserTrafficTotal{})
+	if ok || upload != 0 || download != 0 {
+		t.Fatalf("got baseline=(%d,%d) ok=%v, want (0,0) false", upload, download, ok)
+	}
+}
+
 func TestAccountTrafficDeltaPreservesUnknownDirection(t *testing.T) {
 	nextUp, nextDown, delta := accountTrafficDelta(100, 200, xray.UserTrafficTotal{
 		UploadBytes: 140, UploadKnown: true,
