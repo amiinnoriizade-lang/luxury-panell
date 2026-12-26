@@ -167,6 +167,7 @@ func Validate(in Inbound) error {
 		return fmt.Errorf("at least one VLESS client is required")
 	}
 	seen := map[string]bool{}
+	seenEmails := map[string]bool{}
 	for _, c := range in.Clients {
 		if !uuidPattern.MatchString(c.ID) {
 			return fmt.Errorf("client ID must be a valid UUID")
@@ -179,6 +180,11 @@ func Validate(in Inbound) error {
 			return fmt.Errorf("duplicate VLESS client ID")
 		}
 		seen[key] = true
+		emailKey := strings.ToLower(strings.TrimSpace(c.Email))
+		if seenEmails[emailKey] {
+			return fmt.Errorf("duplicate VLESS client email")
+		}
+		seenEmails[emailKey] = true
 		if c.Flow != "" && c.Flow != "xtls-rprx-vision" {
 			return fmt.Errorf("unsupported VLESS flow")
 		}
