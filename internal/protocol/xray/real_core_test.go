@@ -148,7 +148,13 @@ func (r *realCoreServiceRunner) start(ctx context.Context) error {
 		conn, err := net.DialTimeout("tcp", address, 150*time.Millisecond)
 		if err == nil {
 			_ = conn.Close()
-			return nil
+			// A listening socket can precede gRPC service registration.
+			// Wait until the actual StatsService responds before declaring
+			// the restarted core healthy.
+			probe := Manager{APIAddress: address}
+			if _, probeErr := probe.OnlineUsers(ctx); probeErr == nil {
+				return nil
+			}
 		}
 		select {
 		case <-ctx.Done():
