@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -82,6 +83,31 @@ func (s *Server) expireDueAccounts(ctx context.Context) {
 	}
 }
 
+// accountTrafficDelta updates only directions for which Xray returned a
+// counter. A temporarily absent direction must not reset its durable baseline.
+func accountTrafficDelta(previousUpload, previousDownload int64, current xray.UserTrafficTotal) (nextUpload, nextDownload, delta int64) {
+	nextUpload, nextDownload = previousUpload, previousDownload
+	if current.UploadKnown {
+		if current.UploadBytes >= previousUpload {
+			delta = current.UploadBytes - previousUpload
+		}
+		nextUpload = current.UploadBytes
+	}
+	if current.DownloadKnown {
+		if current.DownloadBytes >= previousDownload {
+			down := current.DownloadBytes - previousDownload
+			maxInt := int64(^uint64(0) >> 1)
+			if delta > maxInt-down {
+				delta = maxInt
+			} else {
+				delta += down
+			}
+		}
+		nextDownload = current.DownloadBytes
+	}
+	return nextUpload, nextDownload, delta
+}
+
 // accountXrayTraffic persists deltas from Xray's cumulative per-user counters.
 // A durable baseline prevents duplicate charging and survives panel restarts.
 func (s *Server) accountXrayTraffic(ctx context.Context) {
@@ -154,23 +180,12 @@ func (s *Server) accountXrayTraffic(ctx context.Context) {
 			continue
 		}
 
-		// Rebase each direction independently if Xray reset that counter.
-		// A reset in one direction must not discard valid traffic in the other.
-		up, down := int64(0), int64(0)
-		if current.UploadBytes >= previousUpload {
-			up = current.UploadBytes - previousUpload
-		}
-		if current.DownloadBytes >= previousDownload {
-			down = current.DownloadBytes - previousDownload
-		}
-		maxInt := int64(^uint64(0) >> 1)
-		delta := maxInt
-		if up <= maxInt-down {
-			delta = up + down
-		}
+		// Rebase each direction independently after a counter reset, and
+		// preserve the baseline for directions omitted from this StatsService sample.
+		nextUpload, nextDownload, delta := accountTrafficDelta(previousUpload, previousDownload, current)
 		_, err = tx.Exec(ctx, `UPDATE xray_traffic_counters
 			SET upload_bytes=$2,download_bytes=$3,updated_at=now() WHERE account_id=$1`,
-			item.id, current.UploadBytes, current.DownloadBytes)
+			item.id, nextUpload, nextDownload)
 		if err == nil && delta > 0 {
 			maxInt := int64(^uint64(0) >> 1)
 			err = tx.QueryRow(ctx, `UPDATE service_accounts
