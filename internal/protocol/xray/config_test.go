@@ -10,6 +10,14 @@ func validTLS() Inbound {
 	return Inbound{Tag: "in-vless-443", Listen: "0.0.0.0", Port: 443, Security: SecurityTLS, Certificate: "/etc/ssl/cert.pem", PrivateKey: "/etc/ssl/key.pem", Clients: []Client{{ID: "2f9b4c9d-4c7a-4f4a-9b6f-6e8d4a0f1c22", Email: "customer-1"}}}
 }
 
+func TestValidateRejectsDuplicateClientEmailsCaseInsensitively(t *testing.T) {
+	in := validInbound()
+	in.Clients = append(in.Clients, Client{ID: "123e4567-e89b-42d3-a456-426614174001", Email: "CLIENT@example.test"})
+	if err := Validate(in); err == nil || !strings.Contains(err.Error(), "duplicate VLESS client email") {
+		t.Fatalf("Validate() error = %v, want duplicate VLESS client email", err)
+	}
+}
+
 func TestBuildVLESSWithTLS(t *testing.T) {
 	data, err := BuildConfig(validTLS())
 	if err != nil {
