@@ -9,7 +9,7 @@
 
 **A modular, multi-node VPN control plane** — Xray, OpenVPN, L2TP/IPsec, IKEv2 and WireGuard, with an extensible architecture.
 
-> **Project status: backend foundation and first web UI in development.** PostgreSQL migrations, administrator bootstrap, session authentication, API-token lifecycle, a React login screen and an honest status dashboard are implemented. VPN protocol adapters, node agent, store/payment flows and production installer are not available. Do not deploy this project on a production server.
+> **Project status: phase 2 (login and professional dashboard) is in progress.** The phase-1 development gate has passed. PostgreSQL migrations, administrator bootstrap, session authentication, API-token lifecycle, responsive login and dashboard, live host telemetry and Persian/English text switching are implemented and under final review. Experimental VLESS/Xray management code exists on the development branch, but phase 3 has not been accepted and no VPN protocol is production-ready. The installer remains a development draft. Do not deploy this project on a production server.
 
 ## Vision
 
@@ -37,7 +37,7 @@ This is not yet a complete VPN administration panel. The dashboard deliberately 
 
 ## Local development
 
-Use Go 1.24+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.example`, including a private `LUXURY_SETUP_TOKEN` and a unique 32-byte hexadecimal `LUXURY_MASTER_KEY` (the installer generates both), then run `npm ci && npm run build` in `web/`, followed by `go test ./...` and `go run ./cmd/server`. The API listens on `127.0.0.1:8787` by default. Set `LUXURY_WEB_PATH=/your/private/path/` to mount the UI and API under a custom path; frontend assets, API requests and session cookies follow that path. The first owner is created through `POST /api/v1/setup`; after that, use `POST /api/v1/auth/login`. Authenticated browser writes require the CSRF token returned by login or `GET /api/v1/auth/csrf`.
+Use Go 1.26.2+, Node.js 22+ and PostgreSQL 16+. Configure the variables in `.env.example`, including a private `LUXURY_SETUP_TOKEN` and a unique 32-byte hexadecimal `LUXURY_MASTER_KEY` (the installer generates both), then run `npm ci && npm run build` in `web/`, followed by `go test ./...` and `go run ./cmd/server`. The API listens on `127.0.0.1:8787` by default. Set `LUXURY_WEB_PATH=/your/private/path/` to mount the UI and API under a custom path; frontend assets, API requests and session cookies follow that path. The first owner is created through `POST /api/v1/setup`; after that, use `POST /api/v1/auth/login`. Authenticated browser writes require the CSRF token returned by login or `GET /api/v1/auth/csrf`.
 
 ## Security principles
 
@@ -78,7 +78,7 @@ The following 12 phases are the required development order. Do not start a later
 11. Full testing, bug fixing and clean installation on a test server.
 12. Bilingual documentation and stable release.
 
-The project is currently in phase 1. Xray is phase 3, not the current priority. Roadmap items are goals, not claims that those features already exist. Each phase is complete only after implementation, tests and acceptance criteria pass. See [the canonical project brief](docs/PROJECT-MASTER.md).
+The project is currently in phase 2. Experimental Xray/VLESS code is present on the development branch, but it does not mark phase 3 complete and must not be represented as production-ready. Roadmap items are goals, not claims that those features already exist. Each phase is complete only after implementation, tests and acceptance criteria pass. See [the canonical project brief](docs/PROJECT-MASTER.md).
 
 ## Documentation
 
