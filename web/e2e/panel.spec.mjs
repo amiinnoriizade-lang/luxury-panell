@@ -85,6 +85,12 @@ test("dashboard language switch preserves exact layout positions", async ({ page
   await page.getByRole("button", { name: "تغییر زبان به فارسی" }).click();
   await expect(page.getByRole("heading", { name: "داشبورد مدیریت" })).toBeVisible();
   await expect(page.locator("main.dashboard-shell")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".template-kpi-label").nth(0)).toHaveText("کل اکانت‌ها");
+  await expect(page.locator(".template-kpi-label").nth(1)).toHaveText("کاربران آنلاین");
+  await expect(page.locator(".template-section-label")).toHaveText("آخرین اتصال‌ها");
+  await expect(page.locator(".template-system-values")).toContainText("پردازنده");
+  await expect(page.locator(".template-system-values")).toContainText("حافظه");
+  await expect(page.locator(".template-system-values")).toContainText("فضای دیسک");
   const after = await measure();
   for (const selector of selectors) {
     expect(after[selector]).not.toBeNull();
