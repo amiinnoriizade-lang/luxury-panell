@@ -159,3 +159,25 @@ func TestAllowedXraySystemctlCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestTrafficInstanceKeySeparatesIndependentXrayInstances(t *testing.T) {
+	base := Manager{
+		BinaryPath: "/usr/local/bin/xray",
+		ConfigPath: "/var/lib/luxury-panel/xray/config.json",
+		APIAddress: "127.0.0.1:10085",
+	}
+	same := base
+	if base.trafficInstanceKey() != same.trafficInstanceKey() {
+		t.Fatal("identical Xray instances must share a traffic key")
+	}
+	differentConfig := base
+	differentConfig.ConfigPath = "/var/lib/other-panel/xray/config.json"
+	if base.trafficInstanceKey() == differentConfig.trafficInstanceKey() {
+		t.Fatal("different Xray config files must not share traffic snapshots")
+	}
+	differentAPI := base
+	differentAPI.APIAddress = "127.0.0.1:10086"
+	if base.trafficInstanceKey() == differentAPI.trafficInstanceKey() {
+		t.Fatal("different Xray API endpoints must not share traffic snapshots")
+	}
+}
