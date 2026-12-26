@@ -82,6 +82,13 @@ type cachedTrafficRates struct {
 	ready bool
 }
 
+// trafficInstanceKey isolates rate snapshots for independent Xray instances,
+// including tests or deployments that share a binary but use different
+// config files or loopback API endpoints.
+func (m Manager) trafficInstanceKey() string {
+	return m.BinaryPath + "\x00" + m.ConfigPath + "\x00" + m.apiAddress()
+}
+
 // UserTrafficRates samples cumulative per-user counters through StatsService.
 // It never resets Xray counters, so quota accounting remains independent.
 func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRate, bool, error) {
@@ -126,8 +133,9 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 
 	now := time.Now()
 	trafficSnapshots.Lock()
-	previous, exists := trafficSnapshots.byBinary[m.BinaryPath]
-	trafficSnapshots.byBinary[m.BinaryPath] = trafficCounterSnapshot{at: now, values: current}
+	key := m.trafficInstanceKey()
+	previous, exists := trafficSnapshots.byBinary[key]
+	trafficSnapshots.byBinary[key] = trafficCounterSnapshot{at: now, values: current}
 	trafficSnapshots.Unlock()
 	if !exists || !now.After(previous.at) {
 		return nil, false, nil
@@ -152,7 +160,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 		}
 	}
 	trafficRateCache.Lock()
-	trafficRateCache.byBinary[m.BinaryPath] = cachedTrafficRates{at: now, rates: rates, ready: true}
+	trafficRateCache.byBinary[key] = cachedTrafficRates{at: now, rates: rates, ready: true}
 	trafficRateCache.Unlock()
 	return rates, true, nil
 }
@@ -161,7 +169,7 @@ func (m Manager) UserTrafficRates(ctx context.Context) (map[string]UserTrafficRa
 // sample is deliberately unavailable rather than displayed as live traffic.
 func (m Manager) CachedUserTrafficRates() (map[string]UserTrafficRate, bool) {
 	trafficRateCache.RLock()
-	cached, ok := trafficRateCache.byBinary[m.BinaryPath]
+	cached, ok := trafficRateCache.byBinary[m.trafficInstanceKey()]
 	trafficRateCache.RUnlock()
 	if !ok || !cached.ready || time.Since(cached.at) > 15*time.Second {
 		return nil, false
