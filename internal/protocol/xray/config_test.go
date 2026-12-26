@@ -11,7 +11,7 @@ func validTLS() Inbound {
 }
 
 func TestValidateRejectsDuplicateClientEmailsCaseInsensitively(t *testing.T) {
-	in := validInbound()
+	in := validTLS()
 	in.Clients = append(in.Clients, Client{ID: "123e4567-e89b-42d3-a456-426614174001", Email: "CLIENT@example.test"})
 	if err := Validate(in); err == nil || !strings.Contains(err.Error(), "duplicate VLESS client email") {
 		t.Fatalf("Validate() error = %v, want duplicate VLESS client email", err)
