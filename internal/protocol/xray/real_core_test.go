@@ -105,7 +105,6 @@ func TestRealCoreHandlerAndStatsServices(t *testing.T) {
 	}
 }
 
-
 // realCoreServiceRunner lets Manager.Apply exercise its real config validation,
 // atomic file replacement and service-restart sequence without touching the
 // host systemd manager. The restarted child is the pinned Xray executable.
