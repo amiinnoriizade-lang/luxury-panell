@@ -161,6 +161,13 @@ func (s *Server) accountXrayTraffic(ctx context.Context) {
 			FROM xray_traffic_counters WHERE account_id=$1 FOR UPDATE`, item.id).
 			Scan(&previousUpload, &previousDownload)
 		if errors.Is(err, pgx.ErrNoRows) {
+			// The schema stores both baselines as non-null integers. Do not
+			// invent zero for a missing direction: wait for a complete sample
+			// so its later appearance cannot charge historical traffic.
+			if !current.UploadKnown || !current.DownloadKnown {
+				_ = tx.Rollback(ctx)
+				continue
+			}
 			_, err = tx.Exec(ctx, `INSERT INTO xray_traffic_counters(account_id,upload_bytes,download_bytes)
 				VALUES($1,$2,$3) ON CONFLICT(account_id) DO NOTHING`,
 				item.id, current.UploadBytes, current.DownloadBytes)
