@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"math"
 	"testing"
 
 	"github.com/amiinnoriizade-lang/luxury-panell/internal/protocol/xray"
@@ -28,7 +27,7 @@ func TestAccountTrafficDeltaRebasesResetDirectionIndependently(t *testing.T) {
 
 func TestAccountTrafficDeltaSaturatesOnOverflow(t *testing.T) {
 	_, _, delta := accountTrafficDelta(0, 0, xray.UserTrafficTotal{
-		UploadBytes: math.MaxInt64, UploadKnown: true,
+		UploadBytes: int64(^uint64(0) >> 1), UploadKnown: true,
 		DownloadBytes: 1, DownloadKnown: true,
 	})
 	if delta != math.MaxInt64 {
