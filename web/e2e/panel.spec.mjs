@@ -199,7 +199,8 @@ test("successful login opens the dashboard with honest protocol states", async (
   await expect(page.locator(".template-kpi-value").first()).toHaveText("27");
   await expect(page.locator(".template-server-values")).toContainText("Germany");
   await expect(page.locator(".template-kpi")).toHaveCount(4);
-  await expect(page.locator(".template-protocol-dots i")).toHaveCount(5);
+  await expect(page.locator(".template-protocol-item")).toHaveCount(5);
+  await expect(page.locator(".template-protocol-item").first()).toContainText("XR");
   await expect(page.locator(".topbar-brand")).toBeVisible();
   await expect(page.locator(".template-server-values")).toContainText("Ubuntu 24.04 LTS");
   await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
