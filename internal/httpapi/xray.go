@@ -534,13 +534,9 @@ func (s *Server) addXrayClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
 		return
 	}
-	if err = s.xray.AddVLESSClient(r.Context(), tag, req.Email, req.ID, req.Flow); err != nil {
+	if err = s.applyStoredXrayConfig(r); err != nil {
 		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
-			s.logger.Error("restore Xray client config after HandlerService failure", "error", restoreErr, "inbound_id", id)
-		}
-		// Reconcile an RPC that may have succeeded before its response was lost.
-		if reconcileErr := s.xray.RemoveClient(r.Context(), tag, req.Email); reconcileErr != nil {
-			s.logger.Error("reconcile Xray client after add failure", "error", reconcileErr, "inbound_id", id)
+			s.logger.Error("restore Xray client config after failed apply", "error", restoreErr, "inbound_id", id)
 		}
 		writeError(w, http.StatusBadGateway, "xray_client_apply_failed")
 		return
@@ -575,18 +571,8 @@ func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "xray_inbound_secret_missing")
 		return
 	}
-	updated, _, err := changeXrayClients(oldConfig, tag, nil, clientID)
-	if err != nil {
-		writeError(w, http.StatusNotFound, "xray_client_not_found")
-		return
-	}
-	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
-		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
-		return
-	}
 	originalClients, err := extractXrayClients(oldConfig, tag)
 	if err != nil {
-		_ = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig)
 		writeError(w, http.StatusInternalServerError, "xray_inbound_config_invalid")
 		return
 	}
@@ -598,16 +584,34 @@ func (s *Server) deleteXrayClient(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if removed.ID == "" {
-		_ = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig)
 		writeError(w, http.StatusNotFound, "xray_client_not_found")
 		return
 	}
-	if err = s.xray.RemoveClient(r.Context(), tag, removed.Email); err != nil {
+	var managed bool
+	if err = s.db.QueryRow(r.Context(), "SELECT EXISTS(SELECT 1 FROM xray_account_bindings WHERE inbound_id=$1 AND client_email=$2)", id, removed.Email).Scan(&managed); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_binding_check_failed")
+		return
+	}
+	if managed {
+		writeError(w, http.StatusConflict, "xray_client_managed_by_account")
+		return
+	}
+	updated, _, err := changeXrayClients(oldConfig, tag, nil, clientID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "xray_client_not_found")
+		return
+	}
+	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
+		return
+	}
+	if err = s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", updated); err != nil {
+		writeError(w, http.StatusInternalServerError, "xray_client_store_failed")
+		return
+	}
+	if err = s.applyStoredXrayConfig(r); err != nil {
 		if restoreErr := s.secrets.Put(r.Context(), &actor.ID, "xray_inbound", id, "config", oldConfig); restoreErr != nil {
-			s.logger.Error("restore Xray client config after HandlerService failure", "error", restoreErr, "inbound_id", id)
-		}
-		if reconcileErr := s.xray.AddVLESSClient(r.Context(), tag, removed.Email, removed.ID, removed.Flow); reconcileErr != nil {
-			s.logger.Error("reconcile Xray client after delete failure", "error", reconcileErr, "inbound_id", id)
+			s.logger.Error("restore Xray client config after failed apply", "error", restoreErr, "inbound_id", id)
 		}
 		writeError(w, http.StatusBadGateway, "xray_client_remove_failed")
 		return
