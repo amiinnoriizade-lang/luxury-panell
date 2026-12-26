@@ -1,14 +1,14 @@
 # Development status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-26
 Repository: amiinnoriizade-lang/luxury-panell
 Owner-approved roadmap: docs/PROJECT-MASTER.md (12 phases; exact order is mandatory).
 
 ## Current phase
 
-**Stage 2 — in progress**
+**Stage 3 — in progress (Xray and Inbound/Outbound management).**
 
-Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a60976965c (CI run 50026480252). The installer remains a development draft; real clean-server, failure-injection, upgrade and rollback acceptance stays scheduled for phase 11. Work now follows phase 2 only: login and professional dashboard.
+Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a60976965c (CI run 50026480252). The installer remains a development draft; real clean-server, failure-injection, upgrade and rollback acceptance stays scheduled for phase 11. Phase 2's development acceptance criteria are now satisfied on the development branch: session-aware login/logout, real-data dashboard, responsive navigation, keyboard accessibility, fixed element geometry across Persian/English switching, frontend build, Playwright browser E2E, Go race/PostgreSQL tests and reviewed desktop/tablet/mobile screenshots. Final UI verification is CI run `51992631329` on commit `dc64149262fcf1971d7b0af9415653989483f` (success). Phase 3 work is experimental and is not a production release.
 
 ## Implemented foundation
 
@@ -97,7 +97,7 @@ Phase 1 development acceptance passed on commit 3432ae0ff558d5dd4211a5b0399545a6
 
 ## Next work
 
-Continue phase 2 only: finish any remaining visual polish and review the language-toggle screenshots at both desktop and mobile sizes. Do not implement protocol controls, store, nodes, or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
+Continue phase 3 only: harden Xray inbound/client configuration, real-core integration and restart persistence; complete VLESS lifecycle correctness before adding VMess, Trojan or Shadowsocks. Do not start OpenVPN, L2TP/IPsec, IKEv2, WireGuard, nodes, store, resellers or phase-10 theme packs early. Keep the installer unreleased until phase 11 clean-server and rollback acceptance. Keep the 12-phase order in docs/PROJECT-MASTER.md authoritative.
 
 ## Release status
 
@@ -152,3 +152,12 @@ Development only. No VPN protocol is operational. No public install command or s
 - [x] Added browser assertions for all five crystal navigation variants, full-opacity readable navigation, absence of backdrop blur, and the vector login character.
 - [ ] The web UI is intentionally dependency-light, but whole-server low-resource compatibility is not yet proven. The current installer still provisions local PostgreSQL, Nginx, Node.js and build tooling; minimum RAM/CPU/disk targets and clean-server measurements must be established before claiming broad server compatibility. Do not describe the installer as lightweight or universally installable yet.
 - [ ] Desktop/mobile screenshots and the latest CI run for this visual pass are pending review. Keep phase 2 open.
+
+
+## Phase 2 final verification — 2026-12-26
+
+- [x] Language switch changes translated text without moving the login card, dashboard/sidebar, topbar or layout geometry at desktop, tablet and mobile breakpoints.
+- [x] Dashboard protocol strip displays readable abbreviations and real capability state; CI asserts all five labels are present.
+- [x] Final verification on commit `dc64149262fcf1971d7b0af9415653989483f`: CI run `51992631329` succeeded, including browser E2E, frontend build, Go race/PostgreSQL integration tests, installer/Xray config validation, static analysis and build.
+- [x] Browser evidence artifact `luxury-panel-browser-test-evidence` was generated; desktop/mobile login and dashboard captures were reviewed.
+- [ ] This is development-gate acceptance only, not production installation, VPN protocol or release acceptance.
