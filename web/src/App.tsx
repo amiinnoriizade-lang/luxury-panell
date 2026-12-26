@@ -721,10 +721,10 @@ export default function App() {
         
         <div className="template-live template-online"><i className={apiHealthy && databaseHealthy ? "is-live" : "is-offline"}/><b>{apiHealthy && databaseHealthy ? (isFA ? "آنلاین" : "Online") : (isFA ? "نیازمند بررسی" : "Attention")}</b></div>
         <div className="template-admin">{admin?.username ?? "—"}<small>{formatRole(admin?.role,isFA)}</small></div>
-        <div className="template-kpi template-kpi-users">{dashboardData?.accounts.total ?? "—"}</div>
-        <div className="template-kpi template-kpi-online">{dashboardData?.accounts.online ?? "—"}</div>
-        <div className="template-kpi template-kpi-gateways">{xrayInbounds.filter(item=>item.enabled).length}</div>
-        <div className="template-kpi template-kpi-traffic">{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
+        <div className="template-kpi template-kpi-users"><span className="template-kpi-label">{isFA ? "کل اکانت‌ها" : "TOTAL ACCOUNTS"}</span>{dashboardData?.accounts.total ?? "—"}</div>
+        <div className="template-kpi template-kpi-online"><span className="template-kpi-label">{isFA ? "کاربران آنلاین" : "ONLINE USERS"}</span>{dashboardData?.accounts.online ?? "—"}</div>
+        <div className="template-kpi template-kpi-gateways"><span className="template-kpi-label">{isFA ? "ورودی‌های فعال" : "ACTIVE INBOUNDS"}</span>{xrayInbounds.filter(item=>item.enabled).length}</div>
+        <div className="template-kpi template-kpi-traffic"><span className="template-kpi-label">{isFA ? "مجموع ترافیک" : "NETWORK TRAFFIC"}</span>{totalNetworkBytes === null ? "—" : formatBytes(totalNetworkBytes)}</div>
         <div className="template-server-values">
           <span>{dashboardData?.telemetry.city ?? (isFA ? "نامشخص" : "Unknown")}</span>
           <span>{dashboardData?.telemetry.country ? countryFlag(dashboardData.telemetry.country_code)+" "+dashboardData.telemetry.country : "—"}</span>
@@ -742,7 +742,7 @@ export default function App() {
             {trafficHistory.length > 1 ? <><polyline className="template-rx" points={chartLine("rx")}/><polyline className="template-tx" points={chartLine("tx")}/></> : <text x="50" y="16" textAnchor="middle">{isFA ? "در حال جمع‌آوری داده واقعی..." : "Collecting live samples..."}</text>}
           </svg>
         </div>
-        <div className="template-recent">
+        <div className="template-recent"><div className="template-section-label">{isFA ? "آخرین اتصال‌ها" : "RECENT CONNECTIONS"}</div>
           {accounts.slice().sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,5).map(account=><div className="template-recent-row" key={account.id}>
             <span className={account.online===true?"online":account.online===false?"offline":"unknown"}>{account.online===true?"●":account.online===false?"●":"?"}</span>
             <span>—</span>
@@ -762,9 +762,9 @@ export default function App() {
           {["xray","openvpn","l2tp_ipsec","ikev2","wireguard"].map(key=><i key={key} className={capabilities[key]===true?"ready":"not-ready"} title={protocolLabels[key]}/>)}
         </div>
         <div className="template-system-values">
-          <b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b>
-          <b>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(1)+"%" : "—"}</b>
-          <b>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(1)+"%" : "—"}</b>
+          <div><b>{dashboardData ? dashboardData.telemetry.cpu_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "پردازنده" : "CPU"}</small></div>
+          <div><b>{dashboardData ? dashboardData.telemetry.memory_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "حافظه" : "MEMORY"}</small></div>
+          <div><b>{dashboardData ? dashboardData.telemetry.disk_percent.toFixed(1)+"%" : "—"}</b><small>{isFA ? "فضای دیسک" : "DISK"}</small></div>
         </div>
         <div className="template-nav-hitareas">
           <button style={{top:"10.5%",height:"7%"}} aria-label="Dashboard" onClick={()=>setView("dashboard")}/>
